@@ -1405,8 +1405,23 @@
     // =========================================================================
     // 6. ACTIONS & CALENDAR NAVIGATION
     // =========================================================================
+    function isFutureDate(dateKey) {
+      return dateKey > TODAY_KEY;
+    }
+
+    function notifyFutureBlocked() {
+      const msg = state.settings.language === 'vi'
+        ? 'Chưa đến ngày này — bạn chỉ có thể xem trước lịch trình'
+        : "Upcoming date — you can't check in before the day arrives";
+      showToast(msg);
+    }
+
     function toggleCheckin(habitId, e) {
       if (e) e.stopPropagation();
+      if (isFutureDate(selectedDateKey)) {
+        notifyFutureBlocked();
+        return;
+      }
       const habit = state.habits.find(h => h.id === habitId);
       if (!habit) return;
       if (!state.logs[selectedDateKey]) state.logs[selectedDateKey] = {};
@@ -1432,6 +1447,10 @@
 
     function incrementHabit(habitId, delta = 1, e) {
       if (e) e.stopPropagation();
+      if (isFutureDate(selectedDateKey)) {
+        notifyFutureBlocked();
+        return;
+      }
       const habit = state.habits.find(h => h.id === habitId);
       if (!habit) return;
       if (!state.logs[selectedDateKey]) state.logs[selectedDateKey] = {};
@@ -1453,6 +1472,10 @@
 
     function toggleSkipHabit(habitId, e) {
       if (e) e.stopPropagation();
+      if (isFutureDate(selectedDateKey)) {
+        notifyFutureBlocked();
+        return;
+      }
       if (!state.logs[selectedDateKey]) state.logs[selectedDateKey] = {};
       const current = getLog(selectedDateKey, habitId);
       const nextSkip = !current.skipped;
@@ -1619,10 +1642,12 @@
       function renderDots(dateKey) {
         const scheduledDay = getScheduledHabitsForDate(dateKey);
         if (scheduledDay.length === 0) return '<div class="h-1.5"></div>';
+        const future = isFutureDate(dateKey);
         const shown = scheduledDay.slice(0, 3);
         return `
-          <div class="flex items-center justify-center gap-1 h-1.5">
+          <div class="flex items-center justify-center gap-1 h-1.5 ${future ? 'opacity-45' : ''}">
             ${shown.map(h => {
+              if (future) return `<span class="w-1 h-1 rounded-full" style="background-color: var(--line-muted);"></span>`;
               const l = getLog(dateKey, h.id);
               const done = isHabitCompleted(h, l);
               const c = done ? 'var(--mint)' : (l.skipped ? 'var(--amber)' : 'var(--line-muted)');
@@ -1708,7 +1733,9 @@
     function renderToday() {
       const selectedDate = parseDateKey(selectedDateKey);
       const isToday = selectedDateKey === TODAY_KEY;
-      const locale = state.settings.language === 'vi' ? 'vi-VN' : 'en-US';
+      const isFuture = isFutureDate(selectedDateKey);
+      const isVi = state.settings.language === 'vi';
+      const locale = isVi ? 'vi-VN' : 'en-US';
       const dateLabel = selectedDate.toLocaleDateString(locale, { weekday: 'short', month: 'short', day: 'numeric' });
       const stats = getDayStats(selectedDateKey);
       const streak = getOverallStreak();
@@ -1741,10 +1768,10 @@
         const rows = [];
 
         ordered.forEach(h => {
-          const log = getLog(selectedDateKey, h.id);
-          const isDone = isHabitCompleted(h, log);
-          const isSkipped = log.skipped;
-          const isNextUp = !isDone && !isSkipped && !firstPendingFound;
+          const log = isFuture ? { value: 0, skipped: false } : getLog(selectedDateKey, h.id);
+          const isDone = !isFuture && isHabitCompleted(h, log);
+          const isSkipped = !isFuture && log.skipped;
+          const isNextUp = !isFuture && !isDone && !isSkipped && !firstPendingFound;
           if (isNextUp) firstPendingFound = true;
 
           if (isToday && !nowMarkerInserted && h.timeOfDay !== 'Anytime' && (h.time || '08:00') > nowStr) {
@@ -1764,7 +1791,7 @@
             `);
           }
 
-          rows.push(renderTimelineHabitRow(h, log, isDone, isSkipped, isNextUp));
+          rows.push(renderTimelineHabitRow(h, log, isDone, isSkipped, isNextUp, isFuture));
         });
 
         if (isToday && !nowMarkerInserted) {
@@ -1787,53 +1814,85 @@
           </div>
         `);
 
+        const timelineTitle = isFuture
+          ? (isVi ? 'Lịch trình dự kiến' : 'Planned Schedule')
+          : t('dailyTimeline');
+        const timelineCount = isFuture
+          ? (isVi ? `${scheduled.length} thói quen` : `${scheduled.length} planned`)
+          : `${stats.completed}/${stats.activeTotal}`;
+
         timelineHtml = `
           <div class="space-y-1">
             <div class="flex items-center justify-between px-1 mb-1">
-              <h2 class="text-[15px] font-bold tracking-tight">${t('dailyTimeline')}</h2>
-              <span class="text-[12px] font-semibold tabular-nums" style="color: var(--text-secondary);">${stats.completed}/${stats.activeTotal}</span>
+              <h2 class="text-[15px] font-bold tracking-tight">${timelineTitle}</h2>
+              <span class="text-[12px] font-semibold tabular-nums" style="color: var(--text-secondary);">${timelineCount}</span>
             </div>
             <div>${rows.join('')}</div>
           </div>
         `;
       }
 
+      const headerBadgeText = isToday
+        ? t('todayBadge')
+        : (isFuture ? (isVi ? 'Sắp tới' : 'Upcoming') : t('historyBadge'));
+      const headerBadgeStyle = isFuture
+        ? 'background-color: var(--surface-subtle); color: var(--text-secondary);'
+        : 'background-color: var(--brand-light); color: var(--brand);';
+      const headerHeadline = isFuture
+        ? (isVi ? `${scheduled.length} thói quen dự kiến` : `${scheduled.length} habits planned`)
+        : (stats.pct === 100 ? t('allDone') : t('completedOf', stats.completed, stats.activeTotal));
+
       return `
         <!-- Summary Header Card -->
         <section class="kora-card p-5 flex items-center justify-between gap-4">
           <div class="space-y-1.5 min-w-0">
             <div class="flex items-center gap-2">
-              <span class="text-[11px] font-bold px-2.5 py-0.5 rounded-full" style="background-color: var(--brand-light); color: var(--brand);">
-                ${isToday ? t('todayBadge') : t('historyBadge')}
+              <span class="text-[11px] font-bold px-2.5 py-0.5 rounded-full" style="${headerBadgeStyle}">
+                ${headerBadgeText}
               </span>
               <span class="text-[12px] font-medium truncate" style="color: var(--text-secondary);">${dateLabel}</span>
             </div>
             <h1 class="text-[19px] font-bold tracking-tight leading-tight">
-              ${stats.pct === 100 ? t('allDone') : t('completedOf', stats.completed, stats.activeTotal)}
+              ${headerHeadline}
             </h1>
             <div class="flex items-center gap-3 pt-0.5">
-              <div class="inline-flex items-center gap-1.5 text-[12px] font-bold tabular-nums" style="color: var(--amber);">
-                <svg width="15" height="15" viewBox="0 0 24 24" fill="none">
-                  <path d="M12.6 2.2c.4 3.4-1.6 5.2-2.6 6.8-.5-1.1-.6-2.4-.2-3.6C7 7.4 5 10.6 5 14a7 7 0 0 0 14 0c0-3.2-1.8-5.7-3.4-7.4-.4 1.2-1.1 2.1-2 2.7.7-2.2.6-4.9-1-7.1Z" fill="currentColor"/>
-                  <path d="M12 12.2c.6 1.5-.3 2.7-.8 3.5a2.8 2.8 0 0 0 5.3-1.2c0-1.5-.9-2.8-1.9-3.7-.1.9-.6 1.7-1.4 2.1.2-1.1 0-2.1-.7-2.9-.3.9-.5 1.6-.5 2.2Z" fill="#FEF08A" opacity="0.85"/>
-                </svg>
-                <span>${t('dayStreak', streak)}</span>
-              </div>
-              ${stats.skipped > 0 ? `<span class="text-[12px] font-medium tabular-nums" style="color: var(--text-secondary);">${t('restCount', stats.skipped)}</span>` : ''}
+              ${isFuture ? `
+                <span class="text-[12px] font-medium" style="color: var(--text-secondary);">
+                  ${isVi ? 'Chế độ xem trước lịch trình' : 'Schedule preview only'}
+                </span>
+              ` : `
+                <div class="inline-flex items-center gap-1.5 text-[12px] font-bold tabular-nums" style="color: var(--amber);">
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none">
+                    <path d="M12.6 2.2c.4 3.4-1.6 5.2-2.6 6.8-.5-1.1-.6-2.4-.2-3.6C7 7.4 5 10.6 5 14a7 7 0 0 0 14 0c0-3.2-1.8-5.7-3.4-7.4-.4 1.2-1.1 2.1-2 2.7.7-2.2.6-4.9-1-7.1Z" fill="currentColor"/>
+                    <path d="M12 12.2c.6 1.5-.3 2.7-.8 3.5a2.8 2.8 0 0 0 5.3-1.2c0-1.5-.9-2.8-1.9-3.7-.1.9-.6 1.7-1.4 2.1.2-1.1 0-2.1-.7-2.9-.3.9-.5 1.6-.5 2.2Z" fill="#FEF08A" opacity="0.85"/>
+                  </svg>
+                  <span>${t('dayStreak', streak)}</span>
+                </div>
+                ${stats.skipped > 0 ? `<span class="text-[12px] font-medium tabular-nums" style="color: var(--text-secondary);">${t('restCount', stats.skipped)}</span>` : ''}
+              `}
             </div>
           </div>
 
-          <div class="relative w-[76px] h-[76px] flex-shrink-0 flex items-center justify-center">
-            <svg width="76" height="76" viewBox="0 0 76 76" class="-rotate-90">
-              <circle cx="38" cy="38" r="${radius}" fill="none" stroke="var(--surface-subtle)" stroke-width="6.5"/>
-              <circle id="todayRingCircle" cx="38" cy="38" r="${radius}" fill="none" stroke="var(--mint)" stroke-width="6.5" stroke-linecap="round"
-                class="ring-progress"
-                stroke-dasharray="${circumference}"
-                data-target-offset="${dashOffset}"
-                style="stroke-dashoffset: ${lastRingOffset !== null ? lastRingOffset : circumference};"/>
-            </svg>
-            <span class="absolute text-[15px] font-bold tabular-nums">${stats.pct}%</span>
-          </div>
+          ${isFuture ? `
+            <div class="w-[68px] h-[68px] rounded-full flex-shrink-0 flex items-center justify-center"
+              style="background-color: var(--surface-subtle); color: var(--text-secondary);">
+              <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/>
+              </svg>
+            </div>
+          ` : `
+            <div class="relative w-[76px] h-[76px] flex-shrink-0 flex items-center justify-center">
+              <svg width="76" height="76" viewBox="0 0 76 76" class="-rotate-90">
+                <circle cx="38" cy="38" r="${radius}" fill="none" stroke="var(--surface-subtle)" stroke-width="6.5"/>
+                <circle id="todayRingCircle" cx="38" cy="38" r="${radius}" fill="none" stroke="var(--mint)" stroke-width="6.5" stroke-linecap="round"
+                  class="ring-progress"
+                  stroke-dasharray="${circumference}"
+                  data-target-offset="${dashOffset}"
+                  style="stroke-dashoffset: ${lastRingOffset !== null ? lastRingOffset : circumference};"/>
+              </svg>
+              <span class="absolute text-[15px] font-bold tabular-nums">${stats.pct}%</span>
+            </div>
+          `}
         </section>
 
         <!-- Calendar Strip + Navigable Header + Expandable Month -->
@@ -1855,7 +1914,7 @@
       `;
     }
 
-    function renderTimelineHabitRow(habit, log, isDone, isSkipped, isNextUp) {
+    function renderTimelineHabitRow(habit, log, isDone, isSkipped, isNextUp, isFuture = false) {
       const p = PASTELS.find(x => x.id === habit.color) || PASTELS[0];
       const iconBg = state.settings.darkMode ? p.bgDark : p.bg;
       const iconFg = state.settings.darkMode ? p.fgDark : p.fg;
@@ -1868,7 +1927,13 @@
       const prevPct = lastProgressByHabit[habitKey] !== undefined ? lastProgressByHabit[habitKey] : pct;
 
       let nodeHtml = '';
-      if (isDone) {
+      if (isFuture) {
+        nodeHtml = `
+          <span class="absolute left-[5px] top-[22px] w-[18px] h-[18px] rounded-full z-10"
+            style="background-color: var(--bg); border: 2px dashed var(--line-muted);">
+          </span>
+        `;
+      } else if (isDone) {
         nodeHtml = `
           <button onclick="toggleCheckin('${habit.id}', event)" aria-label="Toggle"
             class="timeline-node absolute left-[2px] top-5 w-6 h-6 rounded-full flex items-center justify-center text-white ${justToggled ? 'animate-check-pop' : ''} z-10"
@@ -1894,7 +1959,14 @@
       }
 
       let rightControl = '';
-      if (isSkipped) {
+      if (isFuture) {
+        // Read-only preview: hide check and + buttons completely
+        rightControl = habit.type === 'counter' ? `
+          <span class="text-[12px] font-medium tabular-nums pr-1" style="color: var(--text-secondary);">
+            ${habit.target} ${habit.unit}
+          </span>
+        ` : '';
+      } else if (isSkipped) {
         rightControl = `<span class="px-2.5 py-1 rounded-xl text-[11px] font-semibold" style="background-color: var(--surface-subtle); color: var(--text-secondary);">${t('restDay')}</span>`;
       } else if (habit.type === 'checkin') {
         rightControl = isDone ? '' : `
@@ -1952,7 +2024,7 @@
                   <p class="text-[14px] font-semibold truncate transition-opacity duration-200 ${isDone ? 'opacity-65' : ''}">${habit.name}</p>
                   <div class="flex items-center gap-2 mt-0.5 text-[11px] font-medium tabular-nums" style="color: var(--text-secondary);">
                     <span>${timeSub}</span>
-                    <span style="color: var(--amber);">· ${t('streakShort', streak)}</span>
+                    ${!isFuture ? `<span style="color: var(--amber);">· ${t('streakShort', streak)}</span>` : ''}
                   </div>
                 </div>
               </div>
@@ -1966,7 +2038,7 @@
               </div>
             </div>
 
-            ${habit.type === 'counter' && !isSkipped && !isDone ? `
+            ${habit.type === 'counter' && !isFuture && !isSkipped && !isDone ? `
               <div class="mt-2.5 h-1.5 w-full rounded-full overflow-hidden" style="background-color: var(--surface-subtle);">
                 <div class="card-bar-fill h-full rounded-full"
                   data-habit-key="${habitKey}"
@@ -1977,15 +2049,17 @@
 
             ${menuOpen ? `
               <div onclick="event.stopPropagation()" class="ctx-menu absolute right-3 top-12 z-40 w-52 rounded-2xl p-1.5 shadow-xl" style="background-color: var(--card); border: 1px solid var(--surface-subtle);">
-                <button onclick="toggleSkipHabit('${habit.id}', event)" class="w-full px-3 py-2.5 rounded-xl text-left text-[13px] font-medium flex items-center gap-2.5 hover:opacity-80">
-                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
-                  ${isSkipped ? t('undoRest') : t('skipRest')}
-                </button>
-                ${habit.type === 'counter' && log.value > 0 ? `
-                  <button onclick="incrementHabit('${habit.id}', -1, event); openMenuHabitId=null;" class="w-full px-3 py-2.5 rounded-xl text-left text-[13px] font-medium flex items-center gap-2.5 hover:opacity-80">
-                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="5" y1="12" x2="19" y2="12"/></svg>
-                    ${t('decrease')}
+                ${!isFuture ? `
+                  <button onclick="toggleSkipHabit('${habit.id}', event)" class="w-full px-3 py-2.5 rounded-xl text-left text-[13px] font-medium flex items-center gap-2.5 hover:opacity-80">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
+                    ${isSkipped ? t('undoRest') : t('skipRest')}
                   </button>
+                  ${habit.type === 'counter' && log.value > 0 ? `
+                    <button onclick="incrementHabit('${habit.id}', -1, event); openMenuHabitId=null;" class="w-full px-3 py-2.5 rounded-xl text-left text-[13px] font-medium flex items-center gap-2.5 hover:opacity-80">
+                      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="5" y1="12" x2="19" y2="12"/></svg>
+                      ${t('decrease')}
+                    </button>
+                  ` : ''}
                 ` : ''}
                 <button onclick="openHabitModal('${habit.id}')" class="w-full px-3 py-2.5 rounded-xl text-left text-[13px] font-medium flex items-center gap-2.5 hover:opacity-80">
                   <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></svg>
@@ -2020,9 +2094,15 @@
     function renderDetailSheet(habitId) {
       const h = state.habits.find(x => x.id === habitId);
       if (!h) return;
-      const log = getLog(selectedDateKey, h.id);
-      const isDone = isHabitCompleted(h, log);
-      const isSkipped = log.skipped;
+      const isFuture = isFutureDate(selectedDateKey);
+      const isVi = state.settings.language === 'vi';
+      const log = isFuture ? { value: 0, skipped: false } : getLog(selectedDateKey, h.id);
+      const isDone = !isFuture && isHabitCompleted(h, log);
+      const isSkipped = !isFuture && log.skipped;
+
+      const p = PASTELS.find(x => x.id === h.color) || PASTELS[0];
+      const iconBg = state.settings.darkMode ? p.bgDark : p.bg;
+      const iconFg = state.settings.darkMode ? p.fgDark : p.fg;
 
       const curStreak = getHabitStreak(h);
       const bestStreak = getHabitBestStreak(h);
@@ -2043,23 +2123,27 @@
         historyCells.push(`<div title="${key}" class="aspect-square rounded-md" style="background-color: ${bg}; ${!scheduled ? 'border: 1px dashed var(--line-muted);' : ''}"></div>`);
       }
 
-      const dayNames = state.settings.language === 'vi'
+      const dayNames = isVi
         ? ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7']
         : ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'];
       const freqText = h.days.length === 7 ? t('everyDay') : h.days.map(d => dayNames[d]).join(', ');
+
+      const detailSub = h.timeOfDay === 'Anytime'
+        ? (h.type === 'counter' ? `${t('Anytime')} · ${h.target} ${h.unit}` : t('Anytime'))
+        : `${t(h.timeOfDay)} · ${h.time || '08:00'} (${h.duration || 15} ${t('minUnit')})`;
 
       document.getElementById('detailPanel').innerHTML = `
         <div class="w-10 h-1.5 rounded-full mx-auto mb-5" style="background-color: var(--surface-hover);"></div>
 
         <div class="flex items-start justify-between gap-3 mb-5">
           <div class="flex items-center gap-3.5 min-w-0">
-            <div class="w-13 h-13 w-14 h-14 rounded-[18px] flex-shrink-0 flex items-center justify-center" style="background-color: var(--brand-light); color: var(--brand);">
+            <div class="w-14 h-14 rounded-[18px] flex-shrink-0 flex items-center justify-center" style="background-color: ${iconBg}; color: ${iconFg};">
               ${iconSvg(h.icon, 24)}
             </div>
             <div class="min-w-0">
               <h2 class="text-[20px] font-bold tracking-tight truncate">${h.name}</h2>
               <p class="text-[13px] font-medium mt-0.5" style="color: var(--text-secondary);">
-                ${t(h.timeOfDay)} · ${h.time || '08:00'} (${h.duration || 15} ${t('minUnit')})
+                ${detailSub}
               </p>
             </div>
           </div>
@@ -2100,33 +2184,48 @@
           <p class="text-[13px] font-medium">${h.note || t('detailNoNote')}</p>
         </div>
 
-        <div class="flex items-center gap-2.5">
-          ${h.type === 'checkin' ? `
-            <button onclick="toggleCheckin('${h.id}')"
-              class="kora-btn flex-1 py-3.5 text-[14px] font-bold text-white transition-transform active:scale-[0.98]"
-              style="background: ${isDone ? 'var(--mint)' : 'linear-gradient(135deg, #0F766E 0%, #10B981 100%)'};">
-              ${isDone ? t('detailCompleted') : t('detailMarkDone')}
+        ${isFuture ? `
+          <div class="flex items-center gap-2.5">
+            <div class="kora-btn flex-1 py-3.5 px-4 text-center text-[13px] font-semibold"
+              style="background-color: var(--surface-subtle); color: var(--text-secondary);">
+              ${isVi ? 'Chưa đến ngày thực hiện' : 'Scheduled for an upcoming date'}
+            </div>
+            <button onclick="closeDetailModal(); openHabitModal('${h.id}');" aria-label="Edit"
+              class="hover-subtle kora-btn px-4 h-12 flex items-center justify-center gap-2 text-[13px] font-semibold"
+              style="background-color: var(--brand-light); color: var(--brand);">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></svg>
+              <span>${t('editHabit')}</span>
             </button>
-          ` : `
-            <button onclick="incrementHabit('${h.id}', 1)"
-              class="kora-btn flex-1 py-3.5 text-[14px] font-bold text-white transition-transform active:scale-[0.98]"
-              style="background: ${isDone ? 'var(--mint)' : 'linear-gradient(135deg, #0F766E 0%, #10B981 100%)'};">
-              ${isDone ? `${t('detailCompleted')} (${log.value}/${h.target})` : `${t('detailPlusOne')} (${log.value}/${h.target} ${h.unit})`}
+          </div>
+        ` : `
+          <div class="flex items-center gap-2.5">
+            ${h.type === 'checkin' ? `
+              <button onclick="toggleCheckin('${h.id}')"
+                class="kora-btn flex-1 py-3.5 text-[14px] font-bold text-white transition-transform active:scale-[0.98]"
+                style="background: ${isDone ? 'var(--mint)' : 'linear-gradient(135deg, #0F766E 0%, #10B981 100%)'};">
+                ${isDone ? t('detailCompleted') : t('detailMarkDone')}
+              </button>
+            ` : `
+              <button onclick="incrementHabit('${h.id}', 1)"
+                class="kora-btn flex-1 py-3.5 text-[14px] font-bold text-white transition-transform active:scale-[0.98]"
+                style="background: ${isDone ? 'var(--mint)' : 'linear-gradient(135deg, #0F766E 0%, #10B981 100%)'};">
+                ${isDone ? `${t('detailCompleted')} (${log.value}/${h.target})` : `${t('detailPlusOne')} (${log.value}/${h.target} ${h.unit})`}
+              </button>
+            `}
+
+            <button onclick="toggleSkipHabit('${h.id}')"
+              class="kora-btn px-3.5 py-3.5 text-[13px] font-semibold"
+              style="background-color: var(--surface-subtle); color: ${isSkipped ? 'var(--amber)' : 'var(--text-primary)'};">
+              ${isSkipped ? t('undoRest') : t('restDay')}
             </button>
-          `}
 
-          <button onclick="toggleSkipHabit('${h.id}')"
-            class="kora-btn px-3.5 py-3.5 text-[13px] font-semibold"
-            style="background-color: var(--surface-subtle); color: ${isSkipped ? 'var(--amber)' : 'var(--text-primary)'};">
-            ${isSkipped ? t('undoRest') : t('restDay')}
-          </button>
-
-          <button onclick="closeDetailModal(); openHabitModal('${h.id}');" aria-label="Edit"
-            class="kora-btn w-12 h-12 flex items-center justify-center"
-            style="background-color: var(--surface-subtle); color: var(--text-primary);">
-            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></svg>
-          </button>
-        </div>
+            <button onclick="closeDetailModal(); openHabitModal('${h.id}');" aria-label="Edit"
+              class="kora-btn w-12 h-12 flex items-center justify-center"
+              style="background-color: var(--surface-subtle); color: var(--text-primary);">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></svg>
+            </button>
+          </div>
+        `}
       `;
     }
 
