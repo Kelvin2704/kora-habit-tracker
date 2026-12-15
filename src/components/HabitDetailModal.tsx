@@ -1,0 +1,470 @@
+import React from 'react';
+import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pencil, X } from 'lucide-react-native';
+import { LinearGradient } from 'expo-linear-gradient';
+import { useKora } from '../store/useKoraStore';
+import { FONTS, getPastel, RADII } from '../theme/tokens';
+import { getDict, getTimeOfDayLabel } from '../i18n/translations';
+import { addDays, getToday, isFutureDate, toDateKey } from '../utils/dates';
+import { HabitIcon } from './HabitIcon';
+
+interface HabitDetailModalProps {
+  habitId: string | null;
+  onClose: () => void;
+  onEdit: (habitId: string) => void;
+}
+
+export const HabitDetailModal: React.FC<HabitDetailModalProps> = ({
+  habitId,
+  onClose,
+  onEdit,
+}) => {
+  const {
+    state,
+    theme,
+    selectedDateKey,
+    getLog,
+    isHabitCompleted,
+    getHabitStreak,
+    getHabitBestStreak,
+    getHabit30DayRate,
+    toggleCheckin,
+    incrementHabit,
+    toggleSkipHabit,
+  } = useKora();
+
+  const habit = habitId ? state.habits.find((h) => h.id === habitId) : null;
+  if (!habit) return null;
+
+  const lang = state.settings.language;
+  const dict = getDict(lang);
+  const isFuture = isFutureDate(selectedDateKey);
+  const log = isFuture ? { value: 0, skipped: false } : getLog(selectedDateKey, habit.id);
+  const isDone = !isFuture && isHabitCompleted(habit, log);
+  const isSkipped = !isFuture && log.skipped;
+
+  const pastel = getPastel(habit.color, theme.isDark);
+  const curStreak = getHabitStreak(habit);
+  const bestStreak = getHabitBestStreak(habit);
+  const rate30 = getHabit30DayRate(habit);
+
+  const today = getToday();
+  const historyCells = Array.from({ length: 30 }).map((_, idx) => {
+    const d = addDays(today, -(29 - idx));
+    const key = toDateKey(d);
+    const scheduled = habit.days.includes(d.getDay());
+    const l = getLog(key, habit.id);
+    let bg = theme.heat[0];
+    if (!scheduled) bg = 'transparent';
+    else if (l.skipped) bg = theme.amberSoft;
+    else if (l.value >= habit.target) bg = theme.mint;
+    else if (l.value > 0) bg = theme.heat[2];
+    return { key, bg, scheduled };
+  });
+
+  const dayNames =
+    lang === 'vi'
+      ? ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7']
+      : ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'];
+  const freqText =
+    habit.days.length === 7
+      ? dict.everyDay
+      : habit.days.map((d) => dayNames[d]).join(', ');
+
+  const subText =
+    habit.timeOfDay === 'Anytime'
+      ? habit.type === 'counter'
+        ? `${dict.Anytime} · ${habit.target} ${habit.unit}`
+        : dict.Anytime
+      : `${getTimeOfDayLabel(lang, habit.timeOfDay)} · ${habit.time || '08:00'} (${habit.duration || 15} ${dict.minUnit})`;
+
+  return (
+    <Modal visible={!!habitId} transparent animationType="slide" onRequestClose={onClose}>
+      <Pressable style={styles.backdrop} onPress={onClose}>
+        <Pressable
+          style={[styles.sheet, { backgroundColor: theme.card }]}
+          onPress={(e) => e.stopPropagation()}
+        >
+          <View style={[styles.handle, { backgroundColor: theme.surfaceHover }]} />
+
+          <ScrollView showsVerticalScrollIndicator={false}>
+            {/* Header */}
+            <View style={styles.headerRow}>
+              <View style={styles.headerLeft}>
+                <View style={[styles.iconBox, { backgroundColor: pastel.bg }]}>
+                  <HabitIcon name={habit.icon} size={24} color={pastel.fg} />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text
+                    numberOfLines={1}
+                    style={[styles.title, { color: theme.textPrimary }]}
+                  >
+                    {habit.name}
+                  </Text>
+                  <Text style={[styles.subtitle, { color: theme.textSecondary }]}>
+                    {subText}
+                  </Text>
+                </View>
+              </View>
+              <Pressable
+                onPress={onClose}
+                style={[styles.closeBtn, { backgroundColor: theme.surfaceSubtle }]}
+              >
+                <X size={18} color={theme.textSecondary} strokeWidth={2.2} />
+              </Pressable>
+            </View>
+
+            {/* Clean inline key metrics with subtle dividers */}
+            <View
+              style={[
+                styles.metricsBar,
+                { borderColor: theme.surfaceSubtle },
+              ]}
+            >
+              <View style={styles.metricCol}>
+                <Text style={[styles.metricVal, { color: theme.amber }]}>
+                  {curStreak}
+                </Text>
+                <Text style={[styles.metricLabel, { color: theme.textSecondary }]}>
+                  {dict.detailCurrentStreak}
+                </Text>
+              </View>
+              <View style={[styles.metricDiv, { backgroundColor: theme.surfaceSubtle }]} />
+              <View style={styles.metricCol}>
+                <Text style={[styles.metricVal, { color: theme.brand }]}>
+                  {bestStreak}
+                </Text>
+                <Text style={[styles.metricLabel, { color: theme.textSecondary }]}>
+                  {dict.detailBestStreak}
+                </Text>
+              </View>
+              <View style={[styles.metricDiv, { backgroundColor: theme.surfaceSubtle }]} />
+              <View style={styles.metricCol}>
+                <Text style={[styles.metricVal, { color: theme.mint }]}>
+                  {rate30}%
+                </Text>
+                <Text style={[styles.metricLabel, { color: theme.textSecondary }]}>
+                  {dict.detail30DayRate}
+                </Text>
+              </View>
+            </View>
+
+            {/* 30-day history */}
+            <View style={styles.historyBlock}>
+              <View style={styles.historyHeader}>
+                <Text style={[styles.historyTitle, { color: theme.textPrimary }]}>
+                  {dict.detailHistoryTitle}
+                </Text>
+                <Text style={[styles.historyFreq, { color: theme.textSecondary }]}>
+                  {freqText}
+                </Text>
+              </View>
+              <View
+                style={[
+                  styles.historyGrid,
+                  { backgroundColor: theme.surfaceSubtle },
+                ]}
+              >
+                {historyCells.map((c) => (
+                  <View
+                    key={c.key}
+                    style={[
+                      styles.historyCell,
+                      {
+                        backgroundColor: c.bg,
+                        borderWidth: c.scheduled ? 0 : 1,
+                        borderStyle: 'dashed',
+                        borderColor: theme.lineMuted,
+                      },
+                    ]}
+                  />
+                ))}
+              </View>
+            </View>
+
+            {/* Personal Note */}
+            <View style={[styles.noteCard, { backgroundColor: theme.creamAccent }]}>
+              <Text style={[styles.noteLabel, { color: theme.textSecondary }]}>
+                {dict.detailNote.toUpperCase()}
+              </Text>
+              <Text style={[styles.noteText, { color: theme.textPrimary }]}>
+                {habit.note || dict.detailNoNote}
+              </Text>
+            </View>
+
+            {/* Actions */}
+            {isFuture ? (
+              <View style={styles.actionsRow}>
+                <View
+                  style={[
+                    styles.upcomingNotice,
+                    { backgroundColor: theme.surfaceSubtle },
+                  ]}
+                >
+                  <Text style={[styles.upcomingText, { color: theme.textSecondary }]}>
+                    {dict.detailUpcomingLock}
+                  </Text>
+                </View>
+                <Pressable
+                  onPress={() => {
+                    onClose();
+                    onEdit(habit.id);
+                  }}
+                  style={[styles.editPillBtn, { backgroundColor: theme.brandLight }]}
+                >
+                  <Pencil size={15} color={theme.brand} strokeWidth={2.2} />
+                  <Text style={[styles.editPillText, { color: theme.brand }]}>
+                    {dict.editHabit}
+                  </Text>
+                </Pressable>
+              </View>
+            ) : (
+              <View style={styles.actionsRow}>
+                <Pressable
+                  onPress={() =>
+                    habit.type === 'checkin'
+                      ? toggleCheckin(habit.id)
+                      : incrementHabit(habit.id, 1)
+                  }
+                  style={{ flex: 1 }}
+                >
+                  <LinearGradient
+                    colors={isDone ? [theme.mint, theme.mint] : ['#0F766E', '#10B981']}
+                    start={{ x: 0, y: 0 }}
+                    end={{ x: 1, y: 1 }}
+                    style={styles.primaryCta}
+                  >
+                    <Text style={styles.primaryCtaText}>
+                      {habit.type === 'checkin'
+                        ? isDone
+                          ? dict.detailCompleted
+                          : dict.detailMarkDone
+                        : isDone
+                        ? `${dict.detailCompleted} (${log.value}/${habit.target})`
+                        : `${dict.detailPlusOne} (${log.value}/${habit.target} ${habit.unit})`}
+                    </Text>
+                  </LinearGradient>
+                </Pressable>
+
+                <Pressable
+                  onPress={() => toggleSkipHabit(habit.id)}
+                  style={[
+                    styles.secondaryBtn,
+                    { backgroundColor: theme.surfaceSubtle },
+                  ]}
+                >
+                  <Text
+                    style={[
+                      styles.secondaryBtnText,
+                      { color: isSkipped ? theme.amber : theme.textPrimary },
+                    ]}
+                  >
+                    {isSkipped ? dict.undoRest : dict.restDay}
+                  </Text>
+                </Pressable>
+
+                <Pressable
+                  onPress={() => {
+                    onClose();
+                    onEdit(habit.id);
+                  }}
+                  style={[
+                    styles.iconOnlyBtn,
+                    { backgroundColor: theme.surfaceSubtle },
+                  ]}
+                >
+                  <Pencil size={17} color={theme.textPrimary} strokeWidth={2} />
+                </Pressable>
+              </View>
+            )}
+          </ScrollView>
+        </Pressable>
+      </Pressable>
+    </Modal>
+  );
+};
+
+const styles = StyleSheet.create({
+  backdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.45)',
+    justifyContent: 'flex-end',
+  },
+  sheet: {
+    borderTopLeftRadius: 28,
+    borderTopRightRadius: 28,
+    padding: 24,
+    paddingBottom: 34,
+    maxHeight: '88%',
+  },
+  handle: {
+    width: 40,
+    height: 5,
+    borderRadius: 3,
+    alignSelf: 'center',
+    marginBottom: 18,
+  },
+  headerRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    justifyContent: 'space-between',
+    gap: 12,
+    marginBottom: 18,
+  },
+  headerLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 14,
+    flex: 1,
+  },
+  iconBox: {
+    width: 54,
+    height: 54,
+    borderRadius: 18,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  title: {
+    fontFamily: FONTS.bold,
+    fontSize: 20,
+    letterSpacing: -0.3,
+  },
+  subtitle: {
+    fontFamily: FONTS.medium,
+    fontSize: 13,
+    marginTop: 2,
+  },
+  closeBtn: {
+    width: 36,
+    height: 36,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  metricsBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-around',
+    paddingVertical: 14,
+    borderTopWidth: 1,
+    borderBottomWidth: 1,
+    marginBottom: 18,
+  },
+  metricCol: {
+    alignItems: 'center',
+  },
+  metricVal: {
+    fontFamily: FONTS.bold,
+    fontSize: 20,
+    fontVariant: ['tabular-nums'],
+  },
+  metricLabel: {
+    fontFamily: FONTS.medium,
+    fontSize: 11,
+    marginTop: 2,
+  },
+  metricDiv: {
+    width: 1,
+    height: 28,
+  },
+  historyBlock: {
+    marginBottom: 18,
+  },
+  historyHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 8,
+  },
+  historyTitle: {
+    fontFamily: FONTS.bold,
+    fontSize: 13,
+  },
+  historyFreq: {
+    fontFamily: FONTS.medium,
+    fontSize: 12,
+  },
+  historyGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 6,
+    padding: 12,
+    borderRadius: 16,
+  },
+  historyCell: {
+    width: '8.3%',
+    aspectRatio: 1,
+    borderRadius: 5,
+  },
+  noteCard: {
+    padding: 14,
+    borderRadius: 16,
+    marginBottom: 20,
+  },
+  noteLabel: {
+    fontFamily: FONTS.bold,
+    fontSize: 10,
+    letterSpacing: 0.6,
+    marginBottom: 4,
+  },
+  noteText: {
+    fontFamily: FONTS.medium,
+    fontSize: 13,
+    lineHeight: 19,
+  },
+  actionsRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
+  primaryCta: {
+    borderRadius: RADII.input,
+    paddingVertical: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  primaryCtaText: {
+    color: '#FFFFFF',
+    fontFamily: FONTS.bold,
+    fontSize: 14,
+  },
+  secondaryBtn: {
+    borderRadius: RADII.input,
+    paddingHorizontal: 14,
+    paddingVertical: 14,
+  },
+  secondaryBtnText: {
+    fontFamily: FONTS.semiBold,
+    fontSize: 13,
+  },
+  iconOnlyBtn: {
+    width: 48,
+    height: 48,
+    borderRadius: RADII.input,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  upcomingNotice: {
+    flex: 1,
+    borderRadius: RADII.input,
+    paddingVertical: 14,
+    paddingHorizontal: 12,
+    alignItems: 'center',
+  },
+  upcomingText: {
+    fontFamily: FONTS.semiBold,
+    fontSize: 13,
+  },
+  editPillBtn: {
+    borderRadius: RADII.input,
+    height: 48,
+    paddingHorizontal: 14,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  editPillText: {
+    fontFamily: FONTS.semiBold,
+    fontSize: 13,
+  },
+});

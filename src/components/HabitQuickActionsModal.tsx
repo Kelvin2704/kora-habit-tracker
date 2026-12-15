@@ -1,0 +1,172 @@
+import React from 'react';
+import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Minus, Moon, Pencil, Trash2 } from 'lucide-react-native';
+import { Habit } from '../types/habit';
+import { useKora } from '../store/useKoraStore';
+import { FONTS, RADII } from '../theme/tokens';
+import { getDict } from '../i18n/translations';
+import { isFutureDate } from '../utils/dates';
+
+interface HabitQuickActionsModalProps {
+  habit: Habit | null;
+  onClose: () => void;
+  onEdit: (habitId: string) => void;
+}
+
+export const HabitQuickActionsModal: React.FC<HabitQuickActionsModalProps> = ({
+  habit,
+  onClose,
+  onEdit,
+}) => {
+  const {
+    state,
+    theme,
+    selectedDateKey,
+    getLog,
+    toggleSkipHabit,
+    incrementHabit,
+    deleteHabit,
+  } = useKora();
+
+  if (!habit) return null;
+
+  const dict = getDict(state.settings.language);
+  const isFuture = isFutureDate(selectedDateKey);
+  const log = getLog(selectedDateKey, habit.id);
+
+  return (
+    <Modal visible={!!habit} transparent animationType="fade" onRequestClose={onClose}>
+      <Pressable style={styles.backdrop} onPress={onClose}>
+        <Pressable
+          style={[styles.sheet, { backgroundColor: theme.card }]}
+          onPress={(e) => e.stopPropagation()}
+        >
+          <View style={[styles.handle, { backgroundColor: theme.surfaceHover }]} />
+          <Text style={[styles.title, { color: theme.textPrimary }]}>
+            {habit.name}
+          </Text>
+
+          <View style={styles.menuList}>
+            {!isFuture && (
+              <Pressable
+                onPress={() => {
+                  toggleSkipHabit(habit.id);
+                  onClose();
+                }}
+                style={({ pressed }) => [
+                  styles.item,
+                  {
+                    backgroundColor: pressed ? theme.surfaceSubtle : 'transparent',
+                  },
+                ]}
+              >
+                <Moon size={18} color={theme.textPrimary} strokeWidth={2} />
+                <Text style={[styles.itemText, { color: theme.textPrimary }]}>
+                  {log.skipped ? dict.undoRest : dict.skipRest}
+                </Text>
+              </Pressable>
+            )}
+
+            {!isFuture && habit.type === 'counter' && log.value > 0 && (
+              <Pressable
+                onPress={() => {
+                  incrementHabit(habit.id, -1);
+                  onClose();
+                }}
+                style={({ pressed }) => [
+                  styles.item,
+                  {
+                    backgroundColor: pressed ? theme.surfaceSubtle : 'transparent',
+                  },
+                ]}
+              >
+                <Minus size={18} color={theme.textPrimary} strokeWidth={2} />
+                <Text style={[styles.itemText, { color: theme.textPrimary }]}>
+                  {dict.decrease}
+                </Text>
+              </Pressable>
+            )}
+
+            <Pressable
+              onPress={() => {
+                onClose();
+                onEdit(habit.id);
+              }}
+              style={({ pressed }) => [
+                styles.item,
+                {
+                  backgroundColor: pressed ? theme.surfaceSubtle : 'transparent',
+                },
+              ]}
+            >
+              <Pencil size={18} color={theme.textPrimary} strokeWidth={2} />
+              <Text style={[styles.itemText, { color: theme.textPrimary }]}>
+                {dict.editHabit}
+              </Text>
+            </Pressable>
+
+            <Pressable
+              onPress={() => {
+                deleteHabit(habit.id);
+                onClose();
+              }}
+              style={({ pressed }) => [
+                styles.item,
+                {
+                  backgroundColor: pressed ? theme.surfaceSubtle : 'transparent',
+                },
+              ]}
+            >
+              <Trash2 size={18} color={theme.danger} strokeWidth={2} />
+              <Text style={[styles.itemText, { color: theme.danger }]}>
+                {dict.deleteHabit}
+              </Text>
+            </Pressable>
+          </View>
+        </Pressable>
+      </Pressable>
+    </Modal>
+  );
+};
+
+const styles = StyleSheet.create({
+  backdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.42)',
+    justifyContent: 'flex-end',
+  },
+  sheet: {
+    borderTopLeftRadius: 26,
+    borderTopRightRadius: 26,
+    padding: 20,
+    paddingBottom: 34,
+  },
+  handle: {
+    width: 38,
+    height: 4,
+    borderRadius: 2,
+    alignSelf: 'center',
+    marginBottom: 14,
+  },
+  title: {
+    fontFamily: FONTS.bold,
+    fontSize: 16,
+    paddingHorizontal: 8,
+    marginBottom: 10,
+  },
+  menuList: {
+    gap: 4,
+  },
+  item: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 13,
+    borderRadius: RADII.input,
+  },
+  itemText: {
+    fontFamily: FONTS.medium,
+    fontSize: 15,
+  },
+});
