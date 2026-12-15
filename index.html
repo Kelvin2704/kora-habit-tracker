@@ -371,22 +371,22 @@
       <form id="habitForm" onsubmit="saveHabit(event)" class="space-y-4">
         <input type="hidden" id="editHabitId" value="" />
 
-        <!-- Hero Large Icon + Inline Change Pills + Borderless Title -->
+        <!-- Hero Large Icon with Pencil Edit Badge + Unified Icon/Color Drawer + Borderless Title -->
         <div class="flex flex-col items-center text-center pt-1 pb-2">
-          <div id="heroIconPreview" onclick="togglePickerMode('icon')"
-            class="w-20 h-20 rounded-[24px] flex items-center justify-center cursor-pointer transition-transform active:scale-95 mb-2.5">
-          </div>
+          <button type="button" onclick="togglePickerMode()" aria-label="Edit icon and color"
+            class="relative group mb-3 focus:outline-none">
+            <div id="heroIconPreview"
+              class="w-20 h-20 rounded-[24px] flex items-center justify-center transition-transform duration-200 group-hover:scale-105">
+            </div>
+            <span class="absolute -right-1.5 -bottom-1.5 w-7 h-7 rounded-full flex items-center justify-center shadow-md transition-transform duration-200 group-hover:scale-110"
+              style="background-color: var(--card); color: var(--text-primary); border: 2px solid var(--bg);">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/>
+              </svg>
+            </span>
+          </button>
 
-          <div class="flex items-center gap-2 mb-3">
-            <button type="button" id="btnPickIcon" onclick="togglePickerMode('icon')"
-              class="hover-subtle px-3 py-1 rounded-full text-[11px] font-semibold transition-colors"
-              style="background-color: var(--surface-subtle); color: var(--text-secondary);">Icon</button>
-            <button type="button" id="btnPickColor" onclick="togglePickerMode('color')"
-              class="hover-subtle px-3 py-1 rounded-full text-[11px] font-semibold transition-colors"
-              style="background-color: var(--surface-subtle); color: var(--text-secondary);">Color</button>
-          </div>
-
-          <div id="pickerDrawer" class="hidden animate-month w-full p-3 rounded-2xl mb-3" style="background-color: var(--surface-subtle);"></div>
+          <div id="pickerDrawer" class="hidden animate-month w-full p-3.5 rounded-2xl mb-3 space-y-3" style="background-color: var(--surface-subtle);"></div>
 
           <input id="habitNameInput" type="text" required maxlength="40" placeholder="Habit name..."
             class="w-full text-center text-[20px] font-bold tracking-tight bg-transparent outline-none py-1.5 border-b border-transparent focus:border-teal-600/40 transition-colors"
@@ -2097,8 +2097,6 @@
       const noteInput = document.getElementById('habitNoteInput');
 
       nameInput.placeholder = t('habitNamePlaceholder');
-      document.getElementById('btnPickIcon').textContent = t('changeIcon');
-      document.getElementById('btnPickColor').textContent = t('changeColor');
       document.getElementById('lblGoalType').textContent = t('lblGoalType');
       document.getElementById('typeCheckinBtn').textContent = t('simpleCheckin');
       document.getElementById('typeCounterBtn').textContent = t('counterTarget');
@@ -2111,7 +2109,7 @@
       document.getElementById('lblNote').textContent = t('lblNote');
       document.getElementById('saveHabitBtn').textContent = t('saveHabit');
 
-      pickerMode = null;
+      pickerMode = false;
 
       if (habitId) {
         const h = state.habits.find(x => x.id === habitId);
@@ -2146,15 +2144,15 @@
       document.getElementById('habitModal').classList.remove('open');
     }
 
-    function togglePickerMode(mode) {
-      pickerMode = pickerMode === mode ? null : mode;
+    function togglePickerMode() {
+      pickerMode = !pickerMode;
       renderModalPickers();
     }
 
     function setGoalType(type) { formState.type = type; renderModalPickers(); }
     function setTimeOfDay(tod) { formState.timeOfDay = tod; renderModalPickers(); }
-    function selectFormIcon(i) { formState.icon = i; pickerMode = null; renderModalPickers(); }
-    function selectFormColor(c) { formState.color = c; pickerMode = null; renderModalPickers(); }
+    function selectFormIcon(i) { formState.icon = i; renderModalPickers(); }
+    function selectFormColor(c) { formState.color = c; renderModalPickers(); }
     function toggleDailyFreq() { formState.days = [0, 1, 2, 3, 4, 5, 6]; renderModalPickers(); }
 
     function toggleFormDay(dayIdx) {
@@ -2175,18 +2173,21 @@
       hero.innerHTML = iconSvg(formState.icon, 34, 2);
 
       const drawer = document.getElementById('pickerDrawer');
-      if (pickerMode === 'icon') {
+      if (pickerMode) {
         drawer.classList.remove('hidden');
-        drawer.innerHTML = `<div class="grid grid-cols-6 gap-2">${Object.keys(ICONS).map(key => {
-          const active = formState.icon === key;
-          return `<button type="button" onclick="selectFormIcon('${key}')" class="h-10 rounded-xl flex items-center justify-center transition-all" style="background-color: ${active ? p.bg : 'var(--surface-subtle)'}; color: ${active ? p.fg : 'var(--text-secondary)'};">${iconSvg(key, 18)}</button>`;
-        }).join('')}</div>`;
-      } else if (pickerMode === 'color') {
-        drawer.classList.remove('hidden');
-        drawer.innerHTML = `<div class="flex items-center justify-center gap-3 py-1">${PASTELS.map(c => {
+        const colorsRow = `<div class="flex items-center justify-center gap-3 pb-2.5" style="border-bottom: 1px solid var(--surface-hover);">${PASTELS.map(c => {
           const active = formState.color === c.id;
-          return `<button type="button" onclick="selectFormColor('${c.id}')" class="w-8 h-8 rounded-full transition-transform ${active ? 'scale-115 ring-2 ring-offset-2 ring-teal-600' : ''}" style="background-color: ${c.fg};"></button>`;
+          return `<button type="button" onclick="selectFormColor('${c.id}')" class="w-7 h-7 rounded-full transition-transform hover:scale-110 ${active ? 'scale-115 ring-2 ring-offset-2 ring-teal-600' : ''}" style="background-color: ${c.fg};"></button>`;
         }).join('')}</div>`;
+
+        const iconsGrid = `<div class="grid grid-cols-6 gap-2">${Object.keys(ICONS).map(key => {
+          const active = formState.icon === key;
+          const activeBg = state.settings.darkMode ? p.bgDark : p.bg;
+          const activeFg = state.settings.darkMode ? p.fgDark : p.fg;
+          return `<button type="button" onclick="selectFormIcon('${key}')" class="hover-subtle h-10 rounded-xl flex items-center justify-center transition-all" style="background-color: ${active ? activeBg : 'transparent'}; color: ${active ? activeFg : 'var(--text-secondary)'};">${iconSvg(key, 18)}</button>`;
+        }).join('')}</div>`;
+
+        drawer.innerHTML = colorsRow + iconsGrid;
       } else {
         drawer.classList.add('hidden');
         drawer.innerHTML = '';
