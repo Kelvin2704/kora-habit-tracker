@@ -420,7 +420,7 @@
         <div>
           <label id="lblTimeOfDay" class="block text-[12px] font-semibold uppercase tracking-wider mb-1.5" style="color: var(--text-secondary);">Time of Day</label>
           <div class="seg-group grid-cols-4">
-            <div id="todThumb" class="seg-thumb seg-thumb-brand" style="width: calc(25% - 2px);"></div>
+            <div id="todThumb" class="seg-thumb" style="width: calc((100% - 8px) / 4);"></div>
             <button type="button" onclick="setTimeOfDay('Anytime')" data-tod="Anytime" class="tod-btn seg-btn py-2.5 text-[12px] font-semibold"></button>
             <button type="button" onclick="setTimeOfDay('Morning')" data-tod="Morning" class="tod-btn seg-btn py-2.5 text-[12px] font-semibold"></button>
             <button type="button" onclick="setTimeOfDay('Afternoon')" data-tod="Afternoon" class="tod-btn seg-btn py-2.5 text-[12px] font-semibold"></button>
@@ -2197,8 +2197,8 @@
       const qBtn = document.getElementById('typeCounterBtn');
       const gtThumb = document.getElementById('goalTypeThumb');
       if (gtThumb) gtThumb.style.transform = formState.type === 'counter' ? 'translateX(100%)' : 'translateX(0%)';
-      cBtn.style.color = formState.type === 'checkin' ? 'var(--text-primary)' : 'var(--text-secondary)';
-      qBtn.style.color = formState.type === 'counter' ? 'var(--text-primary)' : 'var(--text-secondary)';
+      cBtn.style.color = formState.type === 'checkin' ? 'var(--brand)' : 'var(--text-secondary)';
+      qBtn.style.color = formState.type === 'counter' ? 'var(--brand)' : 'var(--text-secondary)';
       document.getElementById('counterFields').classList.toggle('hidden', formState.type !== 'counter');
 
       document.getElementById('timeDurationRow').classList.toggle('hidden', formState.timeOfDay === 'Anytime');
@@ -2212,7 +2212,7 @@
         const tod = btn.dataset.tod;
         const active = formState.timeOfDay === tod;
         btn.textContent = t(tod);
-        btn.style.color = active ? '#FFFFFF' : 'var(--text-secondary)';
+        btn.style.color = active ? 'var(--brand)' : 'var(--text-secondary)';
       });
 
       const dayOrder = [
