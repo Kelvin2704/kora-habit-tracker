@@ -77,7 +77,7 @@ const KoraShell: React.FC = () => {
       style={[styles.root, { backgroundColor: theme.bg }]}
     >
       <StatusBar style={theme.isDark ? 'light' : 'dark'} />
-
+      <View style={styles.mobileShell}>
       {/* Top Header */}
       <View style={[styles.header, { backgroundColor: theme.bg }]}>
         <View style={styles.brandGroup}>
@@ -279,6 +279,7 @@ const KoraShell: React.FC = () => {
           <Text style={styles.toastText}>{toastMessage}</Text>
         </View>
       )}
+      </View>
     </SafeAreaView>
   );
 };
@@ -318,6 +319,12 @@ const styles = StyleSheet.create({
   },
   root: {
     flex: 1,
+    alignItems: 'center',
+  },
+  mobileShell: {
+    flex: 1,
+    width: '100%',
+    maxWidth: 440,
   },
   header: {
     paddingHorizontal: 20,

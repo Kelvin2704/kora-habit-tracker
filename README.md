@@ -13,6 +13,11 @@ A modern, minimalist, mobile-first Habit Tracker built with **Expo (React Native
 - **Minimalist Habit Creator** — Centered hero icon with floating pencil edit badge opening a unified Color & Icon drawer, borderless inline title, sliding segmented controls (white thumb + brand text), and weekday frequency selector.
 - **Bilingual (VI / EN)** & Offline-first persistence via `AsyncStorage`, pre-populated with 5 habits and 30 days of realistic history.
 
+## Branches
+
+- **`main`** — Expo (React Native + TypeScript) source for iOS, Android, and Expo Web (`npm run web` or Vercel via `vercel.json`).
+- **`web`** — Dedicated branch for instant web testing (static web build ready for GitHub Pages / Vercel preview).
+
 ## Getting Started
 
 ```bash
@@ -21,7 +26,8 @@ npx expo start
 ```
 
 - Scan the QR code with **Expo Go** on iOS or Android to preview immediately on your phone.
-- Run `npm run web` to preview in a desktop browser.
+- Run `npm run web` to test the Expo app in a desktop or mobile browser.
+- Run `npx expo export --platform web` to generate a production static bundle in `dist/`.
 
 ## Publishing to Google Play & Apple App Store (EAS Build)
 
