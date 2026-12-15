@@ -1,7 +1,15 @@
-import React from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import React, { useEffect, useRef } from 'react';
+import {
+  Animated,
+  Easing,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
 import { useKora } from '../store/useKoraStore';
-import { FONTS, RADII } from '../theme/tokens';
+import { FONTS, RADII, ThemePalette } from '../theme/tokens';
 import { getDict } from '../i18n/translations';
 import { addDays, getToday, toDateKey } from '../utils/dates';
 
@@ -9,6 +17,59 @@ interface InsightsScreenProps {
   onOpenHabitDetail: (habitId: string) => void;
   onOpenDayDetail: (dateKey: string) => void;
 }
+
+const AnimatedCapsuleBar: React.FC<{
+  rate: number;
+  barColor: string;
+  label: string;
+  delay: number;
+  theme: ThemePalette;
+  onPress: () => void;
+}> = ({ rate, barColor, label, delay, theme, onPress }) => {
+  const heightAnim = useRef(new Animated.Value(0)).current;
+
+  useEffect(() => {
+    Animated.timing(heightAnim, {
+      toValue: Math.max(24, rate),
+      duration: 540,
+      delay,
+      easing: Easing.out(Easing.cubic),
+      useNativeDriver: false,
+    }).start();
+  }, [rate, delay, heightAnim]);
+
+  return (
+    <Pressable onPress={onPress} style={styles.capsuleCol}>
+      <View
+        style={[
+          styles.capsuleTrack,
+          { backgroundColor: theme.surfaceSubtle },
+        ]}
+      >
+        <Animated.View
+          style={[
+            styles.capsuleFill,
+            {
+              height: heightAnim.interpolate({
+                inputRange: [0, 100],
+                outputRange: ['0%', '100%'],
+              }),
+              backgroundColor: barColor,
+            },
+          ]}
+        >
+          <Text style={styles.capsulePct}>{rate}%</Text>
+        </Animated.View>
+      </View>
+      <Text
+        numberOfLines={1}
+        style={[styles.capsuleLabel, { color: theme.textSecondary }]}
+      >
+        {label}
+      </Text>
+    </Pressable>
+  );
+};
 
 export const InsightsScreen: React.FC<InsightsScreenProps> = ({
   onOpenHabitDetail,
@@ -176,7 +237,7 @@ export const InsightsScreen: React.FC<InsightsScreenProps> = ({
           </Text>
         ) : (
           <View style={styles.capsuleRow}>
-            {activeHabits.slice(0, 5).map((h) => {
+            {activeHabits.slice(0, 5).map((h, idx) => {
               const rate = getHabit30DayRate(h);
               const barColor =
                 rate >= 80
@@ -185,36 +246,15 @@ export const InsightsScreen: React.FC<InsightsScreenProps> = ({
                   ? theme.mint
                   : theme.textSecondary;
               return (
-                <Pressable
+                <AnimatedCapsuleBar
                   key={h.id}
+                  rate={rate}
+                  barColor={barColor}
+                  label={h.name.split(' ')[0]}
+                  delay={idx * 65}
+                  theme={theme}
                   onPress={() => onOpenHabitDetail(h.id)}
-                  style={styles.capsuleCol}
-                >
-                  <View
-                    style={[
-                      styles.capsuleTrack,
-                      { backgroundColor: theme.surfaceSubtle },
-                    ]}
-                  >
-                    <View
-                      style={[
-                        styles.capsuleFill,
-                        {
-                          height: `${Math.max(24, rate)}%`,
-                          backgroundColor: barColor,
-                        },
-                      ]}
-                    >
-                      <Text style={styles.capsulePct}>{rate}%</Text>
-                    </View>
-                  </View>
-                  <Text
-                    numberOfLines={1}
-                    style={[styles.capsuleLabel, { color: theme.textSecondary }]}
-                  >
-                    {h.name.split(' ')[0]}
-                  </Text>
-                </Pressable>
+                />
               );
             })}
           </View>

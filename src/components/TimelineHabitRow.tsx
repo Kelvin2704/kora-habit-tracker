@@ -1,10 +1,17 @@
 import React, { useEffect, useRef } from 'react';
-import { Animated, Pressable, StyleSheet, Text, View } from 'react-native';
+import {
+  Animated,
+  Easing,
+  Platform,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
 import { Check, Circle, Moon, MoreVertical, Plus } from 'lucide-react-native';
-import { Habit, HabitLog } from '../types/habit';
+import { Habit, HabitLog, Language } from '../types/habit';
 import { FONTS, getPastel, RADII, ThemePalette } from '../theme/tokens';
 import { getDict } from '../i18n/translations';
-import { Language } from '../types/habit';
 import { HabitIcon } from './HabitIcon';
 
 interface TimelineHabitRowProps {
@@ -14,6 +21,7 @@ interface TimelineHabitRowProps {
   isSkipped: boolean;
   isNextUp: boolean;
   isFuture: boolean;
+  isPast: boolean;
   streak: number;
   theme: ThemePalette;
   language: Language;
@@ -31,6 +39,7 @@ export const TimelineHabitRow: React.FC<TimelineHabitRowProps> = ({
   isSkipped,
   isNextUp,
   isFuture,
+  isPast,
   streak,
   theme,
   language,
@@ -42,6 +51,8 @@ export const TimelineHabitRow: React.FC<TimelineHabitRowProps> = ({
 }) => {
   const dict = getDict(language);
   const pastel = getPastel(habit.color, theme.isDark);
+  const isReadOnly = isFuture || isPast;
+
   const pct =
     habit.type === 'counter'
       ? Math.min(100, Math.round((log.value / habit.target) * 100))
@@ -49,32 +60,37 @@ export const TimelineHabitRow: React.FC<TimelineHabitRowProps> = ({
       ? 100
       : 0;
 
-  const lineAnim = useRef(new Animated.Value(isDone ? 1 : 0)).current;
+  // Vertical progress line draws top-to-bottom (0 -> 100%)
+  const lineAnim = useRef(new Animated.Value(isDone ? 100 : 0)).current;
   const nodeScale = useRef(new Animated.Value(1)).current;
   const barAnim = useRef(new Animated.Value(pct)).current;
+  const prevDoneRef = useRef(isDone);
 
   useEffect(() => {
     Animated.timing(lineAnim, {
-      toValue: isDone ? 1 : 0,
-      duration: 380,
-      useNativeDriver: true,
+      toValue: isDone ? 100 : 0,
+      duration: 460,
+      easing: Easing.out(Easing.cubic),
+      useNativeDriver: false,
     }).start();
 
-    if (isDone) {
-      nodeScale.setValue(0.75);
+    if (isDone && !prevDoneRef.current) {
+      nodeScale.setValue(0.68);
       Animated.spring(nodeScale, {
         toValue: 1,
         useNativeDriver: true,
-        damping: 12,
-        stiffness: 240,
+        damping: 11,
+        stiffness: 230,
       }).start();
     }
+    prevDoneRef.current = isDone;
   }, [isDone, lineAnim, nodeScale]);
 
   useEffect(() => {
     Animated.timing(barAnim, {
       toValue: pct,
-      duration: 380,
+      duration: 420,
+      easing: Easing.out(Easing.cubic),
       useNativeDriver: false,
     }).start();
   }, [pct, barAnim]);
@@ -97,6 +113,53 @@ export const TimelineHabitRow: React.FC<TimelineHabitRowProps> = ({
         />
       );
     }
+
+    if (isPast) {
+      // Strictly non-interactive history node
+      if (isDone) {
+        return (
+          <View style={styles.nodeWrapper}>
+            <View style={[styles.doneNode, { backgroundColor: theme.mint }]}>
+              <Check size={13} color="#FFFFFF" strokeWidth={3} />
+            </View>
+          </View>
+        );
+      }
+      if (isSkipped) {
+        return (
+          <View style={styles.nodeWrapper}>
+            <View
+              style={[
+                styles.pendingNode,
+                {
+                  backgroundColor: theme.card,
+                  borderColor: theme.textSecondary,
+                  borderStyle: 'dashed',
+                },
+              ]}
+            >
+              <Moon size={11} color={theme.textSecondary} strokeWidth={2.2} />
+            </View>
+          </View>
+        );
+      }
+      return (
+        <View style={styles.nodeWrapper}>
+          <View
+            style={[
+              styles.pendingNode,
+              {
+                backgroundColor: theme.bg,
+                borderColor: theme.lineMuted,
+                borderWidth: 2,
+              },
+            ]}
+          />
+        </View>
+      );
+    }
+
+    // Today — interactive nodes
     if (isDone) {
       return (
         <Pressable onPress={onToggleCheckin} style={styles.nodeWrapper}>
@@ -160,6 +223,39 @@ export const TimelineHabitRow: React.FC<TimelineHabitRowProps> = ({
       return null;
     }
 
+    if (isPast) {
+      if (isSkipped) {
+        return (
+          <View style={[styles.restPill, { backgroundColor: theme.surfaceSubtle }]}>
+            <Text style={[styles.restPillText, { color: theme.textSecondary }]}>
+              {dict.restDay}
+            </Text>
+          </View>
+        );
+      }
+      if (habit.type === 'counter') {
+        return (
+          <Text
+            style={[
+              styles.counterDoneText,
+              { color: isDone ? theme.mint : theme.textSecondary },
+            ]}
+          >
+            {log.value}/{habit.target}
+          </Text>
+        );
+      }
+      if (!isDone) {
+        return (
+          <Text style={[styles.missedText, { color: theme.textSecondary }]}>
+            {dict.dayMissed}
+          </Text>
+        );
+      }
+      return null;
+    }
+
+    // Today — interactive controls
     if (isSkipped) {
       return (
         <View style={[styles.restPill, { backgroundColor: theme.surfaceSubtle }]}>
@@ -187,7 +283,7 @@ export const TimelineHabitRow: React.FC<TimelineHabitRowProps> = ({
 
     if (isDone) {
       return (
-        <Text style={[styles.counterDoneText, { color: theme.textSecondary }]}>
+        <Text style={[styles.counterDoneText, { color: theme.mint }]}>
           {log.value}/{habit.target}
         </Text>
       );
@@ -211,29 +307,42 @@ export const TimelineHabitRow: React.FC<TimelineHabitRowProps> = ({
     );
   };
 
+  const webCardTransition =
+    Platform.OS === 'web'
+      ? ({ transition: 'transform 180ms ease, opacity 220ms ease' } as object)
+      : undefined;
+
   return (
     <View style={styles.rowContainer}>
       {/* Dashed vertical track */}
       <View style={[styles.dashedTrack, { borderColor: theme.lineMuted }]} />
-      {/* Animated Mint fill overlay */}
-      <Animated.View
-        style={[
-          styles.mintTrack,
-          {
-            backgroundColor: theme.mint,
-            transform: [{ scaleY: lineAnim }],
-          },
-        ]}
-      />
+
+      {/* Animated Mint vertical progress line flowing top -> bottom */}
+      <View style={styles.mintTrackContainer} pointerEvents="none">
+        <Animated.View
+          style={[
+            styles.mintTrackFill,
+            {
+              backgroundColor: theme.mint,
+              height: lineAnim.interpolate({
+                inputRange: [0, 100],
+                outputRange: ['0%', '100%'],
+              }),
+            },
+          ]}
+        />
+      </View>
+
       {renderNode()}
 
       <Pressable
         onPress={onPressCard}
         style={({ pressed }) => [
           styles.card,
+          webCardTransition,
           {
             backgroundColor: theme.card,
-            opacity: isSkipped ? 0.6 : pressed ? 0.94 : 1,
+            opacity: isSkipped ? 0.6 : isPast && !isDone ? 0.85 : pressed ? 0.94 : 1,
             transform: [{ scale: pressed ? 0.985 : 1 }],
           },
           !theme.isDark && styles.cardShadow,
@@ -249,7 +358,7 @@ export const TimelineHabitRow: React.FC<TimelineHabitRowProps> = ({
                 numberOfLines={1}
                 style={[
                   styles.habitTitle,
-                  { color: theme.textPrimary, opacity: isDone ? 0.65 : 1 },
+                  { color: theme.textPrimary, opacity: isDone ? 0.68 : 1 },
                 ]}
               >
                 {habit.name}
@@ -258,7 +367,7 @@ export const TimelineHabitRow: React.FC<TimelineHabitRowProps> = ({
                 <Text style={[styles.metaText, { color: theme.textSecondary }]}>
                   {timeSub}
                 </Text>
-                {!isFuture && (
+                {!isReadOnly && (
                   <Text style={[styles.streakMeta, { color: theme.amber }]}>
                     · {dict.streakShort(streak)}
                   </Text>
@@ -279,13 +388,15 @@ export const TimelineHabitRow: React.FC<TimelineHabitRowProps> = ({
           </View>
         </View>
 
-        {habit.type === 'counter' && !isFuture && !isSkipped && !isDone && (
+        {/* Smooth animated counter progress bar (stays mounted through 100% completion!) */}
+        {habit.type === 'counter' && !isFuture && !isSkipped && (
           <View style={[styles.barTrack, { backgroundColor: theme.surfaceSubtle }]}>
             <Animated.View
               style={[
                 styles.barFill,
                 {
-                  backgroundColor: theme.brand,
+                  backgroundColor: isDone ? theme.mint : theme.brand,
+                  opacity: isDone ? 0.65 : 1,
                   width: barAnim.interpolate({
                     inputRange: [0, 100],
                     outputRange: ['0%', '100%'],
@@ -315,11 +426,15 @@ const styles = StyleSheet.create({
     borderLeftWidth: 2,
     borderStyle: 'dashed',
   },
-  mintTrack: {
+  mintTrackContainer: {
     position: 'absolute',
     left: 13,
     top: 0,
     bottom: 0,
+    width: 2,
+    overflow: 'hidden',
+  },
+  mintTrackFill: {
     width: 2,
     borderRadius: 1,
   },
@@ -437,6 +552,12 @@ const styles = StyleSheet.create({
     fontVariant: ['tabular-nums'],
     paddingRight: 4,
   },
+  missedText: {
+    fontFamily: FONTS.medium,
+    fontSize: 11,
+    opacity: 0.75,
+    paddingRight: 4,
+  },
   restPill: {
     paddingHorizontal: 10,
     paddingVertical: 5,
@@ -454,7 +575,7 @@ const styles = StyleSheet.create({
   },
   barTrack: {
     marginTop: 10,
-    height: 6,
+    height: 5,
     borderRadius: 3,
     overflow: 'hidden',
   },

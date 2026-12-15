@@ -5,7 +5,7 @@ import { Habit } from '../types/habit';
 import { useKora } from '../store/useKoraStore';
 import { FONTS, RADII } from '../theme/tokens';
 import { getDict } from '../i18n/translations';
-import { isFutureDate } from '../utils/dates';
+import { isTodayDate } from '../utils/dates';
 
 interface HabitQuickActionsModalProps {
   habit: Habit | null;
@@ -32,7 +32,7 @@ export const HabitQuickActionsModal: React.FC<HabitQuickActionsModalProps> = ({
   if (!habit) return null;
 
   const dict = getDict(state.settings.language);
-  const isFuture = isFutureDate(selectedDateKey);
+  const canModifyLog = isTodayDate(selectedDateKey);
   const log = getLog(selectedDateKey, habit.id);
 
   return (
@@ -48,7 +48,7 @@ export const HabitQuickActionsModal: React.FC<HabitQuickActionsModalProps> = ({
           </Text>
 
           <View style={styles.menuList}>
-            {!isFuture && (
+            {canModifyLog && (
               <Pressable
                 onPress={() => {
                   toggleSkipHabit(habit.id);
@@ -68,7 +68,7 @@ export const HabitQuickActionsModal: React.FC<HabitQuickActionsModalProps> = ({
               </Pressable>
             )}
 
-            {!isFuture && habit.type === 'counter' && log.value > 0 && (
+            {canModifyLog && habit.type === 'counter' && log.value > 0 && (
               <Pressable
                 onPress={() => {
                   incrementHabit(habit.id, -1);

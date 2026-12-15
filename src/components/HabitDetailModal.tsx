@@ -5,7 +5,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { useKora } from '../store/useKoraStore';
 import { FONTS, getPastel, RADII } from '../theme/tokens';
 import { getDict, getTimeOfDayLabel } from '../i18n/translations';
-import { addDays, getToday, isFutureDate, toDateKey } from '../utils/dates';
+import { addDays, getToday, isFutureDate, isPastDate, toDateKey } from '../utils/dates';
 import { HabitIcon } from './HabitIcon';
 
 interface HabitDetailModalProps {
@@ -39,6 +39,8 @@ export const HabitDetailModal: React.FC<HabitDetailModalProps> = ({
   const lang = state.settings.language;
   const dict = getDict(lang);
   const isFuture = isFutureDate(selectedDateKey);
+  const isPast = isPastDate(selectedDateKey);
+  const isLocked = isFuture || isPast;
   const log = isFuture ? { value: 0, skipped: false } : getLog(selectedDateKey, habit.id);
   const isDone = !isFuture && isHabitCompleted(habit, log);
   const isSkipped = !isFuture && log.skipped;
@@ -193,7 +195,7 @@ export const HabitDetailModal: React.FC<HabitDetailModalProps> = ({
             </View>
 
             {/* Actions */}
-            {isFuture ? (
+            {isLocked ? (
               <View style={styles.actionsRow}>
                 <View
                   style={[
@@ -202,7 +204,7 @@ export const HabitDetailModal: React.FC<HabitDetailModalProps> = ({
                   ]}
                 >
                   <Text style={[styles.upcomingText, { color: theme.textSecondary }]}>
-                    {dict.detailUpcomingLock}
+                    {isFuture ? dict.detailUpcomingLock : dict.detailPastLock}
                   </Text>
                 </View>
                 <Pressable

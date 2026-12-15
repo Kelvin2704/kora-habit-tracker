@@ -40,6 +40,14 @@ export function isFutureDate(dateKey: string): boolean {
   return dateKey > getTodayKey();
 }
 
+export function isPastDate(dateKey: string): boolean {
+  return dateKey < getTodayKey();
+}
+
+export function isTodayDate(dateKey: string): boolean {
+  return dateKey === getTodayKey();
+}
+
 export function formatShortDate(date: Date, lang: Language): string {
   return date.toLocaleDateString(lang === 'vi' ? 'vi-VN' : 'en-US', {
     weekday: 'short',

@@ -53,6 +53,8 @@ export const I18N = {
     detailCompleted: 'Completed Today',
     detailPlusOne: '+1 Progress',
     detailUpcomingLock: 'Scheduled for an upcoming date',
+    detailPastLock: 'Past date — read-only history',
+    historyPreview: 'Past history — view only',
     daysLabel: 'days',
     // Habits tab
     habitsTitle: 'My Habits',
@@ -224,6 +226,7 @@ export const I18N = {
     toastBackupInvalid: 'Invalid backup JSON format',
     toastCleared: 'All data cleared',
     toastFuture: 'Upcoming date — preview only',
+    toastPast: 'Past date — read-only history',
   },
   vi: {
     tagline: 'Bước nhỏ mỗi ngày, nhịp sống bền lâu',
@@ -277,6 +280,8 @@ export const I18N = {
     detailCompleted: 'Đã hoàn thành hôm nay',
     detailPlusOne: '+1 Tiến độ',
     detailUpcomingLock: 'Chưa đến ngày thực hiện',
+    detailPastLock: 'Ngày đã qua — chỉ xem lịch sử',
+    historyPreview: 'Lịch sử chỉ xem',
     daysLabel: 'ngày',
     // Habits tab
     habitsTitle: 'Thói quen',
@@ -448,6 +453,7 @@ export const I18N = {
     toastBackupInvalid: 'Định dạng JSON sao lưu không hợp lệ',
     toastCleared: 'Đã xóa sạch dữ liệu',
     toastFuture: 'Chưa đến ngày này — chỉ xem trước',
+    toastPast: 'Ngày đã qua — chỉ xem lịch sử',
   },
 } as const;
 

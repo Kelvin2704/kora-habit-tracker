@@ -22,6 +22,7 @@ import {
   getToday,
   getTodayKey,
   isFutureDate,
+  isPastDate,
   parseDateKey,
   toDateKey,
 } from '../utils/dates';
@@ -366,6 +367,10 @@ export const KoraProvider: React.FC<{ children: React.ReactNode }> = ({ children
         showToast(dict.toastFuture);
         return;
       }
+      if (isPastDate(selectedDateKey)) {
+        showToast(dict.toastPast);
+        return;
+      }
       const habit = state.habits.find((h) => h.id === habitId);
       if (!habit) return;
 
@@ -405,6 +410,10 @@ export const KoraProvider: React.FC<{ children: React.ReactNode }> = ({ children
       const dict = getDict(state.settings.language);
       if (isFutureDate(selectedDateKey)) {
         showToast(dict.toastFuture);
+        return;
+      }
+      if (isPastDate(selectedDateKey)) {
+        showToast(dict.toastPast);
         return;
       }
       const habit = state.habits.find((h) => h.id === habitId);
@@ -450,6 +459,10 @@ export const KoraProvider: React.FC<{ children: React.ReactNode }> = ({ children
       const dict = getDict(state.settings.language);
       if (isFutureDate(selectedDateKey)) {
         showToast(dict.toastFuture);
+        return;
+      }
+      if (isPastDate(selectedDateKey)) {
+        showToast(dict.toastPast);
         return;
       }
       const current = state.logs[selectedDateKey]?.[habitId] ?? {
