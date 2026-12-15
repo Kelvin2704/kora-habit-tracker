@@ -277,6 +277,64 @@
     .capsule-fill {
       transition: height 0.6s cubic-bezier(0.22, 1, 0.36, 1);
     }
+
+    /* Celebration Banner (per-habit completion) */
+    .habit-celeb {
+      transform: translate(-50%, -28px) scale(0.92);
+      opacity: 0;
+      pointer-events: none;
+      transition: transform 0.38s cubic-bezier(0.34, 1.56, 0.64, 1), opacity 0.28s ease;
+    }
+    .habit-celeb.show {
+      transform: translate(-50%, 0) scale(1);
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    /* Full-Screen Streak Celebration Overlay */
+    .celeb-overlay {
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .celeb-overlay.open {
+      opacity: 1;
+      pointer-events: auto;
+    }
+    .celeb-card {
+      transform: scale(0.84) translateY(24px);
+      opacity: 0;
+      transition: transform 0.46s cubic-bezier(0.34, 1.56, 0.64, 1), opacity 0.3s ease;
+    }
+    .celeb-overlay.open .celeb-card {
+      transform: scale(1) translateY(0);
+      opacity: 1;
+    }
+
+    @keyframes flameDance {
+      0%, 100% { transform: scale(1) rotate(-2deg); }
+      50% { transform: scale(1.1) rotate(3deg); }
+    }
+    .flame-dance {
+      animation: flameDance 1.6s ease-in-out infinite;
+    }
+
+    @keyframes auraPulse {
+      0%, 100% { transform: scale(0.95); opacity: 0.45; }
+      50% { transform: scale(1.18); opacity: 0.18; }
+    }
+    .flame-aura {
+      animation: auraPulse 2s ease-in-out infinite;
+    }
+
+    @keyframes numberPop {
+      0% { transform: scale(0.6); opacity: 0; }
+      65% { transform: scale(1.15); opacity: 1; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+    .animate-num-pop {
+      animation: numberPop 0.55s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+    }
   </style>
 </head>
 <body class="antialiased selection:bg-teal-500/20">
@@ -464,6 +522,23 @@
           Save Habit
         </button>
       </form>
+    </div>
+  </div>
+
+  <!-- Confetti Canvas -->
+  <canvas id="confettiCanvas" class="fixed inset-0 z-[75] pointer-events-none"></canvas>
+
+  <!-- Floating Per-Habit Celebration Banner -->
+  <div id="habitCelebBanner" onclick="hideHabitCelebration()"
+    class="habit-celeb fixed top-5 left-1/2 z-[65] w-[calc(100%-32px)] max-w-[392px] rounded-[20px] p-3.5 shadow-xl cursor-pointer flex items-center justify-between gap-3"
+    style="background-color: var(--card); border: 1px solid rgba(16, 185, 129, 0.25);">
+  </div>
+
+  <!-- Full-Screen Streak Celebration Overlay -->
+  <div id="streakOverlay" onclick="if(event.target.id==='streakOverlay') closeStreakCelebration()"
+    class="celeb-overlay fixed inset-0 z-[70] flex items-center justify-center p-5 bg-black/50 backdrop-blur-[5px]">
+    <div id="streakOverlayCard" class="celeb-card w-full max-w-[360px] rounded-[28px] p-7 text-center relative overflow-hidden shadow-2xl"
+      style="background-color: var(--card); color: var(--text-primary);">
     </div>
   </div>
 
@@ -1026,6 +1101,247 @@
     }
 
     // =========================================================================
+    // 5B. CELEBRATION ENGINE (Confetti + Habit Banner + Full-Screen Streak Modal)
+    // =========================================================================
+    let confettiParticles = [];
+    let confettiRaf = null;
+
+    function playCelebrationChord() {
+      if (!state.settings.soundEnabled) return;
+      try {
+        const ctx = new (window.AudioContext || window.webkitAudioContext)();
+        const notes = [523.25, 659.25, 783.99, 1046.50]; // C5, E5, G5, C6
+        notes.forEach((freq, idx) => {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'triangle';
+          const start = ctx.currentTime + idx * 0.075;
+          osc.frequency.setValueAtTime(freq, start);
+          gain.gain.setValueAtTime(0.001, start);
+          gain.gain.linearRampToValueAtTime(0.085, start + 0.025);
+          gain.gain.exponentialRampToValueAtTime(0.001, start + 0.42);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(start);
+          osc.stop(start + 0.44);
+        });
+      } catch (e) {}
+    }
+
+    function fireConfetti(mode = 'micro') {
+      const canvas = document.getElementById('confettiCanvas');
+      if (!canvas) return;
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const w = window.innerWidth;
+      const h = window.innerHeight;
+      canvas.width = w * dpr;
+      canvas.height = h * dpr;
+      canvas.style.width = w + 'px';
+      canvas.style.height = h + 'px';
+      const ctx = canvas.getContext('2d');
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+      const colors = ['#0F766E', '#10B981', '#34D399', '#F59E0B', '#FBBF24', '#FDE68A'];
+      const count = mode === 'grand' ? 85 : 34;
+      const originY = mode === 'grand' ? h * 0.42 : h * 0.16;
+
+      for (let i = 0; i < count; i++) {
+        const angle = mode === 'grand'
+          ? (Math.random() * Math.PI * 2)
+          : (-Math.PI / 2 + (Math.random() - 0.5) * 1.9);
+        const speed = mode === 'grand'
+          ? (3.5 + Math.random() * 8.5)
+          : (2.8 + Math.random() * 5.2);
+        confettiParticles.push({
+          x: w / 2 + (Math.random() - 0.5) * (mode === 'grand' ? 80 : 120),
+          y: originY + (Math.random() - 0.5) * 24,
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed - (mode === 'grand' ? 2.8 : 1.5),
+          size: 4.5 + Math.random() * 4.5,
+          color: colors[Math.floor(Math.random() * colors.length)],
+          rot: Math.random() * Math.PI * 2,
+          vRot: (Math.random() - 0.5) * 0.22,
+          shape: Math.random() > 0.4 ? 'rect' : 'circle',
+          life: 1,
+          decay: mode === 'grand' ? (0.008 + Math.random() * 0.007) : (0.015 + Math.random() * 0.01)
+        });
+      }
+
+      if (!confettiRaf) {
+        const tick = () => {
+          ctx.clearRect(0, 0, w, h);
+          confettiParticles = confettiParticles.filter(p => p.life > 0.02);
+          confettiParticles.forEach(p => {
+            p.x += p.vx;
+            p.y += p.vy;
+            p.vy += 0.22; // gravity
+            p.vx *= 0.985;
+            p.rot += p.vRot;
+            p.life -= p.decay;
+
+            ctx.save();
+            ctx.globalAlpha = Math.max(0, p.life);
+            ctx.translate(p.x, p.y);
+            ctx.rotate(p.rot);
+            ctx.fillStyle = p.color;
+            if (p.shape === 'circle') {
+              ctx.beginPath();
+              ctx.arc(0, 0, p.size * 0.45, 0, Math.PI * 2);
+              ctx.fill();
+            } else {
+              ctx.fillRect(-p.size / 2, -p.size * 0.3, p.size, p.size * 0.6);
+            }
+            ctx.restore();
+          });
+
+          if (confettiParticles.length > 0) {
+            confettiRaf = requestAnimationFrame(tick);
+          } else {
+            ctx.clearRect(0, 0, w, h);
+            confettiRaf = null;
+          }
+        };
+        confettiRaf = requestAnimationFrame(tick);
+      }
+    }
+
+    function showHabitCelebration(habit, habitStreak) {
+      const isVi = state.settings.language === 'vi';
+      const p = PASTELS.find(x => x.id === habit.color) || PASTELS[0];
+      const iconBg = state.settings.darkMode ? p.bgDark : p.bg;
+      const iconFg = state.settings.darkMode ? p.fgDark : p.fg;
+
+      const cheersVi = ['Tuyệt vời!', 'Làm tốt lắm!', 'Giữ vững nhịp nhé!', 'Một bước tiến mới!'];
+      const cheersEn = ['Well done!', 'Nice rhythm!', 'Momentum locked!', 'Small step completed!'];
+      const cheers = isVi ? cheersVi : cheersEn;
+      const cheer = cheers[Math.floor(Math.random() * cheers.length)];
+
+      const el = document.getElementById('habitCelebBanner');
+      el.innerHTML = `
+        <div class="flex items-center gap-3 min-w-0">
+          <div class="w-10 h-10 rounded-[14px] flex-shrink-0 flex items-center justify-center animate-check-pop"
+            style="background-color: ${iconBg}; color: ${iconFg};">
+            ${iconSvg(habit.icon, 20)}
+          </div>
+          <div class="min-w-0">
+            <p class="text-[12px] font-bold" style="color: var(--mint);">${cheer}</p>
+            <p class="text-[14px] font-bold truncate" style="color: var(--text-primary);">${habit.name}</p>
+          </div>
+        </div>
+        <div class="flex items-center gap-1 px-2.5 py-1 rounded-full flex-shrink-0 text-[12px] font-bold tabular-nums"
+          style="background-color: var(--amber-soft); color: var(--amber);">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2c.3 3.4-1.5 5.2-3 7-1.2 1.4-2 2.8-2 5a5 5 0 0 0 10 0c0-3-2-5.2-3.3-7-.5-.7-1.1-2.5-1.7-5z"/></svg>
+          <span>${habitStreak}${isVi ? 'd' : 'd'}</span>
+        </div>
+      `;
+
+      el.classList.add('show');
+      fireConfetti('micro');
+      clearTimeout(window._habitCelebTimer);
+      window._habitCelebTimer = setTimeout(hideHabitCelebration, 2500);
+    }
+
+    function hideHabitCelebration() {
+      const el = document.getElementById('habitCelebBanner');
+      if (el) el.classList.remove('show');
+    }
+
+    function showStreakCelebration(streakCount, isFullDay, habitName) {
+      hideHabitCelebration();
+      const isVi = state.settings.language === 'vi';
+      const locale = isVi ? 'vi-VN' : 'en-US';
+      const dayLabels = [];
+      for (let i = 6; i >= 0; i--) {
+        const d = addDays(TODAY, -i);
+        const key = toDateKey(d);
+        const st = getDayStats(key);
+        const active = st.pct >= 60;
+        const isTodayDot = i === 0;
+        dayLabels.push(`
+          <div class="flex flex-col items-center gap-1.5">
+            <span class="text-[10px] font-semibold uppercase" style="color: var(--text-secondary);">
+              ${d.toLocaleDateString(locale, { weekday: 'short' }).slice(0, 2)}
+            </span>
+            <span class="w-7 h-7 rounded-full flex items-center justify-center text-white ${isTodayDot ? 'animate-check-pop' : ''}"
+              style="background-color: ${active ? (isTodayDot ? 'var(--amber)' : 'var(--mint)') : 'var(--surface-subtle)'};">
+              ${active ? '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg>' : ''}
+            </span>
+          </div>
+        `);
+      }
+
+      const badgeText = isFullDay
+        ? (isVi ? 'HOÀN THÀNH 100% HÔM NAY' : '100% DAILY RHYTHM')
+        : (isVi ? 'CHUỖI NGÀY ĐƯỢC NỐI DÀI' : 'STREAK EXTENDED');
+      const headline = isVi
+        ? `${streakCount} ngày liên tiếp!`
+        : `${streakCount}-Day Streak!`;
+      const subtitle = isFullDay
+        ? (isVi ? 'Bạn đã hoàn tất trọn vẹn nhịp sống hôm nay. Từng bước nhỏ đang tạo nên thói quen bền vững.' : 'Every habit for today is complete. Small steps are compounding into lasting rhythm.')
+        : (isVi ? `Tuyệt vời với "${habitName}"! Bạn vừa giữ vững phong độ và nối dài chuỗi của mình.` : `Great finish on "${habitName}"! You just locked in and extended your daily streak.`);
+      const ctaText = isVi ? 'Tuyệt vời, tiếp tục!' : 'Keep Going!';
+
+      document.getElementById('streakOverlayCard').innerHTML = `
+        <div class="flex flex-col items-center">
+          <span class="px-3 py-1 rounded-full text-[11px] font-bold tracking-wider mb-5"
+            style="background-color: var(--amber-soft); color: var(--amber);">
+            ${badgeText}
+          </span>
+
+          <!-- Glowing Flame Emblem -->
+          <div class="relative w-24 h-24 flex items-center justify-center mb-4">
+            <div class="flame-aura absolute inset-0 rounded-full" style="background: radial-gradient(circle, rgba(245,158,11,0.35) 0%, rgba(245,158,11,0) 70%);"></div>
+            <div class="w-20 h-20 rounded-full flex items-center justify-center relative" style="background-color: var(--amber-soft); color: var(--amber);">
+              <svg class="flame-dance" width="42" height="42" viewBox="0 0 24 24" fill="currentColor">
+                <path d="M12 2c.4 4.1-2 6.3-3.8 8.5C6.7 12.3 5.8 14 5.8 16.5a6.2 6.2 0 0 0 12.4 0c0-3.6-2.5-6.4-4.1-8.5-.6-.8-1.4-3-2.1-6z"/>
+              </svg>
+            </div>
+          </div>
+
+          <h2 class="animate-num-pop text-[28px] font-extrabold tracking-tight tabular-nums mb-1.5" style="color: var(--text-primary);">
+            ${headline}
+          </h2>
+          <p class="text-[13px] leading-relaxed mb-6 px-2" style="color: var(--text-secondary);">
+            ${subtitle}
+          </p>
+
+          <!-- 7-day Streak Strip -->
+          <div class="w-full flex items-center justify-between px-2 py-3 rounded-2xl mb-6" style="background-color: var(--surface-subtle);">
+            ${dayLabels.join('')}
+          </div>
+
+          <button onclick="closeStreakCelebration()"
+            class="kora-btn w-full py-3.5 text-[15px] font-bold text-white transition-transform active:scale-[0.98]"
+            style="background: linear-gradient(135deg, #0F766E 0%, #10B981 100%); box-shadow: var(--shadow-float);">
+            ${ctaText}
+          </button>
+        </div>
+      `;
+
+      document.getElementById('streakOverlay').classList.add('open');
+      playCelebrationChord();
+      fireConfetti('grand');
+    }
+
+    function closeStreakCelebration() {
+      document.getElementById('streakOverlay').classList.remove('open');
+    }
+
+    function triggerCompletionCelebration(habit, prevStreak, prevDayPct) {
+      const newStreak = getOverallStreak();
+      const newDayStats = getDayStats(selectedDateKey);
+      const reachedFullDay = newDayStats.pct === 100 && prevDayPct < 100;
+      const extendedStreak = selectedDateKey === TODAY_KEY && newStreak > prevStreak;
+
+      if (reachedFullDay || extendedStreak) {
+        showStreakCelebration(Math.max(1, newStreak), reachedFullDay, habit.name);
+      } else {
+        playChime();
+        showHabitCelebration(habit, getHabitStreak(habit));
+      }
+    }
+
+    // =========================================================================
     // 6. ACTIONS & CALENDAR NAVIGATION
     // =========================================================================
     function toggleCheckin(habitId, e) {
@@ -1034,10 +1350,12 @@
       if (!habit) return;
       if (!state.logs[selectedDateKey]) state.logs[selectedDateKey] = {};
       const current = getLog(selectedDateKey, habitId);
+      const prevStreak = getOverallStreak();
+      const prevDayPct = getDayStats(selectedDateKey).pct;
+      const completingNow = current.skipped || current.value < habit.target;
 
-      if (current.skipped || current.value < habit.target) {
+      if (completingNow) {
         state.logs[selectedDateKey][habitId] = { value: habit.target, skipped: false };
-        playChime();
       } else {
         state.logs[selectedDateKey][habitId] = { value: 0, skipped: false };
       }
@@ -1045,6 +1363,10 @@
       saveState();
       render();
       if (detailHabitId === habitId) renderDetailSheet(habitId);
+
+      if (completingNow) {
+        triggerCompletionCelebration(habit, prevStreak, prevDayPct);
+      }
     }
 
     function incrementHabit(habitId, delta = 1, e) {
@@ -1053,17 +1375,19 @@
       if (!habit) return;
       if (!state.logs[selectedDateKey]) state.logs[selectedDateKey] = {};
       const current = getLog(selectedDateKey, habitId);
+      const prevStreak = getOverallStreak();
+      const prevDayPct = getDayStats(selectedDateKey).pct;
       const nextVal = Math.max(0, Math.min(habit.target, (current.skipped ? 0 : current.value) + delta));
-      const wasDone = current.value >= habit.target;
+      const wasDone = !current.skipped && current.value >= habit.target;
       state.logs[selectedDateKey][habitId] = { value: nextVal, skipped: false };
-      if (!wasDone && nextVal >= habit.target) {
-        playChime();
-        showToast(t('toastDone', habit.name));
-      }
       lastToggledHabitId = habitId;
       saveState();
       render();
       if (detailHabitId === habitId) renderDetailSheet(habitId);
+
+      if (!wasDone && nextVal >= habit.target) {
+        triggerCompletionCelebration(habit, prevStreak, prevDayPct);
+      }
     }
 
     function toggleSkipHabit(habitId, e) {
