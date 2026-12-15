@@ -1,0 +1,2808 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Kora — Small steps, daily rhythm</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    :root {
+      /* Warm Cream + Minimalist Emerald Hierarchy */
+      --bg: #FAF7F2;
+      --card: #FFFFFF;
+      --surface-subtle: #F2ECE3;
+      --surface-hover: #E7DFD3;
+      --text-primary: #1C1917;
+      --text-secondary: #78716C;
+      --brand: #0F766E;
+      --brand-light: rgba(15, 118, 110, 0.10);
+      --mint: #10B981;
+      --mint-soft: rgba(16, 185, 129, 0.14);
+      --amber: #D97706;
+      --amber-soft: rgba(245, 158, 11, 0.13);
+      --cream-accent: #F6F1E9;
+      --nav-bg: rgba(255, 253, 249, 0.88);
+      --line-muted: #E3DBD0;
+      --shadow-card: 0 2px 10px rgba(28, 25, 23, 0.04), 0 1px 2px rgba(28, 25, 23, 0.025);
+      --shadow-float: 0 10px 24px -6px rgba(15, 118, 110, 0.34), 0 4px 10px -2px rgba(15, 118, 110, 0.16);
+      --heat-0: #EDE6DB;
+      --heat-1: #A7F3D0;
+      --heat-2: #34D399;
+      --heat-3: #10B981;
+      --heat-4: #0F766E;
+      --stripe-bg: repeating-linear-gradient(
+        -45deg,
+        rgba(120, 113, 108, 0.07),
+        rgba(120, 113, 108, 0.07) 4px,
+        transparent 4px,
+        transparent 8px
+      );
+    }
+
+    html.dark {
+      --bg: #0D1117;
+      --card: #161C24;
+      --surface-subtle: #1F2732;
+      --surface-hover: #2A3442;
+      --text-primary: #F9FAFB;
+      --text-secondary: #9CA3AF;
+      --brand: #14B8A6;
+      --brand-light: rgba(20, 184, 166, 0.16);
+      --mint: #10B981;
+      --mint-soft: rgba(16, 185, 129, 0.16);
+      --amber: #F59E0B;
+      --amber-soft: rgba(245, 158, 11, 0.14);
+      --cream-accent: #1C232D;
+      --nav-bg: rgba(22, 28, 36, 0.88);
+      --line-muted: #2A3442;
+      --shadow-card: 0 4px 16px rgba(0, 0, 0, 0.28);
+      --shadow-float: 0 10px 25px -5px rgba(20, 184, 166, 0.32), 0 4px 10px -2px rgba(0, 0, 0, 0.3);
+      --heat-0: #1F2732;
+      --heat-1: #064E3B;
+      --heat-2: #047857;
+      --heat-3: #10B981;
+      --heat-4: #34D399;
+      --stripe-bg: repeating-linear-gradient(
+        -45deg,
+        rgba(255, 255, 255, 0.05),
+        rgba(255, 255, 255, 0.05) 4px,
+        transparent 4px,
+        transparent 8px
+      );
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      margin: 0;
+      padding: 0;
+      background-color: var(--bg);
+      color: var(--text-primary);
+      font-family: 'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      transition: background-color 0.25s ease, color 0.25s ease;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    .tabular-nums { font-variant-numeric: tabular-nums; }
+
+    button, a, input {
+      transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1),
+                  background-color 0.25s ease,
+                  color 0.22s ease,
+                  border-color 0.22s ease,
+                  opacity 0.22s ease,
+                  box-shadow 0.25s ease;
+    }
+
+    button:active {
+      transform: scale(0.96);
+    }
+
+    .kora-card {
+      background-color: var(--card);
+      border-radius: 20px;
+      box-shadow: var(--shadow-card);
+      transition: background-color 0.25s ease,
+                  transform 0.24s cubic-bezier(0.22, 1, 0.36, 1),
+                  box-shadow 0.25s ease,
+                  opacity 0.25s ease;
+    }
+
+    .kora-card.interactive-card:hover {
+      transform: translateY(-1.5px);
+      box-shadow: 0 8px 22px rgba(28, 25, 23, 0.08), 0 2px 6px rgba(28, 25, 23, 0.04);
+    }
+    html.dark .kora-card.interactive-card:hover {
+      box-shadow: 0 10px 26px rgba(0, 0, 0, 0.42);
+    }
+
+    .kora-input, .kora-btn { border-radius: 12px; }
+
+    .hover-subtle:hover {
+      background-color: var(--surface-hover) !important;
+    }
+
+    .nav-tab:hover {
+      background-color: var(--surface-subtle);
+    }
+
+    .timeline-node {
+      transition: transform 0.24s cubic-bezier(0.34, 1.56, 0.64, 1),
+                  background-color 0.25s ease,
+                  border-color 0.25s ease,
+                  box-shadow 0.25s ease;
+    }
+    .timeline-node:hover {
+      transform: scale(1.14);
+      box-shadow: 0 0 0 4px var(--brand-light);
+    }
+
+    .timeline-line-fill {
+      transform-origin: top center;
+      transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.3s ease;
+    }
+
+    .card-bar-fill {
+      transition: width 0.48s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.25s ease;
+    }
+
+    .cal-day-btn:hover .cal-day-circle {
+      transform: scale(1.08);
+    }
+
+    .seg-group {
+      position: relative;
+      display: grid;
+      padding: 4px;
+      border-radius: 14px;
+      background-color: var(--surface-subtle);
+    }
+    .seg-thumb {
+      position: absolute;
+      top: 4px;
+      bottom: 4px;
+      left: 4px;
+      border-radius: 10px;
+      background-color: var(--card);
+      box-shadow: 0 2px 8px rgba(28, 25, 23, 0.08);
+      transition: transform 0.32s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.25s ease;
+      pointer-events: none;
+    }
+    .seg-thumb-brand {
+      background-color: var(--brand);
+      box-shadow: 0 4px 12px rgba(15, 118, 110, 0.28);
+    }
+    .seg-btn {
+      position: relative;
+      z-index: 1;
+      border-radius: 10px;
+      transition: color 0.25s ease, opacity 0.2s ease;
+    }
+    .seg-btn:hover {
+      opacity: 0.85;
+    }
+
+    .glass-nav {
+      background-color: var(--nav-bg);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      box-shadow: 0 -4px 24px rgba(28, 25, 23, 0.06);
+      transition: background-color 0.25s ease;
+    }
+
+    @keyframes screenEnter {
+      from { opacity: 0; transform: translateY(10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .animate-screen {
+      animation: screenEnter 0.32s cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+
+    @keyframes monthReveal {
+      from { opacity: 0; transform: translateY(-6px) scale(0.98); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    .animate-month {
+      transform-origin: top center;
+      animation: monthReveal 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+
+    @keyframes checkPop {
+      0% { transform: scale(0.7); }
+      55% { transform: scale(1.16); }
+      100% { transform: scale(1); }
+    }
+    .animate-check-pop {
+      animation: checkPop 0.36s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+
+    @keyframes pulseRing {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(15, 118, 110, 0.32); }
+      50% { box-shadow: 0 0 0 5px rgba(15, 118, 110, 0); }
+    }
+    .node-pulse { animation: pulseRing 2.2s infinite; }
+
+    .sheet-backdrop {
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .sheet-backdrop.open { opacity: 1; pointer-events: auto; }
+    .sheet-panel {
+      transform: translateY(100%);
+      transition: transform 0.38s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .sheet-backdrop.open .sheet-panel { transform: translateY(0); }
+
+    .ctx-menu {
+      transform-origin: top right;
+      animation: menuPop 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    @keyframes menuPop {
+      from { opacity: 0; transform: scale(0.9) translateY(-6px); }
+      to { opacity: 1; transform: scale(1) translateY(0); }
+    }
+
+    .ring-progress {
+      transition: stroke-dashoffset 0.6s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .switch-knob {
+      transition: transform 0.28s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+
+    .toast {
+      transform: translate(-50%, 16px);
+      opacity: 0;
+      pointer-events: none;
+      transition: all 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .toast.show { transform: translate(-50%, 0); opacity: 1; }
+
+    .capsule-track {
+      background-color: var(--surface-subtle);
+      background-image: var(--stripe-bg);
+      transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    button:hover .capsule-track {
+      transform: translateY(-3px);
+    }
+    .capsule-fill {
+      transition: height 0.6s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    /* Celebration Banner (per-habit completion) */
+    .habit-celeb {
+      transform: translate(-50%, -28px) scale(0.92);
+      opacity: 0;
+      pointer-events: none;
+      transition: transform 0.38s cubic-bezier(0.34, 1.56, 0.64, 1), opacity 0.28s ease;
+    }
+    .habit-celeb.show {
+      transform: translate(-50%, 0) scale(1);
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    /* Full-Screen Streak Celebration Overlay */
+    .celeb-overlay {
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .celeb-overlay.open {
+      opacity: 1;
+      pointer-events: auto;
+    }
+    .celeb-card {
+      transform: scale(0.84) translateY(24px);
+      opacity: 0;
+      transition: transform 0.46s cubic-bezier(0.34, 1.56, 0.64, 1), opacity 0.3s ease;
+    }
+    .celeb-overlay.open .celeb-card {
+      transform: scale(1) translateY(0);
+      opacity: 1;
+    }
+
+    @keyframes flameOuter {
+      0%, 100% { transform: scaleY(1) scaleX(1) skewX(0deg); }
+      25% { transform: scaleY(1.06) scaleX(0.97) skewX(-2.5deg); }
+      50% { transform: scaleY(0.97) scaleX(1.03) skewX(2deg); }
+      75% { transform: scaleY(1.08) scaleX(0.96) skewX(-1.5deg); }
+    }
+    @keyframes flameLickL {
+      0%, 100% { transform: rotate(0deg) scaleY(1); }
+      40% { transform: rotate(-6deg) scaleY(1.12); }
+      70% { transform: rotate(3deg) scaleY(0.92); }
+    }
+    @keyframes flameLickR {
+      0%, 100% { transform: rotate(0deg) scaleY(1); }
+      35% { transform: rotate(7deg) scaleY(1.14); }
+      75% { transform: rotate(-3deg) scaleY(0.94); }
+    }
+    @keyframes flameCore {
+      0%, 100% { transform: scale(1) translateY(0); }
+      50% { transform: scale(1.08, 1.14) translateY(-1.5px); }
+    }
+    @keyframes emberRise {
+      0% { transform: translate(0, 0) scale(0.9); opacity: 0; }
+      20% { opacity: 1; }
+      100% { transform: translate(var(--ex, 4px), -22px) scale(0.2); opacity: 0; }
+    }
+    .flame-outer { transform-origin: 50% 92%; animation: flameOuter 1.05s ease-in-out infinite; }
+    .flame-lick-l { transform-origin: 34% 85%; animation: flameLickL 0.78s ease-in-out infinite; }
+    .flame-lick-r { transform-origin: 68% 85%; animation: flameLickR 0.88s ease-in-out infinite; }
+    .flame-core { transform-origin: 50% 94%; animation: flameCore 0.58s ease-in-out infinite; }
+    .flame-spark { animation: emberRise 1.5s ease-out infinite; }
+    .flame-spark-2 { animation: emberRise 1.85s ease-out 0.45s infinite; }
+    .flame-spark-3 { animation: emberRise 1.65s ease-out 0.9s infinite; }
+
+    @keyframes auraPulse {
+      0%, 100% { transform: scale(0.92); opacity: 0.55; }
+      50% { transform: scale(1.2); opacity: 0.22; }
+    }
+    .flame-aura {
+      animation: auraPulse 1.5s ease-in-out infinite;
+    }
+
+    @keyframes numberPop {
+      0% { transform: scale(0.6); opacity: 0; }
+      65% { transform: scale(1.15); opacity: 1; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+    .animate-num-pop {
+      animation: numberPop 0.55s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+    }
+  </style>
+</head>
+<body class="antialiased selection:bg-teal-500/20">
+
+  <!-- App Shell -->
+  <div id="app" class="max-w-[440px] mx-auto min-h-screen relative pb-28">
+
+    <!-- Top Header -->
+    <header class="px-5 pt-5 pb-2.5 flex items-center justify-between sticky top-0 z-20" style="background-color: var(--bg);">
+      <div class="flex items-center gap-2.5">
+        <svg width="30" height="30" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg" aria-label="Kora logo">
+          <path d="M24.2 10.2C22.4 7.4 19.3 5.6 15.8 5.6C10.1 5.6 5.5 10.2 5.5 15.9C5.5 21.6 10.1 26.2 15.8 26.2C20.5 26.2 24.5 23.0 25.7 18.7" stroke="#0F766E" stroke-width="3.2" stroke-linecap="round"/>
+          <circle cx="25.2" cy="12.8" r="2.8" fill="#0F766E"/>
+        </svg>
+        <div>
+          <span class="text-[20px] font-bold tracking-tight lowercase leading-none block" style="color: var(--text-primary);">kora</span>
+          <p id="headerTagline" class="text-[11px] font-medium tracking-tight mt-0.5" style="color: var(--text-secondary);">Small steps, daily rhythm</p>
+        </div>
+      </div>
+
+      <button id="headerThemeBtn" onclick="toggleTheme()" aria-label="Toggle dark mode"
+        class="w-10 h-10 rounded-xl flex items-center justify-center transition-colors"
+        style="background-color: var(--card); color: var(--text-secondary); box-shadow: var(--shadow-card);">
+      </button>
+    </header>
+
+    <!-- Main Screen Container -->
+    <main id="screenContent" class="px-5 space-y-5"></main>
+
+    <!-- Glassmorphic Bottom Navigation -->
+    <nav class="fixed bottom-0 left-0 right-0 z-30 flex justify-center pointer-events-none">
+      <div class="w-full max-w-[440px] px-4 pb-4 pt-2 pointer-events-auto">
+        <div class="glass-nav rounded-[24px] px-4 py-2 flex items-center justify-between relative" style="border: 1px solid rgba(120,113,108,0.1);">
+          <button onclick="switchTab('today')" data-tab="today"
+            class="nav-tab flex-1 flex flex-col items-center justify-center py-1.5 gap-1 rounded-xl transition-colors">
+            <span class="nav-icon"></span>
+            <span class="nav-label text-[11px] font-semibold">Today</span>
+          </button>
+
+          <button onclick="switchTab('insights')" data-tab="insights"
+            class="nav-tab flex-1 flex flex-col items-center justify-center py-1.5 gap-1 rounded-xl transition-colors">
+            <span class="nav-icon"></span>
+            <span class="nav-label text-[11px] font-semibold">Insights</span>
+          </button>
+
+          <!-- Floating + Button -->
+          <div class="px-2 -mt-7">
+            <button onclick="openHabitModal()" aria-label="Create new habit"
+              class="w-14 h-14 rounded-2xl flex items-center justify-center text-white transition-transform active:scale-95 hover:scale-105"
+              style="background: linear-gradient(135deg, #0F766E 0%, #10B981 100%); box-shadow: var(--shadow-float);">
+              <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                <line x1="12" y1="5" x2="12" y2="19"></line>
+                <line x1="5" y1="12" x2="19" y2="12"></line>
+              </svg>
+            </button>
+          </div>
+
+          <button onclick="switchTab('settings')" data-tab="settings"
+            class="nav-tab flex-1 flex flex-col items-center justify-center py-1.5 gap-1 rounded-xl transition-colors">
+            <span class="nav-icon"></span>
+            <span class="nav-label text-[11px] font-semibold">Settings</span>
+          </button>
+        </div>
+      </div>
+    </nav>
+  </div>
+
+  <!-- Habit Detail Bottom Sheet -->
+  <div id="detailModal" class="sheet-backdrop fixed inset-0 z-50 flex items-end justify-center bg-black/45 backdrop-blur-[2px]" onclick="if(event.target.id==='detailModal') closeDetailModal()">
+    <div id="detailPanel" class="sheet-panel w-full max-w-[440px] rounded-t-[28px] p-6 pb-8 max-h-[90vh] overflow-y-auto" style="background-color: var(--card); color: var(--text-primary);">
+    </div>
+  </div>
+
+  <!-- Day Detail Bottom Sheet (from Heatmap) -->
+  <div id="dayDetailModal" class="sheet-backdrop fixed inset-0 z-50 flex items-end justify-center bg-black/45 backdrop-blur-[2px]" onclick="if(event.target.id==='dayDetailModal') closeDayDetailModal()">
+    <div id="dayDetailPanel" class="sheet-panel w-full max-w-[440px] rounded-t-[28px] p-6 pb-8 max-h-[90vh] overflow-y-auto" style="background-color: var(--card); color: var(--text-primary);">
+    </div>
+  </div>
+
+  <!-- Create / Edit Habit Bottom Sheet Modal -->
+  <div id="habitModal" class="sheet-backdrop fixed inset-0 z-50 flex items-end justify-center bg-black/45 backdrop-blur-[2px]" onclick="if(event.target.id==='habitModal') closeHabitModal()">
+    <div class="sheet-panel w-full max-w-[440px] rounded-t-[28px] p-6 pb-8 max-h-[92vh] overflow-y-auto" style="background-color: var(--card); color: var(--text-primary);">
+      <div class="w-10 h-1.5 rounded-full mx-auto mb-5" style="background-color: var(--surface-hover);"></div>
+
+      <div class="flex items-center justify-between mb-5">
+        <h2 id="modalTitle" class="text-[20px] font-bold tracking-tight">New Habit</h2>
+        <button onclick="closeHabitModal()" class="w-9 h-9 rounded-xl flex items-center justify-center" style="background-color: var(--surface-subtle); color: var(--text-secondary);">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+
+      <form id="habitForm" onsubmit="saveHabit(event)" class="space-y-4">
+        <input type="hidden" id="editHabitId" value="" />
+
+        <!-- Hero Large Icon with Pencil Edit Badge + Unified Icon/Color Drawer + Borderless Title -->
+        <div class="flex flex-col items-center text-center pt-1 pb-2">
+          <button type="button" onclick="togglePickerMode()" aria-label="Edit icon and color"
+            class="relative group mb-3 focus:outline-none">
+            <div id="heroIconPreview"
+              class="w-20 h-20 rounded-[24px] flex items-center justify-center transition-transform duration-200 group-hover:scale-105">
+            </div>
+            <span class="absolute -right-1.5 -bottom-1.5 w-7 h-7 rounded-full flex items-center justify-center shadow-md transition-transform duration-200 group-hover:scale-110"
+              style="background-color: var(--card); color: var(--text-primary); border: 2px solid var(--bg);">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/>
+              </svg>
+            </span>
+          </button>
+
+          <div id="pickerDrawer" class="hidden animate-month w-full p-3.5 rounded-2xl mb-3 space-y-3" style="background-color: var(--surface-subtle);"></div>
+
+          <input id="habitNameInput" type="text" required maxlength="40" placeholder="Habit name..."
+            class="w-full text-center text-[20px] font-bold tracking-tight bg-transparent outline-none py-1.5 border-b border-transparent focus:border-teal-600/40 transition-colors"
+            style="color: var(--text-primary);" />
+        </div>
+
+        <div>
+          <label id="lblGoalType" class="block text-[12px] font-semibold uppercase tracking-wider mb-1.5" style="color: var(--text-secondary);">Goal Type</label>
+          <div class="seg-group grid-cols-2">
+            <div id="goalTypeThumb" class="seg-thumb" style="width: calc(50% - 4px);"></div>
+            <button type="button" id="typeCheckinBtn" onclick="setGoalType('checkin')" class="seg-btn py-2.5 text-[13px] font-semibold"></button>
+            <button type="button" id="typeCounterBtn" onclick="setGoalType('counter')" class="seg-btn py-2.5 text-[13px] font-semibold"></button>
+          </div>
+        </div>
+
+        <div id="counterFields" class="grid grid-cols-2 gap-3 hidden animate-month">
+          <div>
+            <label id="lblTarget" class="block text-[12px] font-semibold mb-1.5" style="color: var(--text-secondary);">Daily Target</label>
+            <input id="habitTargetInput" type="number" min="1" max="999" value="4"
+              class="kora-input w-full px-3.5 py-2.5 text-[15px] font-semibold tabular-nums outline-none"
+              style="background-color: var(--surface-subtle); color: var(--text-primary);" />
+          </div>
+          <div>
+            <label id="lblUnit" class="block text-[12px] font-semibold mb-1.5" style="color: var(--text-secondary);">Unit</label>
+            <input id="habitUnitInput" type="text" maxlength="16" placeholder="glasses, mins..." value="glasses"
+              class="kora-input w-full px-3.5 py-2.5 text-[15px] font-medium outline-none"
+              style="background-color: var(--surface-subtle); color: var(--text-primary);" />
+          </div>
+        </div>
+
+        <div>
+          <label id="lblTimeOfDay" class="block text-[12px] font-semibold uppercase tracking-wider mb-1.5" style="color: var(--text-secondary);">Time of Day</label>
+          <div class="seg-group grid-cols-4">
+            <div id="todThumb" class="seg-thumb" style="width: calc((100% - 8px) / 4);"></div>
+            <button type="button" onclick="setTimeOfDay('Anytime')" data-tod="Anytime" class="tod-btn seg-btn py-2.5 text-[12px] font-semibold"></button>
+            <button type="button" onclick="setTimeOfDay('Morning')" data-tod="Morning" class="tod-btn seg-btn py-2.5 text-[12px] font-semibold"></button>
+            <button type="button" onclick="setTimeOfDay('Afternoon')" data-tod="Afternoon" class="tod-btn seg-btn py-2.5 text-[12px] font-semibold"></button>
+            <button type="button" onclick="setTimeOfDay('Evening')" data-tod="Evening" class="tod-btn seg-btn py-2.5 text-[12px] font-semibold"></button>
+          </div>
+        </div>
+
+        <div id="timeDurationRow" class="grid grid-cols-2 gap-3">
+          <div>
+            <label id="lblTime" class="block text-[12px] font-semibold uppercase tracking-wider mb-1.5" style="color: var(--text-secondary);">Time</label>
+            <input id="habitTimeInput" type="time" value="08:00"
+              class="kora-input w-full px-3.5 py-2.5 text-[14px] font-semibold tabular-nums outline-none"
+              style="background-color: var(--surface-subtle); color: var(--text-primary);" />
+          </div>
+          <div>
+            <label id="lblDuration" class="block text-[12px] font-semibold uppercase tracking-wider mb-1.5" style="color: var(--text-secondary);">Duration (min)</label>
+            <input id="habitDurationInput" type="number" min="1" max="240" value="10"
+              class="kora-input w-full px-3.5 py-2.5 text-[14px] font-semibold tabular-nums outline-none"
+              style="background-color: var(--surface-subtle); color: var(--text-primary);" />
+          </div>
+        </div>
+
+        <div>
+          <div class="flex items-center justify-between mb-1.5">
+            <label id="lblFrequency" class="text-[12px] font-semibold uppercase tracking-wider" style="color: var(--text-secondary);">Frequency</label>
+            <button type="button" onclick="toggleDailyFreq()" id="freqDailyLabel" class="text-[12px] font-semibold" style="color: var(--brand);"></button>
+          </div>
+          <div id="freqDaysPicker" class="grid grid-cols-7 gap-1.5"></div>
+        </div>
+
+        <div>
+          <label id="lblNote" class="block text-[12px] font-semibold uppercase tracking-wider mb-1.5" style="color: var(--text-secondary);">Note / Why</label>
+          <input id="habitNoteInput" type="text" maxlength="80" placeholder="Optional personal reminder..."
+            class="kora-input w-full px-4 py-2.5 text-[14px] outline-none"
+            style="background-color: var(--surface-subtle); color: var(--text-primary);" />
+        </div>
+
+        <button id="saveHabitBtn" type="submit"
+          class="kora-btn w-full py-3.5 text-[15px] font-bold text-white transition-transform active:scale-[0.98]"
+          style="background: linear-gradient(135deg, #0F766E 0%, #10B981 100%); box-shadow: var(--shadow-float);">
+          Save Habit
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Confetti Canvas -->
+  <canvas id="confettiCanvas" class="fixed inset-0 z-[75] pointer-events-none"></canvas>
+
+  <!-- Floating Per-Habit Celebration Banner -->
+  <div id="habitCelebBanner" onclick="hideHabitCelebration()"
+    class="habit-celeb fixed top-5 left-1/2 z-[65] w-[calc(100%-32px)] max-w-[392px] rounded-[20px] p-3.5 shadow-xl cursor-pointer flex items-center justify-between gap-3"
+    style="background-color: var(--card); border: 1px solid rgba(16, 185, 129, 0.25);">
+  </div>
+
+  <!-- Full-Screen Streak Celebration Overlay -->
+  <div id="streakOverlay" onclick="if(event.target.id==='streakOverlay') closeStreakCelebration()"
+    class="celeb-overlay fixed inset-0 z-[70] flex items-center justify-center p-5 bg-black/50 backdrop-blur-[5px]">
+    <div id="streakOverlayCard" class="celeb-card w-full max-w-[360px] rounded-[28px] p-7 text-center relative overflow-hidden shadow-2xl"
+      style="background-color: var(--card); color: var(--text-primary);">
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div id="toast" class="toast fixed bottom-24 left-1/2 z-50 px-4 py-2.5 rounded-xl text-[13px] font-semibold text-white shadow-lg flex items-center gap-2" style="background-color: #1C1917;">
+    <span id="toastMsg"></span>
+  </div>
+
+  <script>
+    // =========================================================================
+    // 1. TRANSLATIONS (EN / VI)
+    // =========================================================================
+    const I18N = {
+      en: {
+        tagline: 'Small steps, daily rhythm',
+        navToday: 'Today',
+        navInsights: 'Insights',
+        navSettings: 'Settings',
+        todayBadge: 'Today',
+        historyBadge: 'History',
+        jumpToday: 'Today',
+        allDone: 'All rhythms complete!',
+        completedOf: (c, t) => `${c} of ${t} completed`,
+        dayStreak: (s) => `${s} day streak`,
+        restCount: (r) => `${r} rest`,
+        dailyTimeline: 'Daily Rhythm',
+        nowLabel: 'Now',
+        addHabitSlot: 'Add habit to your rhythm',
+        noHabits: 'No habits scheduled',
+        noHabitsSub: 'Tap + below to build your daily rhythm.',
+        Anytime: 'Anytime',
+        Morning: 'Morning',
+        Afternoon: 'Afternoon',
+        Evening: 'Evening',
+        restDay: 'Rest Day',
+        undoRest: 'Undo Rest Day',
+        skipRest: 'Skip / Rest Day',
+        decrease: 'Decrease Count',
+        editHabit: 'Edit Habit',
+        deleteHabit: 'Delete Habit',
+        minUnit: 'min',
+        streakShort: (s) => `${s}d streak`,
+        detailCurrentStreak: 'Current Streak',
+        detailBestStreak: 'Best Streak',
+        detail30DayRate: '30-Day Rate',
+        detailHistoryTitle: 'Last 30 Days',
+        detailNote: 'Personal Note',
+        detailNoNote: 'Keep showing up — small steps compound.',
+        detailMarkDone: 'Mark Complete',
+        detailCompleted: 'Completed Today',
+        detailPlusOne: '+1 Progress',
+        daysLabel: 'days',
+        insightsTitle: 'Insights',
+        insightsSub: 'Last 30 days of your daily rhythm',
+        currentStreak: 'Current Streak',
+        completionRate: 'Completion Rate',
+        totalCheckins: 'Total Check-ins',
+        bestHabit: 'Best Habit',
+        consistencyPct: (p) => `${p}% consistency`,
+        monthlyHeatmap: 'Monthly Consistency',
+        tapSquare: 'Tap a square to inspect day',
+        less: 'Less',
+        more: 'More',
+        habitBreakdown: 'Habit Consistency',
+        settingsTitle: 'Settings',
+        settingsSub: 'Customize your Kora experience',
+        language: 'Language',
+        languageSub: 'Switch interface language',
+        darkMode: 'Dark Mode',
+        darkModeSub: 'Easier on the eyes at night',
+        chime: 'Completion Chime',
+        chimeSub: 'Subtle sound on habit check-in',
+        reminder: 'Daily Reminder',
+        reminderSub: 'Morning rhythm nudge',
+        dataHeader: 'Data',
+        restoreSample: 'Restore 30-Day Sample Data',
+        resetBtn: 'Reset',
+        exportJson: 'Export Habit History (JSON)',
+        downloadBtn: 'Download',
+        newHabit: 'New Habit',
+        habitNamePlaceholder: 'Habit name...',
+        changeIcon: 'Change icon',
+        changeColor: 'Change color',
+        lblHabitName: 'Habit Name',
+        lblIconTint: 'Icon',
+        lblGoalType: 'Goal Type',
+        simpleCheckin: 'Simple Check-in',
+        counterTarget: 'Counter Target',
+        lblTarget: 'Daily Target',
+        lblUnit: 'Unit',
+        lblTime: 'Time',
+        lblDuration: 'Duration (min)',
+        lblTimeOfDay: 'Time of Day',
+        lblFrequency: 'Frequency',
+        everyDay: 'Every day',
+        daysPerWk: (n) => `${n} days/wk`,
+        lblNote: 'Note / Why',
+        saveHabit: 'Save Habit',
+        toastDone: (n) => `${n} completed!`,
+        toastRest: 'Marked as Rest Day — streak protected',
+        toastRestOff: 'Rest Day removed',
+        toastDeleted: 'Habit deleted',
+        toastUpdated: 'Habit updated',
+        toastCreated: 'Habit created',
+        toastReset: 'Restored 30-day sample data',
+        toastExported: 'Exported habit history',
+        toastReminder: (v) => `Reminder set for ${v}`
+      },
+      vi: {
+        tagline: 'Bước nhỏ mỗi ngày, nhịp sống bền lâu',
+        navToday: 'Hôm nay',
+        navInsights: 'Thống kê',
+        navSettings: 'Cài đặt',
+        todayBadge: 'Hôm nay',
+        historyBadge: 'Lịch sử',
+        jumpToday: 'Về hôm nay',
+        allDone: 'Hoàn thành trọn vẹn!',
+        completedOf: (c, t) => `Đã xong ${c}/${t} thói quen`,
+        dayStreak: (s) => `Chuỗi ${s} ngày`,
+        restCount: (r) => `${r} nghỉ`,
+        dailyTimeline: 'Nhịp sống hôm nay',
+        nowLabel: 'Hiện tại',
+        addHabitSlot: 'Thêm thói quen vào lịch trình',
+        noHabits: 'Chưa có thói quen nào',
+        noHabitsSub: 'Nhấn nút + bên dưới để bắt đầu.',
+        Anytime: 'Cả ngày',
+        Morning: 'Buổi sáng',
+        Afternoon: 'Buổi chiều',
+        Evening: 'Buổi tối',
+        restDay: 'Ngày nghỉ',
+        undoRest: 'Hủy ngày nghỉ',
+        skipRest: 'Nghỉ hôm nay (giữ chuỗi)',
+        decrease: 'Giảm số lượng',
+        editHabit: 'Chỉnh sửa',
+        deleteHabit: 'Xóa thói quen',
+        minUnit: 'phút',
+        streakShort: (s) => `${s} ngày`,
+        detailCurrentStreak: 'Chuỗi hiện tại',
+        detailBestStreak: 'Kỷ lục chuỗi',
+        detail30DayRate: 'Tỷ lệ 30 ngày',
+        detailHistoryTitle: 'Lịch sử 30 ngày',
+        detailNote: 'Ghi chú / Động lực',
+        detailNoNote: 'Kiên trì từng bước nhỏ mỗi ngày sẽ tạo nên khác biệt lớn.',
+        detailMarkDone: 'Đánh dấu hoàn thành',
+        detailCompleted: 'Đã hoàn thành hôm nay',
+        detailPlusOne: '+1 Tiến độ',
+        daysLabel: 'ngày',
+        insightsTitle: 'Thống kê',
+        insightsSub: 'Tổng quan 30 ngày duy trì nhịp sống',
+        currentStreak: 'Chuỗi hiện tại',
+        completionRate: 'Tỷ lệ hoàn thành',
+        totalCheckins: 'Tổng lượt check-in',
+        bestHabit: 'Thói quen tốt nhất',
+        consistencyPct: (p) => `Đều đặn ${p}%`,
+        monthlyHeatmap: 'Biểu đồ đều đặn tháng',
+        tapSquare: 'Chạm vào ô để xem chi tiết ngày',
+        less: 'Ít',
+        more: 'Nhiều',
+        habitBreakdown: 'Mức độ duy trì từng thói quen',
+        settingsTitle: 'Cài đặt',
+        settingsSub: 'Tùy chỉnh trải nghiệm Kora của bạn',
+        language: 'Ngôn ngữ',
+        languageSub: 'Chuyển đổi Tiếng Việt / English',
+        darkMode: 'Chế độ tối (Dark Mode)',
+        darkModeSub: 'Dịu mắt hơn vào ban đêm',
+        chime: 'Âm thanh hoàn thành',
+        chimeSub: 'Tiếng chuông nhẹ khi check-in',
+        reminder: 'Nhắc nhở hằng ngày',
+        reminderSub: 'Thông báo nhịp sống buổi sáng',
+        dataHeader: 'Dữ liệu',
+        restoreSample: 'Khôi phục dữ liệu mẫu 30 ngày',
+        resetBtn: 'Khôi phục',
+        exportJson: 'Xuất lịch sử thói quen (JSON)',
+        downloadBtn: 'Tải xuống',
+        newHabit: 'Thói quen mới',
+        habitNamePlaceholder: 'Tên thói quen...',
+        changeIcon: 'Đổi biểu tượng',
+        changeColor: 'Đổi màu',
+        lblHabitName: 'Tên thói quen',
+        lblIconTint: 'Biểu tượng',
+        lblGoalType: 'Hình thức theo dõi',
+        simpleCheckin: 'Check-in 1 chạm',
+        counterTarget: 'Đếm số lượng',
+        lblTarget: 'Mục tiêu / ngày',
+        lblUnit: 'Đơn vị',
+        lblTime: 'Giờ thực hiện',
+        lblDuration: 'Thời lượng (phút)',
+        lblTimeOfDay: 'Buổi trong ngày',
+        lblFrequency: 'Tần suất lặp lại',
+        everyDay: 'Mỗi ngày',
+        daysPerWk: (n) => `${n} ngày/tuần`,
+        lblNote: 'Ghi chú / Lý do',
+        saveHabit: 'Lưu thói quen',
+        toastDone: (n) => `Đã hoàn thành ${n}!`,
+        toastRest: 'Đã đặt Ngày nghỉ — chuỗi vẫn được bảo toàn',
+        toastRestOff: 'Đã hủy Ngày nghỉ',
+        toastDeleted: 'Đã xóa thói quen',
+        toastUpdated: 'Đã cập nhật thói quen',
+        toastCreated: 'Đã tạo thói quen mới',
+        toastReset: 'Đã khôi phục dữ liệu mẫu 30 ngày',
+        toastExported: 'Đã xuất lịch sử JSON',
+        toastReminder: (v) => `Đã đặt nhắc nhở lúc ${v}`
+      }
+    };
+
+    function t(key, ...args) {
+      const lang = state?.settings?.language || 'vi';
+      const dict = I18N[lang] || I18N.en;
+      const val = dict[key] !== undefined ? dict[key] : I18N.en[key];
+      return typeof val === 'function' ? val(...args) : val;
+    }
+
+    // =========================================================================
+    // 2. ICONS
+    // =========================================================================
+    const ICONS = {
+      droplets: '<path d="M7 16.3c2.2 0 4-1.83 4-4.05 0-1.16-.57-2.26-1.71-3.19S7.29 6.75 7 5.3c-.29 1.45-1.14 2.84-2.29 3.76S3 11.1 3 12.25c0 2.22 1.8 4.05 4 4.05z"/><path d="M12.56 6.6A10.97 10.97 0 0 0 14 3.02c.5 2.5 2 4.9 4 6.5s3 3.5 3 5.5a6.98 6.98 0 0 1-11.91 4.97"/>',
+      sparkles: '<path d="m12 3-1.912 5.813a2 2 0 0 1-1.275 1.275L3 12l5.813 1.912a2 2 0 0 1 1.275 1.275L12 21l1.912-5.813a2 2 0 0 1 1.275-1.275L21 12l-5.813-1.912a2 2 0 0 1-1.275-1.275L12 3Z"/><path d="M5 3v4"/><path d="M19 17v4"/><path d="M3 5h4"/><path d="M17 19h4"/>',
+      zap: '<polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/>',
+      footprints: '<path d="M4 16v-2.38C4 11.5 2.97 10.5 3 8c.03-2.72 1.49-6 4.5-6C9.37 2 10 3.8 10 5.5c0 3.11-2 5.66-2 8.68V16a2 2 0 1 1-4 0Z"/><path d="M20 20v-2.38c0-2.12 1.03-3.12 1-5.62-.03-2.72-1.49-6-4.5-6C14.63 6 14 7.8 14 9.5c0 3.11 2 5.66 2 8.68V20a2 2 0 1 0 4 0Z"/><path d="M16 17h4"/><path d="M4 13h4"/>',
+      'book-open': '<path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/>',
+      sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/>',
+      moon: '<path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>',
+      heart: '<path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/>',
+      dumbbell: '<path d="m6.5 6.5 11 11"/><path d="m21 21-1-1"/><path d="m3 3 1 1"/><path d="m18 22 4-4"/><path d="m2 6 4-4"/><path d="m3 10 7-7"/><path d="m14 21 7-7"/>',
+      leaf: '<path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z"/><path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12"/>',
+      coffee: '<path d="M17 8h1a4 4 0 1 1 0 8h-1"/><path d="M3 8h14v9a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4Z"/><line x1="6" y1="2" x2="6" y2="4"/><line x1="10" y1="2" x2="10" y2="4"/><line x1="14" y1="2" x2="14" y2="4"/>',
+      music: '<path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/>'
+    };
+
+    const PASTELS = [
+      { id: 'teal',     bg: 'rgba(15, 118, 110, 0.08)',  bgDark: 'rgba(20, 184, 166, 0.14)',  fg: '#0F766E', fgDark: '#2DD4BF', dot: '#0F766E' },
+      { id: 'sky',      bg: 'rgba(14, 165, 233, 0.08)',  bgDark: 'rgba(56, 189, 248, 0.14)',  fg: '#0284C7', fgDark: '#38BDF8', dot: '#0EA5E9' },
+      { id: 'amber',    bg: 'rgba(217, 119, 6, 0.08)',   bgDark: 'rgba(245, 158, 11, 0.14)',  fg: '#B45309', fgDark: '#FBBF24', dot: '#D97706' },
+      { id: 'emerald',  bg: 'rgba(16, 185, 129, 0.08)',  bgDark: 'rgba(16, 185, 129, 0.14)',  fg: '#047857', fgDark: '#34D399', dot: '#10B981' },
+      { id: 'lavender', bg: 'rgba(124, 58, 237, 0.08)',  bgDark: 'rgba(167, 139, 250, 0.14)', fg: '#6D28D9', fgDark: '#A78BFA', dot: '#8B5CF6' },
+      { id: 'rose',     bg: 'rgba(225, 29, 72, 0.08)',   bgDark: 'rgba(251, 113, 133, 0.14)', fg: '#BE123C', fgDark: '#FB7185', dot: '#F43F5E' }
+    ];
+
+    function iconSvg(name, size = 20, strokeWidth = 2) {
+      const path = ICONS[name] || ICONS.sparkles;
+      return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${strokeWidth}" stroke-linecap="round" stroke-linejoin="round">${path}</svg>`;
+    }
+
+    // =========================================================================
+    // 3. DATE HELPERS
+    // =========================================================================
+    function toDateKey(date) {
+      const y = date.getFullYear();
+      const m = String(date.getMonth() + 1).padStart(2, '0');
+      const d = String(date.getDate()).padStart(2, '0');
+      return `${y}-${m}-${d}`;
+    }
+
+    function addDays(date, offset) {
+      const d = new Date(date);
+      d.setDate(d.getDate() + offset);
+      return d;
+    }
+
+    function parseDateKey(key) {
+      const [y, m, d] = key.split('-').map(Number);
+      return new Date(y, m - 1, d);
+    }
+
+    function getMondayOfWeek(date) {
+      const d = new Date(date);
+      const day = d.getDay();
+      const diff = day === 0 ? -6 : 1 - day;
+      d.setDate(d.getDate() + diff);
+      return d;
+    }
+
+    const TODAY = new Date();
+    TODAY.setHours(0, 0, 0, 0);
+    const TODAY_KEY = toDateKey(TODAY);
+
+    // =========================================================================
+    // 4. STATE & SEED DATA
+    // =========================================================================
+    const STORAGE_KEY = 'kora_habit_tracker_v2';
+
+    function createSampleData() {
+      const habits = [
+        {
+          id: 'h1',
+          name: 'Drink Water',
+          icon: 'droplets',
+          color: 'sky',
+          type: 'counter',
+          target: 4,
+          unit: 'glasses',
+          timeOfDay: 'Anytime',
+          time: '00:00',
+          duration: 5,
+          note: 'Stay hydrated throughout the day.',
+          days: [0, 1, 2, 3, 4, 5, 6]
+        },
+        {
+          id: 'h2',
+          name: '10-Min Meditation',
+          icon: 'sparkles',
+          color: 'teal',
+          type: 'checkin',
+          target: 1,
+          unit: 'session',
+          timeOfDay: 'Morning',
+          time: '07:30',
+          duration: 10,
+          note: 'Quiet breathwork to set calm focus for the day.',
+          days: [0, 1, 2, 3, 4, 5, 6]
+        },
+        {
+          id: 'h3',
+          name: 'Focused Deep Work',
+          icon: 'zap',
+          color: 'amber',
+          type: 'counter',
+          target: 2,
+          unit: 'sessions',
+          timeOfDay: 'Afternoon',
+          time: '14:00',
+          duration: 50,
+          note: 'Phone on Do Not Disturb, single-tasking only.',
+          days: [1, 2, 3, 4, 5]
+        },
+        {
+          id: 'h4',
+          name: 'Afternoon Walk',
+          icon: 'footprints',
+          color: 'emerald',
+          type: 'checkin',
+          target: 1,
+          unit: 'walk',
+          timeOfDay: 'Afternoon',
+          time: '17:30',
+          duration: 20,
+          note: 'Step outside for sunlight and fresh air.',
+          days: [0, 1, 2, 3, 4, 5, 6]
+        },
+        {
+          id: 'h5',
+          name: 'Read Before Bed',
+          icon: 'book-open',
+          color: 'lavender',
+          type: 'counter',
+          target: 20,
+          unit: 'pages',
+          timeOfDay: 'Evening',
+          time: '21:30',
+          duration: 25,
+          note: 'Wind down without screens 30 mins before sleep.',
+          days: [0, 1, 2, 3, 4, 5, 6]
+        }
+      ];
+
+      const logs = {};
+      for (let i = 29; i >= 1; i--) {
+        const d = addDays(TODAY, -i);
+        const key = toDateKey(d);
+        const dow = d.getDay();
+        logs[key] = {};
+
+        habits.forEach((h, idx) => {
+          if (!h.days.includes(dow)) return;
+          const seed = ((i * 17 + idx * 31) % 100) / 100;
+
+          if (i <= 6) {
+            if (i === 3 && idx === 3) {
+              logs[key][h.id] = { value: 0, skipped: true };
+            } else {
+              logs[key][h.id] = { value: h.target, skipped: false };
+            }
+            return;
+          }
+
+          if (seed < 0.76) {
+            logs[key][h.id] = { value: h.target, skipped: false };
+          } else if (seed < 0.84) {
+            logs[key][h.id] = { value: 0, skipped: true };
+          } else if (h.type === 'counter' && seed < 0.93) {
+            logs[key][h.id] = { value: Math.max(1, Math.floor(h.target / 2)), skipped: false };
+          } else {
+            logs[key][h.id] = { value: 0, skipped: false };
+          }
+        });
+      }
+
+      logs[TODAY_KEY] = {
+        h1: { value: 4, skipped: false },
+        h2: { value: 1, skipped: false },
+        h3: { value: 1, skipped: false },
+        h4: { value: 0, skipped: false },
+        h5: { value: 0, skipped: false }
+      };
+
+      return {
+        habits,
+        logs,
+        settings: {
+          darkMode: false,
+          soundEnabled: true,
+          reminderTime: '08:30',
+          language: 'vi'
+        }
+      };
+    }
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && Array.isArray(parsed.habits) && parsed.logs) {
+            parsed.habits = parsed.habits.map(h => ({ time: '08:00', duration: 15, note: '', ...h }));
+            parsed.settings = { darkMode: false, soundEnabled: true, reminderTime: '08:30', language: 'vi', ...parsed.settings };
+            return parsed;
+          }
+        }
+      } catch (e) {}
+      const fresh = createSampleData();
+      saveState(fresh);
+      return fresh;
+    }
+
+    function saveState(s = state) {
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(s)); } catch (e) {}
+    }
+
+    let state = loadState();
+    let currentTab = 'today';
+    let selectedDateKey = TODAY_KEY;
+    let calendarMonthCursor = new Date(TODAY.getFullYear(), TODAY.getMonth(), 1);
+    let calendarWeekAnchor = getMondayOfWeek(TODAY);
+    let isMonthExpanded = false;
+    let openMenuHabitId = null;
+    let detailHabitId = null;
+    let pickerMode = null;
+
+    let formState = {
+      icon: 'sparkles',
+      color: 'teal',
+      type: 'checkin',
+      timeOfDay: 'Anytime',
+      days: [0, 1, 2, 3, 4, 5, 6]
+    };
+
+    if (state.settings.darkMode) document.documentElement.classList.add('dark');
+
+    function playChime() {
+      if (!state.settings.soundEnabled) return;
+      try {
+        const ctx = new (window.AudioContext || window.webkitAudioContext)();
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(587.33, ctx.currentTime);
+        osc.frequency.exponentialRampToValueAtTime(880, ctx.currentTime + 0.12);
+        gain.gain.setValueAtTime(0.08, ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.25);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start();
+        osc.stop(ctx.currentTime + 0.26);
+      } catch (e) {}
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      document.getElementById('toastMsg').textContent = msg;
+      el.classList.add('show');
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => el.classList.remove('show'), 2200);
+    }
+
+    // =========================================================================
+    // 5. CALCULATIONS
+    // =========================================================================
+    function getScheduledHabitsForDate(dateKey) {
+      const dow = parseDateKey(dateKey).getDay();
+      return state.habits
+        .filter(h => h.days.includes(dow))
+        .sort((a, b) => (a.time || '08:00').localeCompare(b.time || '08:00'));
+    }
+
+    function getLog(dateKey, habitId) {
+      return (state.logs[dateKey] && state.logs[dateKey][habitId]) || { value: 0, skipped: false };
+    }
+
+    function isHabitCompleted(habit, log) {
+      return !log.skipped && log.value >= habit.target;
+    }
+
+    function getDayStats(dateKey) {
+      const scheduled = getScheduledHabitsForDate(dateKey);
+      let completed = 0;
+      let skipped = 0;
+      scheduled.forEach(h => {
+        const log = getLog(dateKey, h.id);
+        if (log.skipped) skipped++;
+        else if (log.value >= h.target) completed++;
+      });
+      const activeTotal = Math.max(0, scheduled.length - skipped);
+      const pct = activeTotal === 0 ? (scheduled.length > 0 ? 100 : 0) : Math.round((completed / activeTotal) * 100);
+      return { total: scheduled.length, activeTotal, completed, skipped, pct };
+    }
+
+    function getOverallStreak() {
+      let streak = 0;
+      const todayStats = getDayStats(TODAY_KEY);
+      let startOffset = todayStats.pct >= 80 ? 0 : 1;
+      for (let i = startOffset; i < 60; i++) {
+        const stats = getDayStats(toDateKey(addDays(TODAY, -i)));
+        if (stats.total === 0) continue;
+        if (stats.pct >= 60) streak++;
+        else break;
+      }
+      return streak;
+    }
+
+    function getHabitStreak(habit) {
+      let streak = 0;
+      const todayLog = getLog(TODAY_KEY, habit.id);
+      const startOffset = (isHabitCompleted(habit, todayLog) || todayLog.skipped) ? 0 : 1;
+      for (let i = startOffset; i < 60; i++) {
+        const d = addDays(TODAY, -i);
+        if (!habit.days.includes(d.getDay())) continue;
+        const log = getLog(toDateKey(d), habit.id);
+        if (isHabitCompleted(habit, log) || log.skipped) streak++;
+        else break;
+      }
+      return streak;
+    }
+
+    function getHabitBestStreak(habit) {
+      let best = 0, cur = 0;
+      for (let i = 29; i >= 0; i--) {
+        const d = addDays(TODAY, -i);
+        if (!habit.days.includes(d.getDay())) continue;
+        const log = getLog(toDateKey(d), habit.id);
+        if (isHabitCompleted(habit, log) || log.skipped) {
+          cur++;
+          if (cur > best) best = cur;
+        } else cur = 0;
+      }
+      return Math.max(best, getHabitStreak(habit));
+    }
+
+    function getHabit30DayRate(habit) {
+      let scheduled = 0, completed = 0;
+      for (let i = 29; i >= 0; i--) {
+        const d = addDays(TODAY, -i);
+        if (!habit.days.includes(d.getDay())) continue;
+        const log = getLog(toDateKey(d), habit.id);
+        if (log.skipped) continue;
+        scheduled++;
+        if (log.value >= habit.target) completed++;
+      }
+      return scheduled === 0 ? 0 : Math.round((completed / scheduled) * 100);
+    }
+
+    // =========================================================================
+    // 5B. CELEBRATION ENGINE (Confetti + Habit Banner + Full-Screen Streak Modal)
+    // =========================================================================
+    let confettiParticles = [];
+    let confettiRaf = null;
+
+    function playCelebrationChord() {
+      if (!state.settings.soundEnabled) return;
+      try {
+        const ctx = new (window.AudioContext || window.webkitAudioContext)();
+        const notes = [523.25, 659.25, 783.99, 1046.50]; // C5, E5, G5, C6
+        notes.forEach((freq, idx) => {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'triangle';
+          const start = ctx.currentTime + idx * 0.075;
+          osc.frequency.setValueAtTime(freq, start);
+          gain.gain.setValueAtTime(0.001, start);
+          gain.gain.linearRampToValueAtTime(0.085, start + 0.025);
+          gain.gain.exponentialRampToValueAtTime(0.001, start + 0.42);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(start);
+          osc.stop(start + 0.44);
+        });
+      } catch (e) {}
+    }
+
+    function fireConfetti(mode = 'micro') {
+      const canvas = document.getElementById('confettiCanvas');
+      if (!canvas) return;
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const w = window.innerWidth;
+      const h = window.innerHeight;
+      canvas.width = w * dpr;
+      canvas.height = h * dpr;
+      canvas.style.width = w + 'px';
+      canvas.style.height = h + 'px';
+      const ctx = canvas.getContext('2d');
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+      const colors = ['#0F766E', '#10B981', '#34D399', '#F59E0B', '#FBBF24', '#FDE68A'];
+      const count = mode === 'grand' ? 85 : 34;
+      const originY = mode === 'grand' ? h * 0.42 : h * 0.16;
+
+      for (let i = 0; i < count; i++) {
+        const angle = mode === 'grand'
+          ? (Math.random() * Math.PI * 2)
+          : (-Math.PI / 2 + (Math.random() - 0.5) * 1.9);
+        const speed = mode === 'grand'
+          ? (3.5 + Math.random() * 8.5)
+          : (2.8 + Math.random() * 5.2);
+        confettiParticles.push({
+          x: w / 2 + (Math.random() - 0.5) * (mode === 'grand' ? 80 : 120),
+          y: originY + (Math.random() - 0.5) * 24,
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed - (mode === 'grand' ? 2.8 : 1.5),
+          size: 4.5 + Math.random() * 4.5,
+          color: colors[Math.floor(Math.random() * colors.length)],
+          rot: Math.random() * Math.PI * 2,
+          vRot: (Math.random() - 0.5) * 0.22,
+          shape: Math.random() > 0.4 ? 'rect' : 'circle',
+          life: 1,
+          decay: mode === 'grand' ? (0.008 + Math.random() * 0.007) : (0.015 + Math.random() * 0.01)
+        });
+      }
+
+      if (!confettiRaf) {
+        const tick = () => {
+          ctx.clearRect(0, 0, w, h);
+          confettiParticles = confettiParticles.filter(p => p.life > 0.02);
+          confettiParticles.forEach(p => {
+            p.x += p.vx;
+            p.y += p.vy;
+            p.vy += 0.22; // gravity
+            p.vx *= 0.985;
+            p.rot += p.vRot;
+            p.life -= p.decay;
+
+            ctx.save();
+            ctx.globalAlpha = Math.max(0, p.life);
+            ctx.translate(p.x, p.y);
+            ctx.rotate(p.rot);
+            ctx.fillStyle = p.color;
+            if (p.shape === 'circle') {
+              ctx.beginPath();
+              ctx.arc(0, 0, p.size * 0.45, 0, Math.PI * 2);
+              ctx.fill();
+            } else {
+              ctx.fillRect(-p.size / 2, -p.size * 0.3, p.size, p.size * 0.6);
+            }
+            ctx.restore();
+          });
+
+          if (confettiParticles.length > 0) {
+            confettiRaf = requestAnimationFrame(tick);
+          } else {
+            ctx.clearRect(0, 0, w, h);
+            confettiRaf = null;
+          }
+        };
+        confettiRaf = requestAnimationFrame(tick);
+      }
+    }
+
+    function showHabitCelebration(habit, habitStreak) {
+      const isVi = state.settings.language === 'vi';
+      const p = PASTELS.find(x => x.id === habit.color) || PASTELS[0];
+      const iconBg = state.settings.darkMode ? p.bgDark : p.bg;
+      const iconFg = state.settings.darkMode ? p.fgDark : p.fg;
+
+      const cheersVi = ['Tuyệt vời!', 'Làm tốt lắm!', 'Giữ vững nhịp nhé!', 'Một bước tiến mới!'];
+      const cheersEn = ['Well done!', 'Nice rhythm!', 'Momentum locked!', 'Small step completed!'];
+      const cheers = isVi ? cheersVi : cheersEn;
+      const cheer = cheers[Math.floor(Math.random() * cheers.length)];
+
+      const el = document.getElementById('habitCelebBanner');
+      el.innerHTML = `
+        <div class="flex items-center gap-3 min-w-0">
+          <div class="w-10 h-10 rounded-[14px] flex-shrink-0 flex items-center justify-center animate-check-pop"
+            style="background-color: ${iconBg}; color: ${iconFg};">
+            ${iconSvg(habit.icon, 20)}
+          </div>
+          <div class="min-w-0">
+            <p class="text-[12px] font-bold" style="color: var(--mint);">${cheer}</p>
+            <p class="text-[14px] font-bold truncate" style="color: var(--text-primary);">${habit.name}</p>
+          </div>
+        </div>
+        <div class="flex items-center gap-1 px-2.5 py-1 rounded-full flex-shrink-0 text-[12px] font-bold tabular-nums"
+          style="background-color: var(--amber-soft); color: var(--amber);">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none">
+            <path d="M12.6 2.2c.4 3.4-1.6 5.2-2.6 6.8-.5-1.1-.6-2.4-.2-3.6C7 7.4 5 10.6 5 14a7 7 0 0 0 14 0c0-3.2-1.8-5.7-3.4-7.4-.4 1.2-1.1 2.1-2 2.7.7-2.2.6-4.9-1-7.1Z" fill="currentColor"/>
+            <path d="M12 12.2c.6 1.5-.3 2.7-.8 3.5a2.8 2.8 0 0 0 5.3-1.2c0-1.5-.9-2.8-1.9-3.7-.1.9-.6 1.7-1.4 2.1.2-1.1 0-2.1-.7-2.9-.3.9-.5 1.6-.5 2.2Z" fill="#FEF08A" opacity="0.85"/>
+          </svg>
+          <span>${habitStreak}d</span>
+        </div>
+      `;
+
+      el.classList.add('show');
+      fireConfetti('micro');
+      clearTimeout(window._habitCelebTimer);
+      window._habitCelebTimer = setTimeout(hideHabitCelebration, 2500);
+    }
+
+    function hideHabitCelebration() {
+      const el = document.getElementById('habitCelebBanner');
+      if (el) el.classList.remove('show');
+    }
+
+    function showStreakCelebration(streakCount, isFullDay, habitName) {
+      hideHabitCelebration();
+      const isVi = state.settings.language === 'vi';
+      const locale = isVi ? 'vi-VN' : 'en-US';
+      const dayLabels = [];
+      for (let i = 6; i >= 0; i--) {
+        const d = addDays(TODAY, -i);
+        const key = toDateKey(d);
+        const st = getDayStats(key);
+        const active = st.pct >= 60;
+        const isTodayDot = i === 0;
+        dayLabels.push(`
+          <div class="flex flex-col items-center gap-1.5">
+            <span class="text-[10px] font-semibold uppercase" style="color: var(--text-secondary);">
+              ${d.toLocaleDateString(locale, { weekday: 'short' }).slice(0, 2)}
+            </span>
+            <span class="w-7 h-7 rounded-full flex items-center justify-center text-white ${isTodayDot ? 'animate-check-pop' : ''}"
+              style="background-color: ${active ? (isTodayDot ? 'var(--amber)' : 'var(--mint)') : 'var(--surface-subtle)'};">
+              ${active ? '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg>' : ''}
+            </span>
+          </div>
+        `);
+      }
+
+      const badgeText = isFullDay
+        ? (isVi ? 'HOÀN THÀNH 100% HÔM NAY' : '100% DAILY RHYTHM')
+        : (isVi ? 'CHUỖI NGÀY ĐƯỢC NỐI DÀI' : 'STREAK EXTENDED');
+      const headline = isVi
+        ? `${streakCount} ngày liên tiếp!`
+        : `${streakCount}-Day Streak!`;
+      const subtitle = isFullDay
+        ? (isVi ? 'Bạn đã hoàn tất trọn vẹn nhịp sống hôm nay. Từng bước nhỏ đang tạo nên thói quen bền vững.' : 'Every habit for today is complete. Small steps are compounding into lasting rhythm.')
+        : (isVi ? `Tuyệt vời với "${habitName}"! Bạn vừa giữ vững phong độ và nối dài chuỗi của mình.` : `Great finish on "${habitName}"! You just locked in and extended your daily streak.`);
+      const ctaText = isVi ? 'Tuyệt vời, tiếp tục!' : 'Keep Going!';
+
+      document.getElementById('streakOverlayCard').innerHTML = `
+        <div class="flex flex-col items-center">
+          <span class="px-3 py-1 rounded-full text-[11px] font-bold tracking-wider mb-4"
+            style="background-color: var(--amber-soft); color: var(--amber);">
+            ${badgeText}
+          </span>
+
+          <!-- Roaring Multi-Tongue Flame Emblem -->
+          <div class="relative w-28 h-28 flex items-center justify-center mb-3">
+            <div class="flame-aura absolute inset-0 rounded-full" style="background: radial-gradient(circle, rgba(249,115,22,0.38) 0%, rgba(245,158,11,0.12) 45%, rgba(245,158,11,0) 72%);"></div>
+            <svg width="88" height="88" viewBox="0 0 88 88" fill="none" xmlns="http://www.w3.org/2000/svg" class="relative overflow-visible">
+              <defs>
+                <linearGradient id="flameOuterGrad" x1="44" y1="8" x2="44" y2="78" gradientUnits="userSpaceOnUse">
+                  <stop offset="0%" stop-color="#FB923C"/>
+                  <stop offset="55%" stop-color="#F97316"/>
+                  <stop offset="100%" stop-color="#EA580C"/>
+                </linearGradient>
+                <linearGradient id="flameMidGrad" x1="44" y1="22" x2="44" y2="76" gradientUnits="userSpaceOnUse">
+                  <stop offset="0%" stop-color="#FDE047"/>
+                  <stop offset="55%" stop-color="#F59E0B"/>
+                  <stop offset="100%" stop-color="#F97316"/>
+                </linearGradient>
+                <linearGradient id="flameCoreGrad" x1="44" y1="42" x2="44" y2="75" gradientUnits="userSpaceOnUse">
+                  <stop offset="0%" stop-color="#FEF9C3"/>
+                  <stop offset="100%" stop-color="#FACC15"/>
+                </linearGradient>
+              </defs>
+
+              <!-- Rising Ember Sparks -->
+              <circle class="flame-spark" cx="27" cy="30" r="2.6" fill="#FBBF24" style="--ex: -7px;"/>
+              <circle class="flame-spark-2" cx="62" cy="28" r="2.2" fill="#FB923C" style="--ex: 8px;"/>
+              <circle class="flame-spark-3" cx="46" cy="18" r="2" fill="#FDE047" style="--ex: -3px;"/>
+
+              <!-- Left Flickering Flame Tongue -->
+              <path class="flame-lick-l" d="M29 66C19 59 17 46 24 34C25 40 28 43 32 45C31 53 33 61 29 66Z" fill="#EA580C"/>
+
+              <!-- Right Flickering Flame Tongue -->
+              <path class="flame-lick-r" d="M59 66C69 59 71 45 64 33C63 39 59 43 55 45C56 53 55 61 59 66Z" fill="#F97316"/>
+
+              <!-- Main Roaring Outer Flame -->
+              <path class="flame-outer" d="M45 10C48 22 39 29 37 36C34 31 33 25 35 19C25 27 21 40 22 52C23 67 32 76 44 76C56 76 66 67 66 52C66 41 61 31 55 24C54 29 51 34 48 36C51 28 51 17 45 10Z" fill="url(#flameOuterGrad)"/>
+
+              <!-- Mid Bright Amber Tongue -->
+              <path class="flame-outer" d="M44 26C47 35 41 41 40 46C38 43 37 39 38 35C32 41 29 49 30 58C31 68 37 74 44 74C52 74 58 68 58 58C58 50 55 43 50 38C50 42 48 45 46 47C48 41 48 32 44 26Z" fill="url(#flameMidGrad)"/>
+
+              <!-- Blazing Golden Inner Core -->
+              <path class="flame-core" d="M44 45C46 51 42 56 42 60C40 58 39 55 40 52C36 56 35 61 36 66C37 71 40 74 44 74C49 74 52 70 52 65C52 59 49 52 44 45Z" fill="url(#flameCoreGrad)"/>
+            </svg>
+          </div>
+
+          <h2 class="animate-num-pop text-[28px] font-extrabold tracking-tight tabular-nums mb-1.5" style="color: var(--text-primary);">
+            ${headline}
+          </h2>
+          <p class="text-[13px] leading-relaxed mb-6 px-2" style="color: var(--text-secondary);">
+            ${subtitle}
+          </p>
+
+          <!-- 7-day Streak Strip -->
+          <div class="w-full flex items-center justify-between px-2 py-3 rounded-2xl mb-6" style="background-color: var(--surface-subtle);">
+            ${dayLabels.join('')}
+          </div>
+
+          <button onclick="closeStreakCelebration()"
+            class="kora-btn w-full py-3.5 text-[15px] font-bold text-white transition-transform active:scale-[0.98]"
+            style="background: linear-gradient(135deg, #0F766E 0%, #10B981 100%); box-shadow: var(--shadow-float);">
+            ${ctaText}
+          </button>
+        </div>
+      `;
+
+      document.getElementById('streakOverlay').classList.add('open');
+      playCelebrationChord();
+      fireConfetti('grand');
+    }
+
+    function closeStreakCelebration() {
+      document.getElementById('streakOverlay').classList.remove('open');
+    }
+
+    function triggerCompletionCelebration(habit, prevStreak, prevDayPct) {
+      const newStreak = getOverallStreak();
+      const newDayStats = getDayStats(selectedDateKey);
+      const reachedFullDay = newDayStats.pct === 100 && prevDayPct < 100;
+      const extendedStreak = selectedDateKey === TODAY_KEY && newStreak > prevStreak;
+
+      if (reachedFullDay || extendedStreak) {
+        showStreakCelebration(Math.max(1, newStreak), reachedFullDay, habit.name);
+      } else {
+        playChime();
+        showHabitCelebration(habit, getHabitStreak(habit));
+      }
+    }
+
+    // =========================================================================
+    // 6. ACTIONS & CALENDAR NAVIGATION
+    // =========================================================================
+    function isFutureDate(dateKey) {
+      return dateKey > TODAY_KEY;
+    }
+
+    function notifyFutureBlocked() {
+      const msg = state.settings.language === 'vi'
+        ? 'Chưa đến ngày này — bạn chỉ có thể xem trước lịch trình'
+        : "Upcoming date — you can't check in before the day arrives";
+      showToast(msg);
+    }
+
+    function toggleCheckin(habitId, e) {
+      if (e) e.stopPropagation();
+      if (isFutureDate(selectedDateKey)) {
+        notifyFutureBlocked();
+        return;
+      }
+      const habit = state.habits.find(h => h.id === habitId);
+      if (!habit) return;
+      if (!state.logs[selectedDateKey]) state.logs[selectedDateKey] = {};
+      const current = getLog(selectedDateKey, habitId);
+      const prevStreak = getOverallStreak();
+      const prevDayPct = getDayStats(selectedDateKey).pct;
+      const completingNow = current.skipped || current.value < habit.target;
+
+      if (completingNow) {
+        state.logs[selectedDateKey][habitId] = { value: habit.target, skipped: false };
+      } else {
+        state.logs[selectedDateKey][habitId] = { value: 0, skipped: false };
+      }
+      lastToggledHabitId = habitId;
+      saveState();
+      render();
+      if (detailHabitId === habitId) renderDetailSheet(habitId);
+
+      if (completingNow) {
+        triggerCompletionCelebration(habit, prevStreak, prevDayPct);
+      }
+    }
+
+    function incrementHabit(habitId, delta = 1, e) {
+      if (e) e.stopPropagation();
+      if (isFutureDate(selectedDateKey)) {
+        notifyFutureBlocked();
+        return;
+      }
+      const habit = state.habits.find(h => h.id === habitId);
+      if (!habit) return;
+      if (!state.logs[selectedDateKey]) state.logs[selectedDateKey] = {};
+      const current = getLog(selectedDateKey, habitId);
+      const prevStreak = getOverallStreak();
+      const prevDayPct = getDayStats(selectedDateKey).pct;
+      const nextVal = Math.max(0, Math.min(habit.target, (current.skipped ? 0 : current.value) + delta));
+      const wasDone = !current.skipped && current.value >= habit.target;
+      state.logs[selectedDateKey][habitId] = { value: nextVal, skipped: false };
+      lastToggledHabitId = habitId;
+      saveState();
+      render();
+      if (detailHabitId === habitId) renderDetailSheet(habitId);
+
+      if (!wasDone && nextVal >= habit.target) {
+        triggerCompletionCelebration(habit, prevStreak, prevDayPct);
+      }
+    }
+
+    function toggleSkipHabit(habitId, e) {
+      if (e) e.stopPropagation();
+      if (isFutureDate(selectedDateKey)) {
+        notifyFutureBlocked();
+        return;
+      }
+      if (!state.logs[selectedDateKey]) state.logs[selectedDateKey] = {};
+      const current = getLog(selectedDateKey, habitId);
+      const nextSkip = !current.skipped;
+      state.logs[selectedDateKey][habitId] = { value: 0, skipped: nextSkip };
+      openMenuHabitId = null;
+      saveState();
+      showToast(nextSkip ? t('toastRest') : t('toastRestOff'));
+      render();
+      if (detailHabitId === habitId) renderDetailSheet(habitId);
+    }
+
+    function deleteHabit(habitId) {
+      state.habits = state.habits.filter(h => h.id !== habitId);
+      openMenuHabitId = null;
+      closeDetailModal();
+      saveState();
+      showToast(t('toastDeleted'));
+      render();
+    }
+
+    function toggleTheme() {
+      state.settings.darkMode = !state.settings.darkMode;
+      document.documentElement.classList.toggle('dark', state.settings.darkMode);
+      saveState();
+      render();
+    }
+
+    function setLanguage(lang) {
+      state.settings.language = lang;
+      saveState();
+      render();
+    }
+
+    function switchTab(tab) {
+      if (currentTab !== tab) animateNextScreen = true;
+      currentTab = tab;
+      openMenuHabitId = null;
+      render();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function selectDay(dateKey) {
+      if (selectedDateKey !== dateKey) animateNextScreen = true;
+      selectedDateKey = dateKey;
+      const d = parseDateKey(dateKey);
+      calendarWeekAnchor = getMondayOfWeek(d);
+      calendarMonthCursor = new Date(d.getFullYear(), d.getMonth(), 1);
+      openMenuHabitId = null;
+      render();
+    }
+
+    function jumpToToday() {
+      selectDay(TODAY_KEY);
+    }
+
+    function shiftCalendar(dir) {
+      if (isMonthExpanded) {
+        calendarMonthCursor = new Date(calendarMonthCursor.getFullYear(), calendarMonthCursor.getMonth() + dir, 1);
+      } else {
+        calendarWeekAnchor = addDays(calendarWeekAnchor, dir * 7);
+        calendarMonthCursor = new Date(calendarWeekAnchor.getFullYear(), calendarWeekAnchor.getMonth(), 1);
+      }
+      render();
+    }
+
+    function toggleMonthExpanded() {
+      isMonthExpanded = !isMonthExpanded;
+      const sel = parseDateKey(selectedDateKey);
+      calendarMonthCursor = new Date(sel.getFullYear(), sel.getMonth(), 1);
+      render();
+    }
+
+    function toggleHabitMenu(habitId, e) {
+      e.stopPropagation();
+      openMenuHabitId = openMenuHabitId === habitId ? null : habitId;
+      render();
+    }
+
+    document.addEventListener('click', () => {
+      if (openMenuHabitId !== null) {
+        openMenuHabitId = null;
+        render();
+      }
+    });
+
+    // =========================================================================
+    // 7. CHROME
+    // =========================================================================
+    function renderChrome() {
+      document.getElementById('headerTagline').textContent = t('tagline');
+      document.getElementById('headerThemeBtn').innerHTML = state.settings.darkMode ? iconSvg('sun', 18) : iconSvg('moon', 18);
+
+      const navIcons = {
+        today: '<rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/>',
+        insights: '<line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/>',
+        settings: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/>'
+      };
+      const labels = { today: t('navToday'), insights: t('navInsights'), settings: t('navSettings') };
+
+      document.querySelectorAll('.nav-tab').forEach(btn => {
+        const tab = btn.dataset.tab;
+        const isActive = tab === currentTab;
+        btn.style.color = isActive ? 'var(--brand)' : 'var(--text-secondary)';
+        btn.querySelector('.nav-icon').innerHTML = `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${isActive ? 2.3 : 1.9}" stroke-linecap="round" stroke-linejoin="round">${navIcons[tab]}</svg>`;
+        btn.querySelector('.nav-label').textContent = labels[tab];
+      });
+    }
+
+    // =========================================================================
+    // 8. TODAY SCREEN (Separate Day Label + Circle + Small Dots + Expandable Month)
+    // =========================================================================
+    function renderCalendarSection() {
+      const locale = state.settings.language === 'vi' ? 'vi-VN' : 'en-US';
+      const weekdayLabels = state.settings.language === 'vi'
+        ? ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN']
+        : ['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN'];
+
+      // Header text
+      let rangeTitle = '';
+      if (isMonthExpanded) {
+        rangeTitle = calendarMonthCursor.toLocaleDateString(locale, { month: 'long', year: 'numeric' });
+      } else {
+        const weekEnd = addDays(calendarWeekAnchor, 6);
+        const sTxt = calendarWeekAnchor.toLocaleDateString(locale, { day: 'numeric', month: 'short' });
+        const eTxt = weekEnd.toLocaleDateString(locale, { day: 'numeric', month: 'short' });
+        rangeTitle = `${sTxt} – ${eTxt}`;
+      }
+
+      const showJumpToday = selectedDateKey !== TODAY_KEY || toDateKey(calendarWeekAnchor) !== toDateKey(getMondayOfWeek(TODAY));
+
+      // Header bar
+      const headerHtml = `
+        <div class="flex items-center justify-between px-0.5 mb-3">
+          <button onclick="toggleMonthExpanded()" class="flex items-center gap-1.5 text-[14px] font-bold tracking-tight hover:opacity-80">
+            <span class="capitalize">${rangeTitle}</span>
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"
+              style="transform: rotate(${isMonthExpanded ? '180deg' : '0deg'}); transition: transform 0.2s ease; color: var(--text-secondary);">
+              <polyline points="6 9 12 15 18 9"/>
+            </svg>
+          </button>
+
+          <div class="flex items-center gap-1.5">
+            ${showJumpToday ? `
+              <button onclick="jumpToToday()" class="px-2.5 py-1 rounded-lg text-[11px] font-bold transition-colors"
+                style="background-color: var(--brand-light); color: var(--brand);">
+                ${t('jumpToday')}
+              </button>
+            ` : ''}
+            <button onclick="shiftCalendar(-1)" aria-label="Previous"
+              class="w-7 h-7 rounded-lg flex items-center justify-center transition-colors"
+              style="background-color: var(--surface-subtle); color: var(--text-secondary);">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
+            </button>
+            <button onclick="shiftCalendar(1)" aria-label="Next"
+              class="w-7 h-7 rounded-lg flex items-center justify-center transition-colors"
+              style="background-color: var(--surface-subtle); color: var(--text-secondary);">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+            </button>
+          </div>
+        </div>
+      `;
+
+      // Helper for restrained semantic dots below circle (max 3 small dots: Mint for done, Muted for pending)
+      function renderDots(dateKey) {
+        const scheduledDay = getScheduledHabitsForDate(dateKey);
+        if (scheduledDay.length === 0) return '<div class="h-1.5"></div>';
+        const future = isFutureDate(dateKey);
+        const shown = scheduledDay.slice(0, 3);
+        return `
+          <div class="flex items-center justify-center gap-1 h-1.5 ${future ? 'opacity-45' : ''}">
+            ${shown.map(h => {
+              if (future) return `<span class="w-1 h-1 rounded-full" style="background-color: var(--line-muted);"></span>`;
+              const l = getLog(dateKey, h.id);
+              const done = isHabitCompleted(h, l);
+              const c = done ? 'var(--mint)' : (l.skipped ? 'var(--amber)' : 'var(--line-muted)');
+              return `<span class="w-1 h-1 rounded-full" style="background-color: ${c};"></span>`;
+            }).join('')}
+          </div>
+        `;
+      }
+
+      if (!isMonthExpanded) {
+        // 7-day strip: Separate Day Label + Circle + Small Dots below
+        let cols = '';
+        for (let i = 0; i < 7; i++) {
+          const d = addDays(calendarWeekAnchor, i);
+          const key = toDateKey(d);
+          const isSelected = key === selectedDateKey;
+          const isTodayCell = key === TODAY_KEY;
+          const dayNum = d.getDate();
+
+          cols += `
+            <button onclick="selectDay('${key}')" class="cal-day-btn flex-1 flex flex-col items-center gap-1.5 py-0.5 group">
+              <span class="text-[11px] font-semibold uppercase tracking-wide"
+                style="color: ${isSelected ? 'var(--brand)' : 'var(--text-secondary)'};">${weekdayLabels[i]}</span>
+              <span class="cal-day-circle w-10 h-10 rounded-full flex items-center justify-center text-[14px] font-bold tabular-nums transition-all"
+                style="background-color: ${isSelected ? 'var(--brand)' : 'var(--card)'}; color: ${isSelected ? '#FFFFFF' : 'var(--text-primary)'}; ${isTodayCell && !isSelected ? 'border: 1.5px solid var(--brand);' : ''} box-shadow: ${isSelected ? 'var(--shadow-float)' : 'var(--shadow-card)'};">
+                ${dayNum}
+              </span>
+              ${renderDots(key)}
+            </button>
+          `;
+        }
+        return `
+          <section>
+            ${headerHtml}
+            <div class="grid grid-cols-7 gap-1">${cols}</div>
+          </section>
+        `;
+      }
+
+      // Expanded Full Month Calendar View
+      const year = calendarMonthCursor.getFullYear();
+      const month = calendarMonthCursor.getMonth();
+      const firstDay = new Date(year, month, 1);
+      const startOffset = (firstDay.getDay() + 6) % 7; // Monday = 0
+      const daysInMonth = new Date(year, month + 1, 0).getDate();
+
+      let gridCells = '';
+      for (let i = 0; i < startOffset; i++) {
+        gridCells += '<div></div>';
+      }
+      for (let day = 1; day <= daysInMonth; day++) {
+        const d = new Date(year, month, day);
+        const key = toDateKey(d);
+        const isSelected = key === selectedDateKey;
+        const isTodayCell = key === TODAY_KEY;
+
+        gridCells += `
+          <button onclick="selectDay('${key}')" class="cal-day-btn flex flex-col items-center gap-1 py-1">
+            <span class="cal-day-circle w-9 h-9 rounded-full flex items-center justify-center text-[13px] font-bold tabular-nums transition-all"
+              style="background-color: ${isSelected ? 'var(--brand)' : 'transparent'}; color: ${isSelected ? '#FFFFFF' : 'var(--text-primary)'}; ${isTodayCell && !isSelected ? 'border: 1.5px solid var(--brand);' : ''}">
+              ${day}
+            </span>
+            ${renderDots(key)}
+          </button>
+        `;
+      }
+
+      return `
+        <section>
+          ${headerHtml}
+          <div class="kora-card animate-month p-3.5">
+            <div class="grid grid-cols-7 gap-1 mb-1.5">
+              ${weekdayLabels.map(w => `<span class="text-center text-[10px] font-bold uppercase" style="color: var(--text-secondary);">${w}</span>`).join('')}
+            </div>
+            <div class="grid grid-cols-7 gap-1">
+              ${gridCells}
+            </div>
+          </div>
+        </section>
+      `;
+    }
+
+    function renderToday() {
+      const selectedDate = parseDateKey(selectedDateKey);
+      const isToday = selectedDateKey === TODAY_KEY;
+      const isFuture = isFutureDate(selectedDateKey);
+      const isVi = state.settings.language === 'vi';
+      const locale = isVi ? 'vi-VN' : 'en-US';
+      const dateLabel = selectedDate.toLocaleDateString(locale, { weekday: 'short', month: 'short', day: 'numeric' });
+      const stats = getDayStats(selectedDateKey);
+      const streak = getOverallStreak();
+
+      const radius = 30;
+      const circumference = 2 * Math.PI * radius;
+      const dashOffset = circumference - (stats.pct / 100) * circumference;
+
+      // Timeline
+      const scheduled = getScheduledHabitsForDate(selectedDateKey);
+      const now = new Date();
+      const nowStr = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+      let nowMarkerInserted = false;
+      let firstPendingFound = false;
+
+      let timelineHtml = '';
+      if (scheduled.length === 0) {
+        timelineHtml = `
+          <div class="kora-card p-8 text-center space-y-2">
+            <p class="text-[15px] font-semibold">${t('noHabits')}</p>
+            <p class="text-[13px]" style="color: var(--text-secondary);">${t('noHabitsSub')}</p>
+          </div>
+        `;
+      } else {
+        const ordered = [
+          ...scheduled.filter(h => h.timeOfDay === 'Anytime'),
+          ...scheduled.filter(h => h.timeOfDay !== 'Anytime')
+        ];
+        let lastPeriod = null;
+        const rows = [];
+
+        ordered.forEach(h => {
+          const log = isFuture ? { value: 0, skipped: false } : getLog(selectedDateKey, h.id);
+          const isDone = !isFuture && isHabitCompleted(h, log);
+          const isSkipped = !isFuture && log.skipped;
+          const isNextUp = !isFuture && !isDone && !isSkipped && !firstPendingFound;
+          if (isNextUp) firstPendingFound = true;
+
+          if (isToday && !nowMarkerInserted && h.timeOfDay !== 'Anytime' && (h.time || '08:00') > nowStr) {
+            nowMarkerInserted = true;
+            rows.push(renderNowMarker(nowStr));
+          }
+
+          if (h.timeOfDay !== lastPeriod) {
+            lastPeriod = h.timeOfDay;
+            rows.push(`
+              <div class="relative pl-9 pb-1.5 pt-2 flex items-center">
+                <div class="absolute left-[13px] top-0 bottom-0 w-[2px]" style="border-left: 2px dashed var(--line-muted);"></div>
+                <span class="text-[11px] font-bold uppercase tracking-wider" style="color: var(--text-secondary);">
+                  ${t(h.timeOfDay)}
+                </span>
+              </div>
+            `);
+          }
+
+          rows.push(renderTimelineHabitRow(h, log, isDone, isSkipped, isNextUp, isFuture));
+        });
+
+        if (isToday && !nowMarkerInserted) {
+          rows.push(renderNowMarker(nowStr));
+        }
+
+        rows.push(`
+          <div class="relative pl-9 pt-1">
+            <div class="absolute left-[13px] top-0 h-6 w-[2px]" style="border-left: 2px dashed var(--line-muted);"></div>
+            <button onclick="openHabitModal()"
+              class="absolute left-[4px] top-3 w-5 h-5 rounded-full flex items-center justify-center text-white"
+              style="background-color: var(--text-primary);">
+              <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+            </button>
+            <button onclick="openHabitModal()"
+              class="w-full py-3 px-4 rounded-[18px] text-[13px] font-semibold flex items-center justify-center gap-2 transition-colors hover:opacity-80"
+              style="border: 1.5px dashed var(--line-muted); color: var(--text-secondary);">
+              + ${t('addHabitSlot')}
+            </button>
+          </div>
+        `);
+
+        const timelineTitle = isFuture
+          ? (isVi ? 'Lịch trình dự kiến' : 'Planned Schedule')
+          : t('dailyTimeline');
+        const timelineCount = isFuture
+          ? (isVi ? `${scheduled.length} thói quen` : `${scheduled.length} planned`)
+          : `${stats.completed}/${stats.activeTotal}`;
+
+        timelineHtml = `
+          <div class="space-y-1">
+            <div class="flex items-center justify-between px-1 mb-1">
+              <h2 class="text-[15px] font-bold tracking-tight">${timelineTitle}</h2>
+              <span class="text-[12px] font-semibold tabular-nums" style="color: var(--text-secondary);">${timelineCount}</span>
+            </div>
+            <div>${rows.join('')}</div>
+          </div>
+        `;
+      }
+
+      const headerBadgeText = isToday
+        ? t('todayBadge')
+        : (isFuture ? (isVi ? 'Sắp tới' : 'Upcoming') : t('historyBadge'));
+      const headerBadgeStyle = isFuture
+        ? 'background-color: var(--surface-subtle); color: var(--text-secondary);'
+        : 'background-color: var(--brand-light); color: var(--brand);';
+      const headerHeadline = isFuture
+        ? (isVi ? `${scheduled.length} thói quen dự kiến` : `${scheduled.length} habits planned`)
+        : (stats.pct === 100 ? t('allDone') : t('completedOf', stats.completed, stats.activeTotal));
+
+      return `
+        <!-- Summary Header Card -->
+        <section class="kora-card p-5 flex items-center justify-between gap-4">
+          <div class="space-y-1.5 min-w-0">
+            <div class="flex items-center gap-2">
+              <span class="text-[11px] font-bold px-2.5 py-0.5 rounded-full" style="${headerBadgeStyle}">
+                ${headerBadgeText}
+              </span>
+              <span class="text-[12px] font-medium truncate" style="color: var(--text-secondary);">${dateLabel}</span>
+            </div>
+            <h1 class="text-[19px] font-bold tracking-tight leading-tight">
+              ${headerHeadline}
+            </h1>
+            <div class="flex items-center gap-3 pt-0.5">
+              ${isFuture ? `
+                <span class="text-[12px] font-medium" style="color: var(--text-secondary);">
+                  ${isVi ? 'Chế độ xem trước lịch trình' : 'Schedule preview only'}
+                </span>
+              ` : `
+                <div class="inline-flex items-center gap-1.5 text-[12px] font-bold tabular-nums" style="color: var(--amber);">
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none">
+                    <path d="M12.6 2.2c.4 3.4-1.6 5.2-2.6 6.8-.5-1.1-.6-2.4-.2-3.6C7 7.4 5 10.6 5 14a7 7 0 0 0 14 0c0-3.2-1.8-5.7-3.4-7.4-.4 1.2-1.1 2.1-2 2.7.7-2.2.6-4.9-1-7.1Z" fill="currentColor"/>
+                    <path d="M12 12.2c.6 1.5-.3 2.7-.8 3.5a2.8 2.8 0 0 0 5.3-1.2c0-1.5-.9-2.8-1.9-3.7-.1.9-.6 1.7-1.4 2.1.2-1.1 0-2.1-.7-2.9-.3.9-.5 1.6-.5 2.2Z" fill="#FEF08A" opacity="0.85"/>
+                  </svg>
+                  <span>${t('dayStreak', streak)}</span>
+                </div>
+                ${stats.skipped > 0 ? `<span class="text-[12px] font-medium tabular-nums" style="color: var(--text-secondary);">${t('restCount', stats.skipped)}</span>` : ''}
+              `}
+            </div>
+          </div>
+
+          ${isFuture ? `
+            <div class="w-[68px] h-[68px] rounded-full flex-shrink-0 flex items-center justify-center"
+              style="background-color: var(--surface-subtle); color: var(--text-secondary);">
+              <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/>
+              </svg>
+            </div>
+          ` : `
+            <div class="relative w-[76px] h-[76px] flex-shrink-0 flex items-center justify-center">
+              <svg width="76" height="76" viewBox="0 0 76 76" class="-rotate-90">
+                <circle cx="38" cy="38" r="${radius}" fill="none" stroke="var(--surface-subtle)" stroke-width="6.5"/>
+                <circle id="todayRingCircle" cx="38" cy="38" r="${radius}" fill="none" stroke="var(--mint)" stroke-width="6.5" stroke-linecap="round"
+                  class="ring-progress"
+                  stroke-dasharray="${circumference}"
+                  data-target-offset="${dashOffset}"
+                  style="stroke-dashoffset: ${lastRingOffset !== null ? lastRingOffset : circumference};"/>
+              </svg>
+              <span class="absolute text-[15px] font-bold tabular-nums">${stats.pct}%</span>
+            </div>
+          `}
+        </section>
+
+        <!-- Calendar Strip + Navigable Header + Expandable Month -->
+        ${renderCalendarSection()}
+
+        <!-- Vertical Progress Line Timeline -->
+        ${timelineHtml}
+      `;
+    }
+
+    function renderNowMarker(nowStr) {
+      return `
+        <div class="relative pl-9 py-1.5 flex items-center gap-2">
+          <div class="absolute left-[13px] top-0 bottom-0 w-[2px]" style="border-left: 2px dashed var(--line-muted);"></div>
+          <span class="absolute left-[9px] w-2.5 h-2.5 rounded-full" style="background-color: var(--amber);"></span>
+          <span class="text-[11px] font-bold tabular-nums px-2 py-0.5 rounded-md" style="background-color: var(--amber-soft); color: var(--amber);">${nowStr} · ${t('nowLabel')}</span>
+          <div class="flex-1 h-[1.5px]" style="background-color: var(--amber-soft);"></div>
+        </div>
+      `;
+    }
+
+    function renderTimelineHabitRow(habit, log, isDone, isSkipped, isNextUp, isFuture = false) {
+      const p = PASTELS.find(x => x.id === habit.color) || PASTELS[0];
+      const iconBg = state.settings.darkMode ? p.bgDark : p.bg;
+      const iconFg = state.settings.darkMode ? p.fgDark : p.fg;
+
+      const pct = habit.type === 'counter' ? Math.min(100, Math.round((log.value / habit.target) * 100)) : (isDone ? 100 : 0);
+      const streak = getHabitStreak(habit);
+      const menuOpen = openMenuHabitId === habit.id;
+      const justToggled = lastToggledHabitId === habit.id;
+      const habitKey = `${selectedDateKey}_${habit.id}`;
+      const prevPct = lastProgressByHabit[habitKey] !== undefined ? lastProgressByHabit[habitKey] : pct;
+
+      let nodeHtml = '';
+      if (isFuture) {
+        nodeHtml = `
+          <span class="absolute left-[5px] top-[22px] w-[18px] h-[18px] rounded-full z-10"
+            style="background-color: var(--bg); border: 2px dashed var(--line-muted);">
+          </span>
+        `;
+      } else if (isDone) {
+        nodeHtml = `
+          <button onclick="toggleCheckin('${habit.id}', event)" aria-label="Toggle"
+            class="timeline-node absolute left-[2px] top-5 w-6 h-6 rounded-full flex items-center justify-center text-white ${justToggled ? 'animate-check-pop' : ''} z-10"
+            style="background-color: var(--mint);">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+          </button>
+        `;
+      } else if (isSkipped) {
+        nodeHtml = `
+          <button onclick="toggleSkipHabit('${habit.id}', event)" aria-label="Rest day"
+            class="timeline-node absolute left-[3px] top-5 w-[22px] h-[22px] rounded-full flex items-center justify-center z-10"
+            style="background-color: var(--card); border: 2px dashed var(--text-secondary); color: var(--text-secondary);">
+            <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
+          </button>
+        `;
+      } else {
+        nodeHtml = `
+          <button onclick="${habit.type === 'checkin' ? `toggleCheckin('${habit.id}', event)` : `incrementHabit('${habit.id}', 1, event)`}" aria-label="Complete"
+            class="timeline-node absolute left-[3px] top-5 w-[22px] h-[22px] rounded-full z-10 ${isNextUp ? 'node-pulse' : ''}"
+            style="background-color: var(--card); border: 2.5px solid ${isNextUp ? 'var(--brand)' : 'var(--line-muted)'};">
+          </button>
+        `;
+      }
+
+      let rightControl = '';
+      if (isFuture) {
+        // Read-only preview: hide check and + buttons completely
+        rightControl = habit.type === 'counter' ? `
+          <span class="text-[12px] font-medium tabular-nums pr-1" style="color: var(--text-secondary);">
+            ${habit.target} ${habit.unit}
+          </span>
+        ` : '';
+      } else if (isSkipped) {
+        rightControl = `<span class="px-2.5 py-1 rounded-xl text-[11px] font-semibold" style="background-color: var(--surface-subtle); color: var(--text-secondary);">${t('restDay')}</span>`;
+      } else if (habit.type === 'checkin') {
+        rightControl = isDone ? '' : `
+          <button onclick="toggleCheckin('${habit.id}', event)" aria-label="Toggle ${habit.name}"
+            class="hover-subtle w-9 h-9 rounded-xl flex items-center justify-center"
+            style="background-color: var(--surface-subtle); color: var(--text-secondary);">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="8"/></svg>
+          </button>
+        `;
+      } else {
+        rightControl = isDone ? `
+          <span class="text-[12px] font-semibold tabular-nums pr-1" style="color: var(--text-secondary);">
+            ${log.value}/${habit.target}
+          </span>
+        ` : `
+          <div class="flex items-center gap-1.5">
+            <span class="text-[12px] font-bold tabular-nums" style="color: var(--text-primary);">
+              ${log.value}/${habit.target}
+            </span>
+            <button onclick="incrementHabit('${habit.id}', 1, event)" aria-label="Increment ${habit.name}"
+              class="hover-subtle w-9 h-9 rounded-xl flex items-center justify-center"
+              style="background-color: var(--surface-subtle); color: var(--brand);">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+            </button>
+          </div>
+        `;
+      }
+
+      const timeSub = habit.timeOfDay === 'Anytime'
+        ? (habit.type === 'counter' ? `${habit.target} ${habit.unit}` : t('Anytime'))
+        : `${habit.time || '08:00'} · ${habit.duration || 15} ${t('minUnit')}`;
+
+      const lineInitialScale = isDone ? (justToggled ? 0 : 1) : (justToggled ? 1 : 0);
+      const lineTargetScale = isDone ? 1 : 0;
+
+      return `
+        <div class="relative pl-9 pb-2.5">
+          <!-- Dashed base track -->
+          <div class="absolute left-[13px] top-0 bottom-0 w-[2px]"
+            style="border-left: 2px dashed var(--line-muted);"></div>
+          <!-- Animated Mint fill line -->
+          <div class="timeline-line-fill absolute left-[13px] top-0 bottom-0 w-[2px] rounded-full"
+            data-target-scale="${lineTargetScale}"
+            style="background-color: var(--mint); transform: scaleY(${lineInitialScale});"></div>
+          ${nodeHtml}
+
+          <div onclick="openDetailModal('${habit.id}')"
+            class="kora-card interactive-card p-3.5 relative cursor-pointer active:scale-[0.99] ${isSkipped ? 'opacity-60' : ''}">
+            <div class="flex items-center justify-between gap-2.5">
+              <div class="flex items-center gap-3 min-w-0 flex-1">
+                <div class="w-10 h-10 rounded-[14px] flex-shrink-0 flex items-center justify-center transition-transform duration-200" style="background-color: ${iconBg}; color: ${iconFg};">
+                  ${iconSvg(habit.icon, 19)}
+                </div>
+                <div class="min-w-0">
+                  <p class="text-[14px] font-semibold truncate transition-opacity duration-200 ${isDone ? 'opacity-65' : ''}">${habit.name}</p>
+                  <div class="flex items-center gap-2 mt-0.5 text-[11px] font-medium tabular-nums" style="color: var(--text-secondary);">
+                    <span>${timeSub}</span>
+                    ${!isFuture ? `<span style="color: var(--amber);">· ${t('streakShort', streak)}</span>` : ''}
+                  </div>
+                </div>
+              </div>
+
+              <div class="flex items-center gap-1 flex-shrink-0">
+                ${rightControl}
+                <button onclick="toggleHabitMenu('${habit.id}', event)" aria-label="Options"
+                  class="hover-subtle w-7 h-9 rounded-xl flex items-center justify-center" style="color: var(--text-secondary);">
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></svg>
+                </button>
+              </div>
+            </div>
+
+            ${habit.type === 'counter' && !isFuture && !isSkipped && !isDone ? `
+              <div class="mt-2.5 h-1.5 w-full rounded-full overflow-hidden" style="background-color: var(--surface-subtle);">
+                <div class="card-bar-fill h-full rounded-full"
+                  data-habit-key="${habitKey}"
+                  data-target-width="${pct}%"
+                  style="width: ${prevPct}%; background-color: var(--brand);"></div>
+              </div>
+            ` : ''}
+
+            ${menuOpen ? `
+              <div onclick="event.stopPropagation()" class="ctx-menu absolute right-3 top-12 z-40 w-52 rounded-2xl p-1.5 shadow-xl" style="background-color: var(--card); border: 1px solid var(--surface-subtle);">
+                ${!isFuture ? `
+                  <button onclick="toggleSkipHabit('${habit.id}', event)" class="w-full px-3 py-2.5 rounded-xl text-left text-[13px] font-medium flex items-center gap-2.5 hover:opacity-80">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
+                    ${isSkipped ? t('undoRest') : t('skipRest')}
+                  </button>
+                  ${habit.type === 'counter' && log.value > 0 ? `
+                    <button onclick="incrementHabit('${habit.id}', -1, event); openMenuHabitId=null;" class="w-full px-3 py-2.5 rounded-xl text-left text-[13px] font-medium flex items-center gap-2.5 hover:opacity-80">
+                      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="5" y1="12" x2="19" y2="12"/></svg>
+                      ${t('decrease')}
+                    </button>
+                  ` : ''}
+                ` : ''}
+                <button onclick="openHabitModal('${habit.id}')" class="w-full px-3 py-2.5 rounded-xl text-left text-[13px] font-medium flex items-center gap-2.5 hover:opacity-80">
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></svg>
+                  ${t('editHabit')}
+                </button>
+                <button onclick="deleteHabit('${habit.id}')" class="w-full px-3 py-2.5 rounded-xl text-left text-[13px] font-medium flex items-center gap-2.5 text-rose-500 hover:opacity-80">
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
+                  ${t('deleteHabit')}
+                </button>
+              </div>
+            ` : ''}
+          </div>
+        </div>
+      `;
+    }
+
+    // =========================================================================
+    // 9. HABIT DETAIL SHEET
+    // =========================================================================
+    function openDetailModal(habitId) {
+      openMenuHabitId = null;
+      detailHabitId = habitId;
+      renderDetailSheet(habitId);
+      document.getElementById('detailModal').classList.add('open');
+    }
+
+    function closeDetailModal() {
+      detailHabitId = null;
+      document.getElementById('detailModal').classList.remove('open');
+    }
+
+    function renderDetailSheet(habitId) {
+      const h = state.habits.find(x => x.id === habitId);
+      if (!h) return;
+      const isFuture = isFutureDate(selectedDateKey);
+      const isVi = state.settings.language === 'vi';
+      const log = isFuture ? { value: 0, skipped: false } : getLog(selectedDateKey, h.id);
+      const isDone = !isFuture && isHabitCompleted(h, log);
+      const isSkipped = !isFuture && log.skipped;
+
+      const p = PASTELS.find(x => x.id === h.color) || PASTELS[0];
+      const iconBg = state.settings.darkMode ? p.bgDark : p.bg;
+      const iconFg = state.settings.darkMode ? p.fgDark : p.fg;
+
+      const curStreak = getHabitStreak(h);
+      const bestStreak = getHabitBestStreak(h);
+      const rate30 = getHabit30DayRate(h);
+
+      const historyCells = [];
+      for (let i = 29; i >= 0; i--) {
+        const d = addDays(TODAY, -i);
+        const key = toDateKey(d);
+        const scheduled = h.days.includes(d.getDay());
+        const l = getLog(key, h.id);
+        let bg = 'var(--heat-0)';
+        if (!scheduled) bg = 'transparent';
+        else if (l.skipped) bg = 'var(--amber-soft)';
+        else if (l.value >= h.target) bg = 'var(--mint)';
+        else if (l.value > 0) bg = 'var(--heat-2)';
+
+        historyCells.push(`<div title="${key}" class="aspect-square rounded-md" style="background-color: ${bg}; ${!scheduled ? 'border: 1px dashed var(--line-muted);' : ''}"></div>`);
+      }
+
+      const dayNames = isVi
+        ? ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7']
+        : ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'];
+      const freqText = h.days.length === 7 ? t('everyDay') : h.days.map(d => dayNames[d]).join(', ');
+
+      const detailSub = h.timeOfDay === 'Anytime'
+        ? (h.type === 'counter' ? `${t('Anytime')} · ${h.target} ${h.unit}` : t('Anytime'))
+        : `${t(h.timeOfDay)} · ${h.time || '08:00'} (${h.duration || 15} ${t('minUnit')})`;
+
+      document.getElementById('detailPanel').innerHTML = `
+        <div class="w-10 h-1.5 rounded-full mx-auto mb-5" style="background-color: var(--surface-hover);"></div>
+
+        <div class="flex items-start justify-between gap-3 mb-5">
+          <div class="flex items-center gap-3.5 min-w-0">
+            <div class="w-14 h-14 rounded-[18px] flex-shrink-0 flex items-center justify-center" style="background-color: ${iconBg}; color: ${iconFg};">
+              ${iconSvg(h.icon, 24)}
+            </div>
+            <div class="min-w-0">
+              <h2 class="text-[20px] font-bold tracking-tight truncate">${h.name}</h2>
+              <p class="text-[13px] font-medium mt-0.5" style="color: var(--text-secondary);">
+                ${detailSub}
+              </p>
+            </div>
+          </div>
+          <button onclick="closeDetailModal()" class="w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0" style="background-color: var(--surface-subtle); color: var(--text-secondary);">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+          </button>
+        </div>
+
+        <div class="flex items-center justify-around py-3 mb-5" style="border-top: 1px solid var(--surface-subtle); border-bottom: 1px solid var(--surface-subtle);">
+          <div class="text-center">
+            <span class="text-[20px] font-bold tabular-nums block" style="color: var(--amber);">${curStreak}</span>
+            <span class="text-[11px] font-medium" style="color: var(--text-secondary);">${t('detailCurrentStreak')}</span>
+          </div>
+          <div class="w-px h-7" style="background-color: var(--surface-subtle);"></div>
+          <div class="text-center">
+            <span class="text-[20px] font-bold tabular-nums block" style="color: var(--brand);">${bestStreak}</span>
+            <span class="text-[11px] font-medium" style="color: var(--text-secondary);">${t('detailBestStreak')}</span>
+          </div>
+          <div class="w-px h-7" style="background-color: var(--surface-subtle);"></div>
+          <div class="text-center">
+            <span class="text-[20px] font-bold tabular-nums block" style="color: var(--mint);">${rate30}%</span>
+            <span class="text-[11px] font-medium" style="color: var(--text-secondary);">${t('detail30DayRate')}</span>
+          </div>
+        </div>
+
+        <div class="mb-5">
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-[13px] font-bold">${t('detailHistoryTitle')}</span>
+            <span class="text-[12px] font-medium" style="color: var(--text-secondary);">${freqText}</span>
+          </div>
+          <div class="grid grid-cols-10 gap-1.5 p-3 rounded-2xl" style="background-color: var(--surface-subtle);">
+            ${historyCells.join('')}
+          </div>
+        </div>
+
+        <div class="p-3.5 rounded-2xl mb-5" style="background-color: var(--cream-accent);">
+          <span class="text-[11px] font-bold uppercase tracking-wider block mb-1" style="color: var(--text-secondary);">${t('detailNote')}</span>
+          <p class="text-[13px] font-medium">${h.note || t('detailNoNote')}</p>
+        </div>
+
+        ${isFuture ? `
+          <div class="flex items-center gap-2.5">
+            <div class="kora-btn flex-1 py-3.5 px-4 text-center text-[13px] font-semibold"
+              style="background-color: var(--surface-subtle); color: var(--text-secondary);">
+              ${isVi ? 'Chưa đến ngày thực hiện' : 'Scheduled for an upcoming date'}
+            </div>
+            <button onclick="closeDetailModal(); openHabitModal('${h.id}');" aria-label="Edit"
+              class="hover-subtle kora-btn px-4 h-12 flex items-center justify-center gap-2 text-[13px] font-semibold"
+              style="background-color: var(--brand-light); color: var(--brand);">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></svg>
+              <span>${t('editHabit')}</span>
+            </button>
+          </div>
+        ` : `
+          <div class="flex items-center gap-2.5">
+            ${h.type === 'checkin' ? `
+              <button onclick="toggleCheckin('${h.id}')"
+                class="kora-btn flex-1 py-3.5 text-[14px] font-bold text-white transition-transform active:scale-[0.98]"
+                style="background: ${isDone ? 'var(--mint)' : 'linear-gradient(135deg, #0F766E 0%, #10B981 100%)'};">
+                ${isDone ? t('detailCompleted') : t('detailMarkDone')}
+              </button>
+            ` : `
+              <button onclick="incrementHabit('${h.id}', 1)"
+                class="kora-btn flex-1 py-3.5 text-[14px] font-bold text-white transition-transform active:scale-[0.98]"
+                style="background: ${isDone ? 'var(--mint)' : 'linear-gradient(135deg, #0F766E 0%, #10B981 100%)'};">
+                ${isDone ? `${t('detailCompleted')} (${log.value}/${h.target})` : `${t('detailPlusOne')} (${log.value}/${h.target} ${h.unit})`}
+              </button>
+            `}
+
+            <button onclick="toggleSkipHabit('${h.id}')"
+              class="kora-btn px-3.5 py-3.5 text-[13px] font-semibold"
+              style="background-color: var(--surface-subtle); color: ${isSkipped ? 'var(--amber)' : 'var(--text-primary)'};">
+              ${isSkipped ? t('undoRest') : t('restDay')}
+            </button>
+
+            <button onclick="closeDetailModal(); openHabitModal('${h.id}');" aria-label="Edit"
+              class="kora-btn w-12 h-12 flex items-center justify-center"
+              style="background-color: var(--surface-subtle); color: var(--text-primary);">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></svg>
+            </button>
+          </div>
+        `}
+      `;
+    }
+
+    // =========================================================================
+    // 10. INSIGHTS SCREEN (Restrained Monochrome-to-Emerald Capsule Chart)
+    // =========================================================================
+    function renderInsights() {
+      const streak = getOverallStreak();
+      const locale = state.settings.language === 'vi' ? 'vi-VN' : 'en-US';
+
+      let totalScheduled = 0, totalCheckins = 0;
+      for (let i = 29; i >= 0; i--) {
+        const st = getDayStats(toDateKey(addDays(TODAY, -i)));
+        totalScheduled += st.activeTotal;
+        totalCheckins += st.completed;
+      }
+      const completionRate = totalScheduled === 0 ? 0 : Math.round((totalCheckins / totalScheduled) * 100);
+
+      let bestHabit = state.habits[0], bestRate = -1;
+      state.habits.forEach(h => {
+        const r = getHabit30DayRate(h);
+        if (r > bestRate) { bestRate = r; bestHabit = h; }
+      });
+
+      const cells = [];
+      for (let i = 29; i >= 0; i--) {
+        const d = addDays(TODAY, -i);
+        const key = toDateKey(d);
+        const st = getDayStats(key);
+        let level = 0;
+        if (st.pct > 0 && st.pct < 40) level = 1;
+        else if (st.pct >= 40 && st.pct < 70) level = 2;
+        else if (st.pct >= 70 && st.pct < 100) level = 3;
+        else if (st.pct === 100) level = 4;
+        cells.push({ key, label: d.toLocaleDateString(locale, { month: 'short', day: 'numeric' }), pct: st.pct, completed: st.completed, total: st.activeTotal, level });
+      }
+
+      // Restrained semantic colors for capsule bars (Emerald -> Mint -> Muted Stone)
+      const capsuleBarsHtml = state.habits.slice(0, 5).map(h => {
+        const rate = getHabit30DayRate(h);
+        const barColor = rate >= 80 ? 'var(--brand)' : (rate >= 65 ? 'var(--mint)' : 'var(--text-secondary)');
+        return `
+          <button onclick="openDetailModal('${h.id}')" class="flex-1 flex flex-col items-center gap-2 min-w-0">
+            <div class="capsule-track w-full max-w-[54px] h-36 rounded-full p-1 flex items-end overflow-hidden relative">
+              <div class="capsule-fill w-full rounded-full flex items-end justify-center pb-2"
+                data-target-height="${Math.max(22, rate)}%"
+                style="height: 20%; background-color: ${barColor};">
+                <span class="text-[11px] font-bold text-white tabular-nums">${rate}%</span>
+              </div>
+            </div>
+            <span class="text-[11px] font-semibold truncate w-full text-center" style="color: var(--text-secondary);">${h.name.split(' ')[0]}</span>
+          </button>
+        `;
+      }).join('');
+
+      return `
+        <div class="pt-1">
+          <h1 class="text-[22px] font-bold tracking-tight">${t('insightsTitle')}</h1>
+          <p class="text-[13px] mt-0.5" style="color: var(--text-secondary);">${t('insightsSub')}</p>
+        </div>
+
+        <section class="grid grid-cols-2 gap-3">
+          <div class="kora-card p-4 space-y-1.5">
+            <span class="text-[12px] font-semibold" style="color: var(--text-secondary);">${t('currentStreak')}</span>
+            <div class="flex items-baseline gap-1.5">
+              <span class="text-[26px] font-bold tabular-nums" style="color: var(--amber);">${streak}</span>
+              <span class="text-[13px] font-semibold" style="color: var(--text-secondary);">${t('daysLabel')}</span>
+            </div>
+          </div>
+
+          <div class="kora-card p-4 space-y-1.5">
+            <span class="text-[12px] font-semibold" style="color: var(--text-secondary);">${t('completionRate')}</span>
+            <span class="text-[26px] font-bold tabular-nums block" style="color: var(--brand);">${completionRate}%</span>
+          </div>
+
+          <div class="kora-card p-4 space-y-1.5">
+            <span class="text-[12px] font-semibold" style="color: var(--text-secondary);">${t('totalCheckins')}</span>
+            <div class="flex items-baseline gap-1.5">
+              <span class="text-[26px] font-bold tabular-nums">${totalCheckins}</span>
+              <span class="text-[12px] font-medium" style="color: var(--text-secondary);">30d</span>
+            </div>
+          </div>
+
+          <div class="kora-card p-4 space-y-1.5">
+            <span class="text-[12px] font-semibold" style="color: var(--text-secondary);">${t('bestHabit')}</span>
+            <p class="text-[15px] font-bold truncate pt-1">${bestHabit ? bestHabit.name : '—'}</p>
+            <span class="text-[12px] font-semibold tabular-nums block" style="color: var(--mint);">${bestHabit ? t('consistencyPct', bestRate) : ''}</span>
+          </div>
+        </section>
+
+        <section class="kora-card p-5 space-y-4">
+          <h2 class="text-[16px] font-bold">${t('habitBreakdown')}</h2>
+          <div class="flex items-end justify-between gap-2.5 pt-1">
+            ${capsuleBarsHtml}
+          </div>
+        </section>
+
+        <section class="kora-card p-5 space-y-4">
+          <div class="flex items-center justify-between gap-2">
+            <div>
+              <h2 class="text-[16px] font-bold">${t('monthlyHeatmap')}</h2>
+              <p id="heatmapDetail" class="text-[12px] mt-0.5" style="color: var(--text-secondary);">${t('tapSquare')}</p>
+            </div>
+            <div class="flex items-center gap-1 flex-shrink-0">
+              <span class="text-[10px] mr-0.5" style="color: var(--text-secondary);">${t('less')}</span>
+              <span class="w-2.5 h-2.5 rounded-[3px]" style="background-color: var(--heat-0);"></span>
+              <span class="w-2.5 h-2.5 rounded-[3px]" style="background-color: var(--heat-1);"></span>
+              <span class="w-2.5 h-2.5 rounded-[3px]" style="background-color: var(--heat-2);"></span>
+              <span class="w-2.5 h-2.5 rounded-[3px]" style="background-color: var(--heat-3);"></span>
+              <span class="w-2.5 h-2.5 rounded-[3px]" style="background-color: var(--heat-4);"></span>
+              <span class="text-[10px] ml-0.5" style="color: var(--text-secondary);">${t('more')}</span>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-6 sm:grid-cols-10 gap-2">
+            ${cells.map(c => `
+              <button onclick="openDayDetailModal('${c.key}')"
+                title="${c.label}: ${c.pct}%"
+                class="aspect-square rounded-lg transition-transform active:scale-90 hover:scale-105"
+                style="background-color: var(--heat-${c.level});"></button>
+            `).join('')}
+          </div>
+        </section>
+      `;
+    }
+
+    function openDayDetailModal(dateKey) {
+      const d = parseDateKey(dateKey);
+      const isVi = state.settings.language === 'vi';
+      const locale = isVi ? 'vi-VN' : 'en-US';
+      const dateTitle = d.toLocaleDateString(locale, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+      const stats = getDayStats(dateKey);
+      const scheduled = getScheduledHabitsForDate(dateKey);
+
+      const habitsHtml = scheduled.length === 0
+        ? `<p class="text-[13px] text-center py-4" style="color: var(--text-secondary);">${t('noHabits')}</p>`
+        : scheduled.map(h => {
+            const log = getLog(dateKey, h.id);
+            const done = isHabitCompleted(h, log);
+            let statusText = '';
+            let statusColor = 'var(--text-secondary)';
+            let dotColor = 'var(--line-muted)';
+
+            if (log.skipped) {
+              statusText = t('restDay');
+              statusColor = 'var(--amber)';
+              dotColor = 'var(--amber)';
+            } else if (done) {
+              statusText = h.type === 'counter' ? `${log.value}/${h.target} ${h.unit}` : (isVi ? 'Hoàn thành' : 'Done');
+              statusColor = 'var(--mint)';
+              dotColor = 'var(--mint)';
+            } else if (log.value > 0) {
+              statusText = `${log.value}/${h.target} ${h.unit}`;
+              statusColor = 'var(--brand)';
+              dotColor = 'var(--brand)';
+            } else {
+              statusText = isVi ? 'Chưa làm' : 'Missed';
+            }
+
+            return `
+              <div class="flex items-center justify-between py-2.5 px-1" style="border-bottom: 1px solid var(--surface-subtle);">
+                <div class="flex items-center gap-3 min-w-0">
+                  <span class="w-2 h-2 rounded-full flex-shrink-0" style="background-color: ${dotColor};"></span>
+                  <div class="min-w-0">
+                    <p class="text-[14px] font-semibold truncate">${h.name}</p>
+                    <p class="text-[11px] font-medium" style="color: var(--text-secondary);">${t(h.timeOfDay)}${h.timeOfDay === 'Anytime' ? '' : ` · ${h.time || '08:00'}`}</p>
+                  </div>
+                </div>
+                <span class="text-[12px] font-bold tabular-nums flex-shrink-0" style="color: ${statusColor};">${statusText}</span>
+              </div>
+            `;
+          }).join('');
+
+      document.getElementById('dayDetailPanel').innerHTML = `
+        <div class="w-10 h-1.5 rounded-full mx-auto mb-5" style="background-color: var(--surface-hover);"></div>
+
+        <div class="flex items-start justify-between gap-3 mb-5">
+          <div>
+            <span class="text-[11px] font-bold uppercase tracking-wider" style="color: var(--brand);">${dateKey === TODAY_KEY ? t('todayBadge') : t('historyBadge')}</span>
+            <h2 class="text-[19px] font-bold tracking-tight capitalize mt-0.5">${dateTitle}</h2>
+          </div>
+          <button onclick="closeDayDetailModal()" class="w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0" style="background-color: var(--surface-subtle); color: var(--text-secondary);">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+          </button>
+        </div>
+
+        <!-- Clean inline day metrics (no heavy boxes) -->
+        <div class="flex items-center justify-around py-3 mb-5" style="border-top: 1px solid var(--surface-subtle); border-bottom: 1px solid var(--surface-subtle);">
+          <div class="text-center">
+            <span class="text-[20px] font-bold tabular-nums block" style="color: var(--brand);">${stats.pct}%</span>
+            <span class="text-[11px] font-medium" style="color: var(--text-secondary);">${t('completionRate')}</span>
+          </div>
+          <div class="w-px h-7" style="background-color: var(--surface-subtle);"></div>
+          <div class="text-center">
+            <span class="text-[20px] font-bold tabular-nums block">${stats.completed}/${stats.activeTotal}</span>
+            <span class="text-[11px] font-medium" style="color: var(--text-secondary);">${isVi ? 'Hoàn thành' : 'Completed'}</span>
+          </div>
+          <div class="w-px h-7" style="background-color: var(--surface-subtle);"></div>
+          <div class="text-center">
+            <span class="text-[20px] font-bold tabular-nums block" style="color: var(--amber);">${stats.skipped}</span>
+            <span class="text-[11px] font-medium" style="color: var(--text-secondary);">${t('restDay')}</span>
+          </div>
+        </div>
+
+        <div class="space-y-2 mb-5 max-h-[38vh] overflow-y-auto">
+          ${habitsHtml}
+        </div>
+
+        <button onclick="closeDayDetailModal(); selectDay('${dateKey}'); switchTab('today');"
+          class="kora-btn w-full py-3.5 text-[14px] font-bold text-white transition-transform active:scale-[0.98]"
+          style="background: linear-gradient(135deg, #0F766E 0%, #10B981 100%);">
+          ${isVi ? 'Mở ngày này trong Hôm nay' : 'Open in Today View'}
+        </button>
+      `;
+
+      document.getElementById('dayDetailModal').classList.add('open');
+    }
+
+    function closeDayDetailModal() {
+      document.getElementById('dayDetailModal').classList.remove('open');
+    }
+
+    // =========================================================================
+    // 11. SETTINGS SCREEN
+    // =========================================================================
+    function renderSettings() {
+      const lang = state.settings.language;
+      return `
+        <div class="pt-1">
+          <h1 class="text-[22px] font-bold tracking-tight">${t('settingsTitle')}</h1>
+          <p class="text-[13px] mt-0.5" style="color: var(--text-secondary);">${t('settingsSub')}</p>
+        </div>
+
+        <section class="kora-card p-2 divide-y" style="border-color: var(--surface-subtle);">
+          <div class="p-3.5 flex items-center justify-between gap-3">
+            <div>
+              <p class="text-[15px] font-semibold">${t('language')}</p>
+              <p class="text-[12px]" style="color: var(--text-secondary);">${t('languageSub')}</p>
+            </div>
+            <div class="seg-group grid-cols-2 w-24">
+              <div id="langSegThumb" class="seg-thumb" data-target-x="${lang === 'en' ? '100%' : '0%'}"
+                style="width: calc(50% - 4px); transform: translateX(${lastLang === 'en' ? '100%' : '0%'});"></div>
+              <button onclick="setLanguage('vi')" class="seg-btn py-1.5 text-[12px] font-bold"
+                style="color: ${lang === 'vi' ? 'var(--brand)' : 'var(--text-secondary)'};">VI</button>
+              <button onclick="setLanguage('en')" class="seg-btn py-1.5 text-[12px] font-bold"
+                style="color: ${lang === 'en' ? 'var(--brand)' : 'var(--text-secondary)'};">EN</button>
+            </div>
+          </div>
+
+          <div class="p-3.5 flex items-center justify-between" style="border-color: var(--surface-subtle);">
+            <div>
+              <p class="text-[15px] font-semibold">${t('darkMode')}</p>
+              <p class="text-[12px]" style="color: var(--text-secondary);">${t('darkModeSub')}</p>
+            </div>
+            <button onclick="toggleTheme()" class="w-12 h-7 rounded-full p-1 transition-colors flex items-center"
+              style="background-color: ${state.settings.darkMode ? 'var(--brand)' : 'var(--surface-hover)'};">
+              <span class="switch-knob w-5 h-5 rounded-full bg-white shadow-sm" style="transform: translateX(${state.settings.darkMode ? '20px' : '0px'});"></span>
+            </button>
+          </div>
+
+          <div class="p-3.5 flex items-center justify-between" style="border-color: var(--surface-subtle);">
+            <div>
+              <p class="text-[15px] font-semibold">${t('chime')}</p>
+              <p class="text-[12px]" style="color: var(--text-secondary);">${t('chimeSub')}</p>
+            </div>
+            <button onclick="toggleSound()" class="w-12 h-7 rounded-full p-1 transition-colors flex items-center"
+              style="background-color: ${state.settings.soundEnabled ? 'var(--brand)' : 'var(--surface-hover)'};">
+              <span class="switch-knob w-5 h-5 rounded-full bg-white shadow-sm" style="transform: translateX(${state.settings.soundEnabled ? '20px' : '0px'});"></span>
+            </button>
+          </div>
+
+          <div class="p-3.5 flex items-center justify-between" style="border-color: var(--surface-subtle);">
+            <div>
+              <p class="text-[15px] font-semibold">${t('reminder')}</p>
+              <p class="text-[12px]" style="color: var(--text-secondary);">${t('reminderSub')}</p>
+            </div>
+            <input type="time" value="${state.settings.reminderTime}" onchange="updateReminder(this.value)"
+              class="kora-input px-3 py-1.5 text-[13px] font-semibold tabular-nums outline-none"
+              style="background-color: var(--surface-subtle); color: var(--text-primary);" />
+          </div>
+        </section>
+
+        <section class="kora-card p-4 space-y-3">
+          <h2 class="text-[13px] font-bold uppercase tracking-wider" style="color: var(--text-secondary);">${t('dataHeader')}</h2>
+          <button onclick="resetSampleData()" class="kora-btn w-full py-3 px-4 text-left text-[14px] font-semibold flex items-center justify-between"
+            style="background-color: var(--surface-subtle);">
+            <span>${t('restoreSample')}</span>
+            <span class="text-[12px]" style="color: var(--brand);">${t('resetBtn')}</span>
+          </button>
+          <button onclick="exportData()" class="kora-btn w-full py-3 px-4 text-left text-[14px] font-semibold flex items-center justify-between"
+            style="background-color: var(--surface-subtle);">
+            <span>${t('exportJson')}</span>
+            <span class="text-[12px]" style="color: var(--text-secondary);">${t('downloadBtn')}</span>
+          </button>
+        </section>
+
+        <section class="kora-card p-5 flex items-center gap-4">
+          <svg width="36" height="36" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <path d="M24.2 10.2C22.4 7.4 19.3 5.6 15.8 5.6C10.1 5.6 5.5 10.2 5.5 15.9C5.5 21.6 10.1 26.2 15.8 26.2C20.5 26.2 24.5 23.0 25.7 18.7" stroke="#0F766E" stroke-width="3.2" stroke-linecap="round"/>
+            <circle cx="25.2" cy="12.8" r="2.8" fill="#0F766E"/>
+          </svg>
+          <div>
+            <p class="text-[15px] font-bold lowercase">kora</p>
+            <p class="text-[12px]" style="color: var(--text-secondary);">${t('tagline')} · v2.1</p>
+          </div>
+        </section>
+      `;
+    }
+
+    function toggleSound() {
+      state.settings.soundEnabled = !state.settings.soundEnabled;
+      saveState();
+      if (state.settings.soundEnabled) playChime();
+      render();
+    }
+
+    function updateReminder(val) {
+      state.settings.reminderTime = val;
+      saveState();
+      showToast(t('toastReminder', val));
+    }
+
+    function resetSampleData() {
+      const { darkMode, language } = state.settings;
+      state = createSampleData();
+      state.settings.darkMode = darkMode;
+      state.settings.language = language;
+      saveState();
+      jumpToToday();
+      showToast(t('toastReset'));
+    }
+
+    function exportData() {
+      const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `kora-habits-${TODAY_KEY}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast(t('toastExported'));
+    }
+
+    // =========================================================================
+    // 12. CREATE / EDIT HABIT MODAL
+    // =========================================================================
+    function openHabitModal(habitId = null) {
+      openMenuHabitId = null;
+      const modal = document.getElementById('habitModal');
+      const editInput = document.getElementById('editHabitId');
+      const nameInput = document.getElementById('habitNameInput');
+      const targetInput = document.getElementById('habitTargetInput');
+      const unitInput = document.getElementById('habitUnitInput');
+      const timeInput = document.getElementById('habitTimeInput');
+      const durInput = document.getElementById('habitDurationInput');
+      const noteInput = document.getElementById('habitNoteInput');
+
+      nameInput.placeholder = t('habitNamePlaceholder');
+      document.getElementById('lblGoalType').textContent = t('lblGoalType');
+      document.getElementById('typeCheckinBtn').textContent = t('simpleCheckin');
+      document.getElementById('typeCounterBtn').textContent = t('counterTarget');
+      document.getElementById('lblTarget').textContent = t('lblTarget');
+      document.getElementById('lblUnit').textContent = t('lblUnit');
+      document.getElementById('lblTime').textContent = t('lblTime');
+      document.getElementById('lblDuration').textContent = t('lblDuration');
+      document.getElementById('lblTimeOfDay').textContent = t('lblTimeOfDay');
+      document.getElementById('lblFrequency').textContent = t('lblFrequency');
+      document.getElementById('lblNote').textContent = t('lblNote');
+      document.getElementById('saveHabitBtn').textContent = t('saveHabit');
+
+      pickerMode = false;
+
+      if (habitId) {
+        const h = state.habits.find(x => x.id === habitId);
+        if (!h) return;
+        document.getElementById('modalTitle').textContent = t('editHabit');
+        editInput.value = h.id;
+        nameInput.value = h.name;
+        targetInput.value = h.target;
+        unitInput.value = h.unit;
+        timeInput.value = h.time || '08:00';
+        durInput.value = h.duration || 15;
+        noteInput.value = h.note || '';
+        formState = { icon: h.icon, color: h.color || 'teal', type: h.type, timeOfDay: h.timeOfDay, days: [...h.days] };
+      } else {
+        document.getElementById('modalTitle').textContent = t('newHabit');
+        editInput.value = '';
+        nameInput.value = '';
+        targetInput.value = 4;
+        unitInput.value = 'glasses';
+        timeInput.value = '08:00';
+        durInput.value = 15;
+        noteInput.value = '';
+        formState = { icon: 'sparkles', color: 'teal', type: 'checkin', timeOfDay: 'Anytime', days: [0, 1, 2, 3, 4, 5, 6] };
+      }
+
+      renderModalPickers();
+      modal.classList.add('open');
+      setTimeout(() => nameInput.focus(), 250);
+    }
+
+    function closeHabitModal() {
+      document.getElementById('habitModal').classList.remove('open');
+    }
+
+    function togglePickerMode() {
+      pickerMode = !pickerMode;
+      renderModalPickers();
+    }
+
+    function setGoalType(type) { formState.type = type; renderModalPickers(); }
+    function setTimeOfDay(tod) { formState.timeOfDay = tod; renderModalPickers(); }
+    function selectFormIcon(i) { formState.icon = i; renderModalPickers(); }
+    function selectFormColor(c) { formState.color = c; renderModalPickers(); }
+    function toggleDailyFreq() { formState.days = [0, 1, 2, 3, 4, 5, 6]; renderModalPickers(); }
+
+    function toggleFormDay(dayIdx) {
+      if (formState.days.includes(dayIdx)) {
+        if (formState.days.length > 1) formState.days = formState.days.filter(d => d !== dayIdx);
+      } else {
+        formState.days.push(dayIdx);
+        formState.days.sort();
+      }
+      renderModalPickers();
+    }
+
+    function renderModalPickers() {
+      const p = PASTELS.find(x => x.id === formState.color) || PASTELS[0];
+      const hero = document.getElementById('heroIconPreview');
+      hero.style.backgroundColor = state.settings.darkMode ? p.bgDark : p.bg;
+      hero.style.color = state.settings.darkMode ? p.fgDark : p.fg;
+      hero.innerHTML = iconSvg(formState.icon, 34, 2);
+
+      const drawer = document.getElementById('pickerDrawer');
+      if (pickerMode) {
+        drawer.classList.remove('hidden');
+        const colorsRow = `<div class="flex items-center justify-center gap-3 pb-2.5" style="border-bottom: 1px solid var(--surface-hover);">${PASTELS.map(c => {
+          const active = formState.color === c.id;
+          return `<button type="button" onclick="selectFormColor('${c.id}')" class="w-7 h-7 rounded-full transition-transform hover:scale-110 ${active ? 'scale-115 ring-2 ring-offset-2 ring-teal-600' : ''}" style="background-color: ${c.fg};"></button>`;
+        }).join('')}</div>`;
+
+        const iconsGrid = `<div class="grid grid-cols-6 gap-2">${Object.keys(ICONS).map(key => {
+          const active = formState.icon === key;
+          const activeBg = state.settings.darkMode ? p.bgDark : p.bg;
+          const activeFg = state.settings.darkMode ? p.fgDark : p.fg;
+          return `<button type="button" onclick="selectFormIcon('${key}')" class="hover-subtle h-10 rounded-xl flex items-center justify-center transition-all" style="background-color: ${active ? activeBg : 'transparent'}; color: ${active ? activeFg : 'var(--text-secondary)'};">${iconSvg(key, 18)}</button>`;
+        }).join('')}</div>`;
+
+        drawer.innerHTML = colorsRow + iconsGrid;
+      } else {
+        drawer.classList.add('hidden');
+        drawer.innerHTML = '';
+      }
+
+      const cBtn = document.getElementById('typeCheckinBtn');
+      const qBtn = document.getElementById('typeCounterBtn');
+      const gtThumb = document.getElementById('goalTypeThumb');
+      if (gtThumb) gtThumb.style.transform = formState.type === 'counter' ? 'translateX(100%)' : 'translateX(0%)';
+      cBtn.style.color = formState.type === 'checkin' ? 'var(--brand)' : 'var(--text-secondary)';
+      qBtn.style.color = formState.type === 'counter' ? 'var(--brand)' : 'var(--text-secondary)';
+      document.getElementById('counterFields').classList.toggle('hidden', formState.type !== 'counter');
+
+      document.getElementById('timeDurationRow').classList.toggle('hidden', formState.timeOfDay === 'Anytime');
+
+      const todOrder = ['Anytime', 'Morning', 'Afternoon', 'Evening'];
+      const todIdx = Math.max(0, todOrder.indexOf(formState.timeOfDay));
+      const todThumb = document.getElementById('todThumb');
+      if (todThumb) todThumb.style.transform = `translateX(${todIdx * 100}%)`;
+
+      document.querySelectorAll('.tod-btn').forEach(btn => {
+        const tod = btn.dataset.tod;
+        const active = formState.timeOfDay === tod;
+        btn.textContent = t(tod);
+        btn.style.color = active ? 'var(--brand)' : 'var(--text-secondary)';
+      });
+
+      const dayOrder = [
+        { idx: 1, label: 'M' }, { idx: 2, label: 'T' }, { idx: 3, label: 'W' },
+        { idx: 4, label: 'T' }, { idx: 5, label: 'F' }, { idx: 6, label: 'S' }, { idx: 0, label: 'S' }
+      ];
+      document.getElementById('freqDailyLabel').textContent = formState.days.length === 7 ? t('everyDay') : t('daysPerWk', formState.days.length);
+      document.getElementById('freqDaysPicker').innerHTML = dayOrder.map(d => {
+        const active = formState.days.includes(d.idx);
+        return `<button type="button" onclick="toggleFormDay(${d.idx})" class="hover-subtle h-10 rounded-xl text-[13px] font-bold transition-all" style="background-color: ${active ? 'var(--brand)' : 'var(--surface-subtle)'}; color: ${active ? '#FFFFFF' : 'var(--text-secondary)'};">${d.label}</button>`;
+      }).join('');
+    }
+
+    function saveHabit(e) {
+      e.preventDefault();
+      const id = document.getElementById('editHabitId').value;
+      const name = document.getElementById('habitNameInput').value.trim();
+      if (!name) return;
+
+      const target = formState.type === 'counter' ? Math.max(1, parseInt(document.getElementById('habitTargetInput').value, 10) || 1) : 1;
+      const unit = formState.type === 'counter' ? (document.getElementById('habitUnitInput').value.trim() || 'times') : 'done';
+      const time = document.getElementById('habitTimeInput').value || '08:00';
+      const duration = Math.max(1, parseInt(document.getElementById('habitDurationInput').value, 10) || 15);
+      const note = document.getElementById('habitNoteInput').value.trim();
+
+      if (id) {
+        const idx = state.habits.findIndex(h => h.id === id);
+        if (idx !== -1) {
+          state.habits[idx] = {
+            ...state.habits[idx],
+            name, icon: formState.icon, color: formState.color,
+            type: formState.type, target, unit, timeOfDay: formState.timeOfDay,
+            time, duration, note, days: [...formState.days]
+          };
+        }
+        showToast(t('toastUpdated'));
+      } else {
+        state.habits.push({
+          id: 'h_' + Date.now(),
+          name, icon: formState.icon, color: formState.color,
+          type: formState.type, target, unit, timeOfDay: formState.timeOfDay,
+          time, duration, note, days: [...formState.days]
+        });
+        showToast(t('toastCreated'));
+      }
+
+      saveState();
+      closeHabitModal();
+      currentTab = 'today';
+      animateNextScreen = true;
+      render();
+    }
+
+    // =========================================================================
+    // 13. MAIN RENDER
+    // =========================================================================
+    let animateNextScreen = true;
+    let lastRingOffset = null;
+    let lastToggledHabitId = null;
+    let lastProgressByHabit = {};
+    let lastLang = state.settings.language;
+
+    function render() {
+      renderChrome();
+      const container = document.getElementById('screenContent');
+
+      if (animateNextScreen) {
+        container.classList.remove('animate-screen');
+        void container.offsetWidth;
+        container.classList.add('animate-screen');
+        animateNextScreen = false;
+      }
+
+      if (currentTab === 'today') container.innerHTML = renderToday();
+      else if (currentTab === 'insights') container.innerHTML = renderInsights();
+      else container.innerHTML = renderSettings();
+
+      requestAnimationFrame(() => {
+        const ring = document.getElementById('todayRingCircle');
+        if (ring && ring.dataset.targetOffset !== undefined) {
+          ring.style.strokeDashoffset = ring.dataset.targetOffset;
+          lastRingOffset = parseFloat(ring.dataset.targetOffset);
+        }
+        document.querySelectorAll('.capsule-fill[data-target-height]').forEach(el => {
+          el.style.height = el.dataset.targetHeight;
+        });
+        document.querySelectorAll('.card-bar-fill[data-target-width]').forEach(el => {
+          el.style.width = el.dataset.targetWidth;
+          if (el.dataset.habitKey) lastProgressByHabit[el.dataset.habitKey] = parseInt(el.dataset.targetWidth, 10);
+        });
+        document.querySelectorAll('.timeline-line-fill[data-target-scale]').forEach(el => {
+          el.style.transform = `scaleY(${el.dataset.targetScale})`;
+        });
+        const langThumb = document.getElementById('langSegThumb');
+        if (langThumb && langThumb.dataset.targetX !== undefined) {
+          langThumb.style.transform = `translateX(${langThumb.dataset.targetX})`;
+        }
+        lastLang = state.settings.language;
+        lastToggledHabitId = null;
+      });
+    }
+
+    render();
+  </script>
+</body>
+</html>
