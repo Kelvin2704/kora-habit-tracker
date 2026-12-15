@@ -20,7 +20,16 @@ export type HabitIconName =
 
 export type Language = 'vi' | 'en';
 
-export type TabKey = 'today' | 'insights' | 'settings';
+export type TabKey = 'today' | 'habits' | 'insights' | 'settings';
+
+export type FocusGoal = 'health' | 'focus' | 'mindfulness' | 'balance';
+
+export interface UserProfile {
+  name: string;
+  focusGoal: FocusGoal;
+  onboardingCompleted: boolean;
+  createdAt: string; // YYYY-MM-DD
+}
 
 export interface Habit {
   id: string;
@@ -35,25 +44,64 @@ export interface Habit {
   duration: number;
   note: string;
   days: number[]; // 0 = Sun ... 6 = Sat
+  createdAt?: string; // YYYY-MM-DD
+  archived?: boolean;
+  category?: FocusGoal;
+  templateId?: string;
+}
+
+export interface HabitTemplate {
+  templateId: string;
+  nameVi: string;
+  nameEn: string;
+  noteVi: string;
+  noteEn: string;
+  unitVi: string;
+  unitEn: string;
+  category: FocusGoal;
+  icon: HabitIconName;
+  color: PastelId;
+  type: GoalType;
+  target: number;
+  timeOfDay: TimeOfDay;
+  time: string;
+  duration: number;
+  days: number[];
 }
 
 export interface HabitLog {
   value: number;
   skipped: boolean;
+  updatedAt?: string;
 }
 
 export type LogsByDate = Record<string, Record<string, HabitLog>>;
+
+export type NotificationKind = 'welcome' | 'streak' | 'reminder' | 'milestone';
+
+export interface AppNotification {
+  id: string;
+  kind: NotificationKind;
+  title: string;
+  body: string;
+  createdAt: string; // ISO timestamp
+  read: boolean;
+}
 
 export interface AppSettings {
   darkMode: boolean;
   hapticsEnabled: boolean;
   reminderTime: string;
+  notificationsEnabled: boolean;
   language: Language;
 }
 
 export interface AppState {
+  version: number;
+  profile: UserProfile;
   habits: Habit[];
   logs: LogsByDate;
+  notifications: AppNotification[];
   settings: AppSettings;
 }
 

@@ -8,13 +8,19 @@ import {
   View,
 } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
-import { SafeAreaProvider, SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import {
+  SafeAreaProvider,
+  SafeAreaView,
+  useSafeAreaInsets,
+} from 'react-native-safe-area-context';
 import { BlurView } from 'expo-blur';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useFonts } from 'expo-font';
 import {
   BarChart3,
+  Bell,
   Calendar,
+  ListChecks,
   Moon,
   Plus,
   Settings,
@@ -26,19 +32,24 @@ import { FONTS } from './src/theme/tokens';
 import { getDict } from './src/i18n/translations';
 import { Habit, TabKey } from './src/types/habit';
 import { KoraLogo } from './src/components/KoraLogo';
+import { OnboardingStepper } from './src/components/OnboardingStepper';
 import { TodayScreen } from './src/screens/TodayScreen';
+import { HabitsScreen } from './src/screens/HabitsScreen';
 import { InsightsScreen } from './src/screens/InsightsScreen';
 import { SettingsScreen } from './src/screens/SettingsScreen';
 import { HabitDetailModal } from './src/components/HabitDetailModal';
 import { DayDetailModal } from './src/components/DayDetailModal';
 import { HabitEditorModal } from './src/components/HabitEditorModal';
 import { HabitQuickActionsModal } from './src/components/HabitQuickActionsModal';
+import { NotificationsModal } from './src/components/NotificationsModal';
 import { CelebrationOverlay } from './src/components/CelebrationOverlay';
 
 const KoraShell: React.FC = () => {
   const {
     state,
+    hydrated,
     theme,
+    unreadNotifications,
     toggleTheme,
     setSelectedDateKey,
     toastMessage,
@@ -53,6 +64,24 @@ const KoraShell: React.FC = () => {
   const [editorOpen, setEditorOpen] = useState(false);
   const [editHabitId, setEditHabitId] = useState<string | null>(null);
   const [quickActionHabit, setQuickActionHabit] = useState<Habit | null>(null);
+  const [notifOpen, setNotifOpen] = useState(false);
+
+  if (!hydrated) {
+    return (
+      <View style={[styles.loadingWrap, { backgroundColor: theme.bg }]}>
+        <ActivityIndicator size="small" color={theme.brand} />
+      </View>
+    );
+  }
+
+  if (!state.profile.onboardingCompleted) {
+    return (
+      <>
+        <StatusBar style={theme.isDark ? 'light' : 'dark'} />
+        <OnboardingStepper />
+      </>
+    );
+  }
 
   const openCreateModal = () => {
     setEditHabitId(null);
@@ -64,6 +93,28 @@ const KoraShell: React.FC = () => {
     setEditorOpen(true);
   };
 
+  const subtitleText = state.profile.name
+    ? dict.greetingWithName(state.profile.name)
+    : dict.tagline;
+
+  const webGlassStyle =
+    Platform.OS === 'web'
+      ? ({
+          backdropFilter: 'blur(20px)',
+          WebkitBackdropFilter: 'blur(20px)',
+          boxShadow: theme.isDark
+            ? '0 10px 28px rgba(0, 0, 0, 0.45)'
+            : '0 8px 24px rgba(28, 25, 23, 0.08)',
+        } as object)
+      : undefined;
+
+  const webFabShadow =
+    Platform.OS === 'web'
+      ? ({
+          boxShadow: '0 8px 18px rgba(15, 118, 110, 0.34)',
+        } as object)
+      : undefined;
+
   return (
     <SafeAreaView
       edges={['top']}
@@ -71,207 +122,335 @@ const KoraShell: React.FC = () => {
     >
       <StatusBar style={theme.isDark ? 'light' : 'dark'} />
       <View style={styles.mobileShell}>
-      {/* Top Header */}
-      <View style={[styles.header, { backgroundColor: theme.bg }]}>
-        <View style={styles.brandGroup}>
-          <KoraLogo size={30} />
-          <View>
-            <Text style={[styles.wordmark, { color: theme.textPrimary }]}>
-              kora
-            </Text>
-            <Text style={[styles.tagline, { color: theme.textSecondary }]}>
-              {dict.tagline}
-            </Text>
+        {/* Top Header */}
+        <View style={[styles.header, { backgroundColor: theme.bg }]}>
+          <View style={styles.brandGroup}>
+            <KoraLogo size={30} />
+            <View style={{ flexShrink: 1 }}>
+              <Text style={[styles.wordmark, { color: theme.textPrimary }]}>
+                kora
+              </Text>
+              <Text
+                numberOfLines={1}
+                style={[styles.tagline, { color: theme.textSecondary }]}
+              >
+                {subtitleText}
+              </Text>
+            </View>
+          </View>
+
+          <View style={styles.headerActions}>
+            {/* Quick Add (+) on Header */}
+            <Pressable
+              onPress={openCreateModal}
+              accessibilityLabel={dict.newHabit}
+              style={({ pressed }) => [
+                styles.headerIconBtn,
+                {
+                  backgroundColor: theme.brandLight,
+                  opacity: pressed ? 0.72 : 1,
+                },
+              ]}
+            >
+              <Plus size={18} color={theme.brand} strokeWidth={2.5} />
+            </Pressable>
+
+            {/* Notification Bell on Header */}
+            <Pressable
+              onPress={() => setNotifOpen(true)}
+              accessibilityLabel={dict.notifTitle}
+              style={({ pressed }) => [
+                styles.headerIconBtn,
+                {
+                  backgroundColor: theme.card,
+                  opacity: pressed ? 0.75 : 1,
+                },
+                !theme.isDark && styles.softShadow,
+              ]}
+            >
+              <Bell size={17} color={theme.textSecondary} strokeWidth={2} />
+              {unreadNotifications > 0 && (
+                <View
+                  style={[
+                    styles.bellBadge,
+                    {
+                      backgroundColor: theme.amber,
+                      borderColor: theme.card,
+                    },
+                  ]}
+                >
+                  <Text style={styles.bellBadgeText}>
+                    {unreadNotifications > 9 ? '9+' : unreadNotifications}
+                  </Text>
+                </View>
+              )}
+            </Pressable>
+
+            {/* Light / Dark Mode Toggle */}
+            <Pressable
+              onPress={toggleTheme}
+              accessibilityLabel={dict.darkMode}
+              style={({ pressed }) => [
+                styles.headerIconBtn,
+                {
+                  backgroundColor: theme.card,
+                  opacity: pressed ? 0.75 : 1,
+                },
+                !theme.isDark && styles.softShadow,
+              ]}
+            >
+              {theme.isDark ? (
+                <Sun size={17} color={theme.textSecondary} strokeWidth={2} />
+              ) : (
+                <Moon size={17} color={theme.textSecondary} strokeWidth={2} />
+              )}
+            </Pressable>
           </View>
         </View>
 
-        <Pressable
-          onPress={toggleTheme}
-          style={({ pressed }) => [
-            styles.themeBtn,
-            {
-              backgroundColor: theme.card,
-              opacity: pressed ? 0.75 : 1,
-            },
-            !theme.isDark && styles.softShadow,
+        {/* Active Screen */}
+        <View style={styles.screenWrap}>
+          {tab === 'today' && (
+            <TodayScreen
+              onOpenHabitDetail={setDetailHabitId}
+              onOpenCreateHabit={openCreateModal}
+              onOpenQuickActions={setQuickActionHabit}
+              onOpenHabitsLibrary={() => setTab('habits')}
+            />
+          )}
+          {tab === 'habits' && (
+            <HabitsScreen
+              onOpenHabitDetail={setDetailHabitId}
+              onOpenEditHabit={openEditModal}
+              onOpenCreateHabit={openCreateModal}
+            />
+          )}
+          {tab === 'insights' && (
+            <InsightsScreen
+              onOpenHabitDetail={setDetailHabitId}
+              onOpenDayDetail={setDayDetailKey}
+            />
+          )}
+          {tab === 'settings' && <SettingsScreen />}
+        </View>
+
+        {/* Clean 5-Item Floating Glass Footer Navigation */}
+        <View
+          pointerEvents="box-none"
+          style={[
+            styles.navOuter,
+            { paddingBottom: Math.max(insets.bottom, 12) },
           ]}
         >
-          {theme.isDark ? (
-            <Sun size={18} color={theme.textSecondary} strokeWidth={2} />
-          ) : (
-            <Moon size={18} color={theme.textSecondary} strokeWidth={2} />
-          )}
-        </Pressable>
-      </View>
-
-      {/* Active Screen */}
-      <View style={styles.screenWrap}>
-        {tab === 'today' && (
-          <TodayScreen
-            onOpenHabitDetail={setDetailHabitId}
-            onOpenCreateHabit={openCreateModal}
-            onOpenQuickActions={setQuickActionHabit}
-          />
-        )}
-        {tab === 'insights' && (
-          <InsightsScreen
-            onOpenHabitDetail={setDetailHabitId}
-            onOpenDayDetail={setDayDetailKey}
-          />
-        )}
-        {tab === 'settings' && <SettingsScreen />}
-      </View>
-
-      {/* Glassmorphic Bottom Navigation Bar */}
-      <View
-        pointerEvents="box-none"
-        style={[
-          styles.navOuter,
-          { paddingBottom: Math.max(insets.bottom, 14) },
-        ]}
-      >
-        <View style={styles.navPillShadow}>
-          <BlurView
-            intensity={Platform.OS === 'ios' ? 65 : 90}
-            tint={theme.isDark ? 'dark' : 'light'}
-            style={[
-              styles.navBar,
-              {
-                backgroundColor: theme.navBg,
-                borderColor: theme.isDark
-                  ? 'rgba(255,255,255,0.08)'
-                  : 'rgba(120,113,108,0.12)',
-              },
-            ]}
-          >
-            <Pressable
-              onPress={() => setTab('today')}
-              style={styles.navTab}
+          <View style={styles.navShell}>
+            {/* Clipped rounded pill surface behind nav items — zero square artifacts */}
+            <View
+              pointerEvents="none"
+              style={[
+                styles.navPillBg,
+                {
+                  backgroundColor:
+                    Platform.OS === 'web'
+                      ? theme.isDark
+                        ? 'rgba(22, 28, 36, 0.86)'
+                        : 'rgba(255, 253, 249, 0.88)'
+                      : theme.navBg,
+                  borderColor: theme.isDark
+                    ? 'rgba(255,255,255,0.08)'
+                    : 'rgba(120,113,108,0.12)',
+                },
+                Platform.OS !== 'web' && styles.navPillShadowNative,
+                webGlassStyle,
+              ]}
             >
-              <Calendar
-                size={20}
-                color={tab === 'today' ? theme.brand : theme.textSecondary}
-                strokeWidth={tab === 'today' ? 2.3 : 1.9}
-              />
-              <Text
-                style={[
-                  styles.navLabel,
-                  { color: tab === 'today' ? theme.brand : theme.textSecondary },
-                ]}
-              >
-                {dict.navToday}
-              </Text>
-            </Pressable>
-
-            <Pressable
-              onPress={() => setTab('insights')}
-              style={styles.navTab}
-            >
-              <BarChart3
-                size={20}
-                color={tab === 'insights' ? theme.brand : theme.textSecondary}
-                strokeWidth={tab === 'insights' ? 2.3 : 1.9}
-              />
-              <Text
-                style={[
-                  styles.navLabel,
-                  {
-                    color:
-                      tab === 'insights' ? theme.brand : theme.textSecondary,
-                  },
-                ]}
-              >
-                {dict.navInsights}
-              </Text>
-            </Pressable>
-
-            {/* Floating + Button */}
-            <View style={styles.fabSlot}>
-              <Pressable
-                onPress={openCreateModal}
-                style={({ pressed }) => [
-                  styles.fabWrap,
-                  { transform: [{ scale: pressed ? 0.94 : 1 }] },
-                ]}
-              >
-                <LinearGradient
-                  colors={['#0F766E', '#10B981']}
-                  start={{ x: 0, y: 0 }}
-                  end={{ x: 1, y: 1 }}
-                  style={styles.fabGradient}
-                >
-                  <Plus size={26} color="#FFFFFF" strokeWidth={2.5} />
-                </LinearGradient>
-              </Pressable>
+              {Platform.OS !== 'web' && (
+                <BlurView
+                  intensity={Platform.OS === 'ios' ? 60 : 85}
+                  tint={theme.isDark ? 'dark' : 'light'}
+                  style={StyleSheet.absoluteFill}
+                />
+              )}
             </View>
 
-            <Pressable
-              onPress={() => setTab('settings')}
-              style={styles.navTab}
-            >
-              <Settings
-                size={20}
-                color={tab === 'settings' ? theme.brand : theme.textSecondary}
-                strokeWidth={tab === 'settings' ? 2.3 : 1.9}
-              />
-              <Text
-                style={[
-                  styles.navLabel,
-                  {
-                    color:
-                      tab === 'settings' ? theme.brand : theme.textSecondary,
-                  },
+            {/* Symmetrical 5 Nav Items: 2 Left · Center + · 2 Right */}
+            <View style={styles.navRow}>
+              <Pressable
+                onPress={() => setTab('today')}
+                style={({ pressed }) => [
+                  styles.navTab,
+                  { opacity: pressed ? 0.7 : 1 },
                 ]}
               >
-                {dict.navSettings}
-              </Text>
-            </Pressable>
-          </BlurView>
+                <Calendar
+                  size={19}
+                  color={tab === 'today' ? theme.brand : theme.textSecondary}
+                  strokeWidth={tab === 'today' ? 2.3 : 1.9}
+                />
+                <Text
+                  numberOfLines={1}
+                  style={[
+                    styles.navLabel,
+                    {
+                      color:
+                        tab === 'today' ? theme.brand : theme.textSecondary,
+                    },
+                  ]}
+                >
+                  {dict.navToday}
+                </Text>
+              </Pressable>
+
+              <Pressable
+                onPress={() => setTab('habits')}
+                style={({ pressed }) => [
+                  styles.navTab,
+                  { opacity: pressed ? 0.7 : 1 },
+                ]}
+              >
+                <ListChecks
+                  size={19}
+                  color={tab === 'habits' ? theme.brand : theme.textSecondary}
+                  strokeWidth={tab === 'habits' ? 2.3 : 1.9}
+                />
+                <Text
+                  numberOfLines={1}
+                  style={[
+                    styles.navLabel,
+                    {
+                      color:
+                        tab === 'habits' ? theme.brand : theme.textSecondary,
+                    },
+                  ]}
+                >
+                  {dict.navHabits}
+                </Text>
+              </Pressable>
+
+              {/* Center Floating + Action */}
+              <View style={styles.fabSlot}>
+                <Pressable
+                  onPress={openCreateModal}
+                  accessibilityLabel={dict.newHabit}
+                  style={({ pressed }) => [
+                    styles.fabButton,
+                    Platform.OS !== 'web' && styles.fabShadowNative,
+                    webFabShadow,
+                    { transform: [{ scale: pressed ? 0.94 : 1 }] },
+                  ]}
+                >
+                  <LinearGradient
+                    colors={['#0F766E', '#10B981']}
+                    start={{ x: 0, y: 0 }}
+                    end={{ x: 1, y: 1 }}
+                    style={styles.fabGradient}
+                  >
+                    <Plus size={25} color="#FFFFFF" strokeWidth={2.5} />
+                  </LinearGradient>
+                </Pressable>
+              </View>
+
+              <Pressable
+                onPress={() => setTab('insights')}
+                style={({ pressed }) => [
+                  styles.navTab,
+                  { opacity: pressed ? 0.7 : 1 },
+                ]}
+              >
+                <BarChart3
+                  size={19}
+                  color={tab === 'insights' ? theme.brand : theme.textSecondary}
+                  strokeWidth={tab === 'insights' ? 2.3 : 1.9}
+                />
+                <Text
+                  numberOfLines={1}
+                  style={[
+                    styles.navLabel,
+                    {
+                      color:
+                        tab === 'insights' ? theme.brand : theme.textSecondary,
+                    },
+                  ]}
+                >
+                  {dict.navInsights}
+                </Text>
+              </Pressable>
+
+              <Pressable
+                onPress={() => setTab('settings')}
+                style={({ pressed }) => [
+                  styles.navTab,
+                  { opacity: pressed ? 0.7 : 1 },
+                ]}
+              >
+                <Settings
+                  size={19}
+                  color={tab === 'settings' ? theme.brand : theme.textSecondary}
+                  strokeWidth={tab === 'settings' ? 2.3 : 1.9}
+                />
+                <Text
+                  numberOfLines={1}
+                  style={[
+                    styles.navLabel,
+                    {
+                      color:
+                        tab === 'settings' ? theme.brand : theme.textSecondary,
+                    },
+                  ]}
+                >
+                  {dict.navSettings}
+                </Text>
+              </Pressable>
+            </View>
+          </View>
         </View>
-      </View>
 
-      {/* Modals & Celebrations */}
-      <HabitDetailModal
-        habitId={detailHabitId}
-        onClose={() => setDetailHabitId(null)}
-        onEdit={openEditModal}
-      />
+        {/* Modals & Celebrations */}
+        <HabitDetailModal
+          habitId={detailHabitId}
+          onClose={() => setDetailHabitId(null)}
+          onEdit={openEditModal}
+        />
 
-      <DayDetailModal
-        dateKey={dayDetailKey}
-        onClose={() => setDayDetailKey(null)}
-        onOpenInToday={(key) => {
-          setSelectedDateKey(key);
-          setTab('today');
-        }}
-      />
+        <DayDetailModal
+          dateKey={dayDetailKey}
+          onClose={() => setDayDetailKey(null)}
+          onOpenInToday={(key) => {
+            setSelectedDateKey(key);
+            setTab('today');
+          }}
+        />
 
-      <HabitEditorModal
-        visible={editorOpen}
-        editHabitId={editHabitId}
-        onClose={() => setEditorOpen(false)}
-      />
+        <HabitEditorModal
+          visible={editorOpen}
+          editHabitId={editHabitId}
+          onClose={() => setEditorOpen(false)}
+        />
 
-      <HabitQuickActionsModal
-        habit={quickActionHabit}
-        onClose={() => setQuickActionHabit(null)}
-        onEdit={openEditModal}
-      />
+        <HabitQuickActionsModal
+          habit={quickActionHabit}
+          onClose={() => setQuickActionHabit(null)}
+          onEdit={openEditModal}
+        />
 
-      <CelebrationOverlay />
+        <NotificationsModal
+          visible={notifOpen}
+          onClose={() => setNotifOpen(false)}
+        />
 
-      {/* Toast */}
-      {toastMessage && (
-        <View
-          pointerEvents="none"
-          style={[
-            styles.toast,
-            { bottom: Math.max(insets.bottom, 16) + 86 },
-          ]}
-        >
-          <Text style={styles.toastText}>{toastMessage}</Text>
-        </View>
-      )}
+        <CelebrationOverlay />
+
+        {/* Toast */}
+        {toastMessage && (
+          <View
+            pointerEvents="none"
+            style={[
+              styles.toast,
+              { bottom: Math.max(insets.bottom, 16) + 86 },
+            ]}
+          >
+            <Text style={styles.toastText}>{toastMessage}</Text>
+          </View>
+        )}
       </View>
     </SafeAreaView>
   );
@@ -332,11 +511,13 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    gap: 10,
   },
   brandGroup: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
+    flex: 1,
   },
   wordmark: {
     fontFamily: FONTS.bold,
@@ -349,12 +530,36 @@ const styles = StyleSheet.create({
     fontSize: 11,
     marginTop: 1,
   },
-  themeBtn: {
-    width: 40,
-    height: 40,
+  headerActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  headerIconBtn: {
+    width: 36,
+    height: 36,
     borderRadius: 12,
     alignItems: 'center',
     justifyContent: 'center',
+    position: 'relative',
+  },
+  bellBadge: {
+    position: 'absolute',
+    top: -3,
+    right: -3,
+    minWidth: 16,
+    height: 16,
+    borderRadius: 8,
+    borderWidth: 1.5,
+    paddingHorizontal: 3,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  bellBadgeText: {
+    color: '#FFFFFF',
+    fontFamily: FONTS.bold,
+    fontSize: 9,
+    fontVariant: ['tabular-nums'],
   },
   softShadow: {
     shadowColor: '#1C1917',
@@ -372,48 +577,67 @@ const styles = StyleSheet.create({
     right: 16,
     bottom: 0,
   },
-  navPillShadow: {
+  navShell: {
+    position: 'relative',
+    height: 62,
+    justifyContent: 'center',
+  },
+  navPillBg: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+    borderRadius: 28,
+    borderWidth: 1,
+    overflow: 'hidden',
+  },
+  navPillShadowNative: {
     shadowColor: '#1C1917',
     shadowOffset: { width: 0, height: 8 },
     shadowOpacity: 0.1,
     shadowRadius: 20,
     elevation: 10,
   },
-  navBar: {
-    borderRadius: 24,
-    borderWidth: 1,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
+  navRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    overflow: 'visible',
+    paddingHorizontal: 8,
+    height: 62,
   },
   navTab: {
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: 4,
+    paddingVertical: 6,
     gap: 3,
   },
   navLabel: {
     fontFamily: FONTS.semiBold,
-    fontSize: 11,
+    fontSize: 10,
   },
   fabSlot: {
-    paddingHorizontal: 6,
-    marginTop: -28,
+    width: 64,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  fabWrap: {
+  fabButton: {
+    width: 52,
+    height: 52,
+    borderRadius: 18,
+    marginTop: -22,
+    overflow: 'hidden',
+  },
+  fabShadowNative: {
     shadowColor: '#0F766E',
     shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.35,
+    shadowOpacity: 0.34,
     shadowRadius: 14,
     elevation: 8,
   },
   fabGradient: {
-    width: 56,
-    height: 56,
+    width: '100%',
+    height: '100%',
     borderRadius: 18,
     alignItems: 'center',
     justifyContent: 'center',

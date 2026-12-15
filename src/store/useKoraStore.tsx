@@ -1,15 +1,20 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Haptics from 'expo-haptics';
 import {
+  AppNotification,
   AppState,
   CelebrationEvent,
   DayStats,
+  FocusGoal,
   Habit,
   HabitLog,
+  HabitTemplate,
   Language,
+  NotificationKind,
+  UserProfile,
 } from '../types/habit';
-import { createSampleState } from '../data/seed';
+import { createInitialAppState, templateToHabit } from '../data/templates';
+import { koraRepository } from '../storage/koraRepository';
 import { DARK_THEME, LIGHT_THEME, ThemePalette } from '../theme/tokens';
 import { getDict } from '../i18n/translations';
 import {
@@ -21,12 +26,21 @@ import {
   toDateKey,
 } from '../utils/dates';
 
-const STORAGE_KEY = 'kora_expo_state_v1';
+export interface OnboardingPayload {
+  name: string;
+  focusGoal: FocusGoal;
+  reminderTime: string;
+  language: Language;
+  selectedTemplates: HabitTemplate[];
+}
 
 interface KoraContextValue {
   state: AppState;
   hydrated: boolean;
   theme: ThemePalette;
+  activeHabits: Habit[];
+  archivedHabits: Habit[];
+  unreadNotifications: number;
   selectedDateKey: string;
   setSelectedDateKey: (dateKey: string) => void;
   toastMessage: string | null;
@@ -45,19 +59,35 @@ interface KoraContextValue {
   incrementHabit: (habitId: string, delta?: number) => void;
   toggleSkipHabit: (habitId: string) => void;
   upsertHabit: (habit: Omit<Habit, 'id'> & { id?: string }) => void;
+  addHabitFromTemplate: (tpl: HabitTemplate) => void;
+  archiveHabit: (habitId: string) => void;
+  restoreHabit: (habitId: string) => void;
   deleteHabit: (habitId: string) => void;
+  completeOnboarding: (payload: OnboardingPayload) => void;
+  replayOnboarding: () => void;
+  updateProfile: (partial: Partial<Pick<UserProfile, 'name' | 'focusGoal'>>) => void;
+  markNotificationRead: (id: string) => void;
+  markAllNotificationsRead: () => void;
+  clearNotifications: () => void;
   toggleTheme: () => void;
   toggleHaptics: () => void;
   setLanguage: (lang: Language) => void;
   setReminderTime: (time: string) => void;
-  resetSampleData: () => void;
+  exportBackupJson: () => string;
+  importBackupJson: (raw: string) => boolean;
+  clearAllData: () => void;
 }
 
 const KoraContext = createContext<KoraContextValue | null>(null);
 
-function computeDayStats(state: AppState, dateKey: string): DayStats {
+function isHabitActiveOnDate(habit: Habit, dateKey: string): boolean {
+  if (habit.archived) return false;
   const dow = parseDateKey(dateKey).getDay();
-  const scheduled = state.habits.filter((h) => h.days.includes(dow));
+  return habit.days.includes(dow);
+}
+
+function computeDayStats(state: AppState, dateKey: string): DayStats {
+  const scheduled = state.habits.filter((h) => isHabitActiveOnDate(h, dateKey));
   let completed = 0;
   let skipped = 0;
   scheduled.forEach((h) => {
@@ -79,12 +109,15 @@ function computeOverallStreak(state: AppState): number {
   const today = getToday();
   const todayKey = toDateKey(today);
   const todayStats = computeDayStats(state, todayKey);
-  const startOffset = todayStats.pct >= 80 ? 0 : 1;
+  if (state.habits.filter((h) => !h.archived).length === 0) return 0;
+
+  const startOffset = todayStats.pct >= 80 && todayStats.total > 0 ? 0 : 1;
   let streak = 0;
   for (let i = startOffset; i < 60; i++) {
-    const stats = computeDayStats(state, toDateKey(addDays(today, -i)));
+    const key = toDateKey(addDays(today, -i));
+    const stats = computeDayStats(state, key);
     if (stats.total === 0) continue;
-    if (stats.pct >= 60) streak++;
+    if (stats.pct >= 60 && stats.completed > 0) streak++;
     else break;
   }
   return streak;
@@ -107,8 +140,23 @@ function computeHabitStreak(state: AppState, habit: Habit): number {
   return streak;
 }
 
+function makeNotif(
+  kind: NotificationKind,
+  title: string,
+  body: string
+): AppNotification {
+  return {
+    id: `n_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+    kind,
+    title,
+    body,
+    createdAt: new Date().toISOString(),
+    read: false,
+  };
+}
+
 export const KoraProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [state, setState] = useState<AppState>(() => createSampleState());
+  const [state, setState] = useState<AppState>(() => createInitialAppState());
   const [hydrated, setHydrated] = useState(false);
   const [selectedDateKey, setSelectedDateKey] = useState<string>(() => getTodayKey());
   const [toastMessage, setToastMessage] = useState<string | null>(null);
@@ -116,27 +164,14 @@ export const KoraProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   useEffect(() => {
     let mounted = true;
-    AsyncStorage.getItem(STORAGE_KEY)
-      .then((raw) => {
+    koraRepository
+      .load()
+      .then((loaded) => {
         if (!mounted) return;
-        if (raw) {
-          const parsed = JSON.parse(raw) as Partial<AppState>;
-          if (parsed && Array.isArray(parsed.habits) && parsed.logs) {
-            const savedSettings = parsed.settings;
-            setState({
-              habits: parsed.habits,
-              logs: parsed.logs,
-              settings: {
-                darkMode: savedSettings?.darkMode ?? false,
-                hapticsEnabled: savedSettings?.hapticsEnabled ?? true,
-                reminderTime: savedSettings?.reminderTime ?? '08:30',
-                language: savedSettings?.language ?? 'vi',
-              },
-            });
-          }
+        if (loaded) {
+          setState(loaded);
         }
       })
-      .catch(() => {})
       .finally(() => {
         if (mounted) setHydrated(true);
       });
@@ -147,7 +182,7 @@ export const KoraProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const persist = useCallback((next: AppState) => {
     setState(next);
-    AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(next)).catch(() => {});
+    koraRepository.save(next);
   }, []);
 
   const showToast = useCallback((msg: string) => {
@@ -178,11 +213,26 @@ export const KoraProvider: React.FC<{ children: React.ReactNode }> = ({ children
     [state.settings.hapticsEnabled]
   );
 
+  const activeHabits = useMemo(
+    () => state.habits.filter((h) => !h.archived),
+    [state.habits]
+  );
+
+  const archivedHabits = useMemo(
+    () => state.habits.filter((h) => Boolean(h.archived)),
+    [state.habits]
+  );
+
+  const unreadNotifications = useMemo(
+    () => state.notifications.filter((n) => !n.read).length,
+    [state.notifications]
+  );
+
   const getScheduledHabitsForDate = useCallback(
     (dateKey: string) => {
       const dow = parseDateKey(dateKey).getDay();
       return state.habits
-        .filter((h) => h.days.includes(dow))
+        .filter((h) => !h.archived && h.days.includes(dow))
         .sort((a, b) => (a.time || '08:00').localeCompare(b.time || '08:00'));
     },
     [state.habits]
@@ -232,39 +282,69 @@ export const KoraProvider: React.FC<{ children: React.ReactNode }> = ({ children
     [state]
   );
 
+  // Real-data accurate consistency rate: respects habit.createdAt within last 30 days
   const getHabit30DayRate = useCallback(
     (habit: Habit) => {
       const today = getToday();
+      const createdKey = habit.createdAt || state.profile.createdAt || getTodayKey();
       let scheduled = 0;
       let completed = 0;
       for (let i = 29; i >= 0; i--) {
         const d = addDays(today, -i);
+        const key = toDateKey(d);
+        if (key < createdKey) continue;
         if (!habit.days.includes(d.getDay())) continue;
-        const log = state.logs[toDateKey(d)]?.[habit.id] ?? { value: 0, skipped: false };
+        const log = state.logs[key]?.[habit.id] ?? { value: 0, skipped: false };
         if (log.skipped) continue;
         scheduled++;
         if (log.value >= habit.target) completed++;
       }
       return scheduled === 0 ? 0 : Math.round((completed / scheduled) * 100);
     },
-    [state]
+    [state.logs, state.profile.createdAt]
   );
 
-  const maybeCelebrate = useCallback(
-    (habit: Habit, nextState: AppState, prevStreak: number, prevDayPct: number) => {
+  const maybeCelebrateAndNotify = useCallback(
+    (
+      habit: Habit,
+      nextState: AppState,
+      prevStreak: number,
+      prevDayPct: number
+    ): AppState => {
+      const dict = getDict(nextState.settings.language);
       const newStreak = computeOverallStreak(nextState);
       const newStats = computeDayStats(nextState, selectedDateKey);
-      const reachedFullDay = newStats.pct === 100 && prevDayPct < 100;
-      const extendedStreak = selectedDateKey === getTodayKey() && newStreak > prevStreak;
+      const reachedFullDay =
+        newStats.total > 0 && newStats.pct === 100 && prevDayPct < 100;
+      const extendedStreak =
+        selectedDateKey === getTodayKey() && newStreak > prevStreak;
+
+      let updatedState = nextState;
 
       if (reachedFullDay || extendedStreak) {
         triggerHaptic('success');
+        const streakVal = Math.max(1, newStreak);
         setCelebration({
           kind: 'streak',
-          streakCount: Math.max(1, newStreak),
+          streakCount: streakVal,
           isFullDay: reachedFullDay,
           habitName: habit.name,
         });
+        const notif = reachedFullDay
+          ? makeNotif(
+              'milestone',
+              dict.notifFullDayTitle,
+              dict.notifFullDayBody(streakVal)
+            )
+          : makeNotif(
+              'streak',
+              dict.notifStreakTitle(streakVal),
+              dict.notifStreakBody(habit.name)
+            );
+        updatedState = {
+          ...nextState,
+          notifications: [notif, ...nextState.notifications].slice(0, 30),
+        };
       } else {
         triggerHaptic('heavy');
         setCelebration({
@@ -273,6 +353,8 @@ export const KoraProvider: React.FC<{ children: React.ReactNode }> = ({ children
           habitStreak: computeHabitStreak(nextState, habit),
         });
       }
+
+      return updatedState;
     },
     [selectedDateKey, triggerHaptic]
   );
@@ -287,7 +369,10 @@ export const KoraProvider: React.FC<{ children: React.ReactNode }> = ({ children
       const habit = state.habits.find((h) => h.id === habitId);
       if (!habit) return;
 
-      const current = state.logs[selectedDateKey]?.[habitId] ?? { value: 0, skipped: false };
+      const current = state.logs[selectedDateKey]?.[habitId] ?? {
+        value: 0,
+        skipped: false,
+      };
       const prevStreak = computeOverallStreak(state);
       const prevDayPct = computeDayStats(state, selectedDateKey).pct;
       const completingNow = current.skipped || current.value < habit.target;
@@ -296,19 +381,23 @@ export const KoraProvider: React.FC<{ children: React.ReactNode }> = ({ children
         ...state.logs,
         [selectedDateKey]: {
           ...(state.logs[selectedDateKey] ?? {}),
-          [habitId]: { value: completingNow ? habit.target : 0, skipped: false },
+          [habitId]: {
+            value: completingNow ? habit.target : 0,
+            skipped: false,
+            updatedAt: new Date().toISOString(),
+          },
         },
       };
-      const nextState: AppState = { ...state, logs: nextLogs };
-      persist(nextState);
+      let nextState: AppState = { ...state, logs: nextLogs };
 
       if (completingNow) {
-        maybeCelebrate(habit, nextState, prevStreak, prevDayPct);
+        nextState = maybeCelebrateAndNotify(habit, nextState, prevStreak, prevDayPct);
       } else {
         triggerHaptic('light');
       }
+      persist(nextState);
     },
-    [state, selectedDateKey, persist, maybeCelebrate, showToast, triggerHaptic]
+    [state, selectedDateKey, persist, maybeCelebrateAndNotify, showToast, triggerHaptic]
   );
 
   const incrementHabit = useCallback(
@@ -321,7 +410,10 @@ export const KoraProvider: React.FC<{ children: React.ReactNode }> = ({ children
       const habit = state.habits.find((h) => h.id === habitId);
       if (!habit) return;
 
-      const current = state.logs[selectedDateKey]?.[habitId] ?? { value: 0, skipped: false };
+      const current = state.logs[selectedDateKey]?.[habitId] ?? {
+        value: 0,
+        skipped: false,
+      };
       const prevStreak = computeOverallStreak(state);
       const prevDayPct = computeDayStats(state, selectedDateKey).pct;
       const wasDone = !current.skipped && current.value >= habit.target;
@@ -334,19 +426,23 @@ export const KoraProvider: React.FC<{ children: React.ReactNode }> = ({ children
         ...state.logs,
         [selectedDateKey]: {
           ...(state.logs[selectedDateKey] ?? {}),
-          [habitId]: { value: nextVal, skipped: false },
+          [habitId]: {
+            value: nextVal,
+            skipped: false,
+            updatedAt: new Date().toISOString(),
+          },
         },
       };
-      const nextState: AppState = { ...state, logs: nextLogs };
-      persist(nextState);
+      let nextState: AppState = { ...state, logs: nextLogs };
 
       if (!wasDone && nextVal >= habit.target) {
-        maybeCelebrate(habit, nextState, prevStreak, prevDayPct);
+        nextState = maybeCelebrateAndNotify(habit, nextState, prevStreak, prevDayPct);
       } else {
         triggerHaptic('light');
       }
+      persist(nextState);
     },
-    [state, selectedDateKey, persist, maybeCelebrate, showToast, triggerHaptic]
+    [state, selectedDateKey, persist, maybeCelebrateAndNotify, showToast, triggerHaptic]
   );
 
   const toggleSkipHabit = useCallback(
@@ -356,13 +452,20 @@ export const KoraProvider: React.FC<{ children: React.ReactNode }> = ({ children
         showToast(dict.toastFuture);
         return;
       }
-      const current = state.logs[selectedDateKey]?.[habitId] ?? { value: 0, skipped: false };
+      const current = state.logs[selectedDateKey]?.[habitId] ?? {
+        value: 0,
+        skipped: false,
+      };
       const nextSkip = !current.skipped;
       const nextLogs = {
         ...state.logs,
         [selectedDateKey]: {
           ...(state.logs[selectedDateKey] ?? {}),
-          [habitId]: { value: 0, skipped: nextSkip },
+          [habitId]: {
+            value: 0,
+            skipped: nextSkip,
+            updatedAt: new Date().toISOString(),
+          },
         },
       };
       persist({ ...state, logs: nextLogs });
@@ -382,12 +485,58 @@ export const KoraProvider: React.FC<{ children: React.ReactNode }> = ({ children
         );
         showToast(dict.toastUpdated);
       } else {
-        const created: Habit = { ...input, id: `h_${Date.now()}` };
+        const created: Habit = {
+          ...input,
+          id: `h_${Date.now()}_${Math.random().toString(36).slice(2, 5)}`,
+          createdAt: getTodayKey(),
+          archived: false,
+        };
         nextHabits = [...state.habits, created];
         showToast(dict.toastCreated);
       }
       persist({ ...state, habits: nextHabits });
       triggerHaptic('light');
+    },
+    [state, persist, showToast, triggerHaptic]
+  );
+
+  const addHabitFromTemplate = useCallback(
+    (tpl: HabitTemplate) => {
+      const dict = getDict(state.settings.language);
+      const created = templateToHabit(tpl, state.settings.language);
+      persist({ ...state, habits: [...state.habits, created] });
+      triggerHaptic('light');
+      showToast(dict.toastCreated);
+    },
+    [state, persist, showToast, triggerHaptic]
+  );
+
+  const archiveHabit = useCallback(
+    (habitId: string) => {
+      const dict = getDict(state.settings.language);
+      persist({
+        ...state,
+        habits: state.habits.map((h) =>
+          h.id === habitId ? { ...h, archived: true } : h
+        ),
+      });
+      triggerHaptic('light');
+      showToast(dict.toastArchived);
+    },
+    [state, persist, showToast, triggerHaptic]
+  );
+
+  const restoreHabit = useCallback(
+    (habitId: string) => {
+      const dict = getDict(state.settings.language);
+      persist({
+        ...state,
+        habits: state.habits.map((h) =>
+          h.id === habitId ? { ...h, archived: false } : h
+        ),
+      });
+      triggerHaptic('light');
+      showToast(dict.toastRestored);
     },
     [state, persist, showToast, triggerHaptic]
   );
@@ -401,6 +550,102 @@ export const KoraProvider: React.FC<{ children: React.ReactNode }> = ({ children
     },
     [state, persist, showToast, triggerHaptic]
   );
+
+  const completeOnboarding = useCallback(
+    (payload: OnboardingPayload) => {
+      const dict = getDict(payload.language);
+      const trimmedName = payload.name.trim();
+      const existingTemplateIds = new Set(
+        state.habits.map((h) => h.templateId).filter(Boolean)
+      );
+      const newHabits = payload.selectedTemplates
+        .filter((tpl) => !existingTemplateIds.has(tpl.templateId))
+        .map((tpl, idx) => templateToHabit(tpl, payload.language, idx));
+
+      const welcomeNotif = makeNotif(
+        'welcome',
+        dict.notifWelcomeTitle(trimmedName),
+        dict.notifWelcomeBody(state.habits.length + newHabits.length)
+      );
+      const reminderNotif = makeNotif(
+        'reminder',
+        dict.notifReminderSetTitle,
+        dict.notifReminderSetBody(payload.reminderTime || '08:00')
+      );
+
+      const nextState: AppState = {
+        ...state,
+        profile: {
+          ...state.profile,
+          name: trimmedName,
+          focusGoal: payload.focusGoal,
+          onboardingCompleted: true,
+          createdAt: state.profile.createdAt || getTodayKey(),
+        },
+        habits: [...state.habits, ...newHabits],
+        notifications: [welcomeNotif, reminderNotif, ...state.notifications].slice(0, 30),
+        settings: {
+          ...state.settings,
+          language: payload.language,
+          reminderTime: payload.reminderTime || '08:00',
+        },
+      };
+      persist(nextState);
+      setSelectedDateKey(getTodayKey());
+      triggerHaptic('success');
+    },
+    [state, persist, triggerHaptic]
+  );
+
+  const replayOnboarding = useCallback(() => {
+    persist({
+      ...state,
+      profile: { ...state.profile, onboardingCompleted: false },
+    });
+  }, [state, persist]);
+
+  const updateProfile = useCallback(
+    (partial: Partial<Pick<UserProfile, 'name' | 'focusGoal'>>) => {
+      const dict = getDict(state.settings.language);
+      persist({
+        ...state,
+        profile: {
+          ...state.profile,
+          ...partial,
+          name:
+            partial.name !== undefined ? partial.name.trim() : state.profile.name,
+        },
+      });
+      triggerHaptic('light');
+      showToast(dict.toastProfileSaved);
+    },
+    [state, persist, showToast, triggerHaptic]
+  );
+
+  const markNotificationRead = useCallback(
+    (id: string) => {
+      persist({
+        ...state,
+        notifications: state.notifications.map((n) =>
+          n.id === id ? { ...n, read: true } : n
+        ),
+      });
+    },
+    [state, persist]
+  );
+
+  const markAllNotificationsRead = useCallback(() => {
+    persist({
+      ...state,
+      notifications: state.notifications.map((n) => ({ ...n, read: true })),
+    });
+    triggerHaptic('light');
+  }, [state, persist, triggerHaptic]);
+
+  const clearNotifications = useCallback(() => {
+    persist({ ...state, notifications: [] });
+    triggerHaptic('light');
+  }, [state, persist, triggerHaptic]);
 
   const toggleTheme = useCallback(() => {
     persist({
@@ -436,17 +681,40 @@ export const KoraProvider: React.FC<{ children: React.ReactNode }> = ({ children
     [state, persist]
   );
 
-  const resetSampleData = useCallback(() => {
-    const dict = getDict(state.settings.language);
-    const sample = createSampleState();
-    sample.settings.darkMode = state.settings.darkMode;
-    sample.settings.language = state.settings.language;
-    sample.settings.hapticsEnabled = state.settings.hapticsEnabled;
-    persist(sample);
+  const exportBackupJson = useCallback(() => {
+    return koraRepository.exportJson(state);
+  }, [state]);
+
+  const importBackupJson = useCallback(
+    (raw: string): boolean => {
+      const dict = getDict(state.settings.language);
+      const parsed = koraRepository.parseBackupJson(raw);
+      if (!parsed) {
+        showToast(dict.toastBackupInvalid);
+        return false;
+      }
+      persist(parsed);
+      setSelectedDateKey(getTodayKey());
+      triggerHaptic('success');
+      showToast(dict.toastBackupImported);
+      return true;
+    },
+    [state.settings.language, persist, showToast, triggerHaptic]
+  );
+
+  const clearAllData = useCallback(() => {
+    const lang = state.settings.language;
+    const dark = state.settings.darkMode;
+    const dict = getDict(lang);
+    koraRepository.clear();
+    const fresh = createInitialAppState();
+    fresh.settings.language = lang;
+    fresh.settings.darkMode = dark;
+    persist(fresh);
     setSelectedDateKey(getTodayKey());
     triggerHaptic('light');
-    showToast(dict.toastReset);
-  }, [state.settings, persist, showToast, triggerHaptic]);
+    showToast(dict.toastCleared);
+  }, [state.settings.language, state.settings.darkMode, persist, showToast, triggerHaptic]);
 
   const theme = useMemo(
     () => (state.settings.darkMode ? DARK_THEME : LIGHT_THEME),
@@ -458,6 +726,9 @@ export const KoraProvider: React.FC<{ children: React.ReactNode }> = ({ children
       state,
       hydrated,
       theme,
+      activeHabits,
+      archivedHabits,
+      unreadNotifications,
       selectedDateKey,
       setSelectedDateKey,
       toastMessage,
@@ -476,17 +747,31 @@ export const KoraProvider: React.FC<{ children: React.ReactNode }> = ({ children
       incrementHabit,
       toggleSkipHabit,
       upsertHabit,
+      addHabitFromTemplate,
+      archiveHabit,
+      restoreHabit,
       deleteHabit,
+      completeOnboarding,
+      replayOnboarding,
+      updateProfile,
+      markNotificationRead,
+      markAllNotificationsRead,
+      clearNotifications,
       toggleTheme,
       toggleHaptics,
       setLanguage,
       setReminderTime,
-      resetSampleData,
+      exportBackupJson,
+      importBackupJson,
+      clearAllData,
     }),
     [
       state,
       hydrated,
       theme,
+      activeHabits,
+      archivedHabits,
+      unreadNotifications,
       selectedDateKey,
       toastMessage,
       showToast,
@@ -504,12 +789,23 @@ export const KoraProvider: React.FC<{ children: React.ReactNode }> = ({ children
       incrementHabit,
       toggleSkipHabit,
       upsertHabit,
+      addHabitFromTemplate,
+      archiveHabit,
+      restoreHabit,
       deleteHabit,
+      completeOnboarding,
+      replayOnboarding,
+      updateProfile,
+      markNotificationRead,
+      markAllNotificationsRead,
+      clearNotifications,
       toggleTheme,
       toggleHaptics,
       setLanguage,
       setReminderTime,
-      resetSampleData,
+      exportBackupJson,
+      importBackupJson,
+      clearAllData,
     ]
   );
 

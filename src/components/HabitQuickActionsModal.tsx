@@ -1,6 +1,6 @@
 import React from 'react';
 import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
-import { Minus, Moon, Pencil, Trash2 } from 'lucide-react-native';
+import { Archive, Minus, Moon, Pencil, Trash2 } from 'lucide-react-native';
 import { Habit } from '../types/habit';
 import { useKora } from '../store/useKoraStore';
 import { FONTS, RADII } from '../theme/tokens';
@@ -25,6 +25,7 @@ export const HabitQuickActionsModal: React.FC<HabitQuickActionsModalProps> = ({
     getLog,
     toggleSkipHabit,
     incrementHabit,
+    archiveHabit,
     deleteHabit,
   } = useKora();
 
@@ -102,6 +103,24 @@ export const HabitQuickActionsModal: React.FC<HabitQuickActionsModalProps> = ({
               <Pencil size={18} color={theme.textPrimary} strokeWidth={2} />
               <Text style={[styles.itemText, { color: theme.textPrimary }]}>
                 {dict.editHabit}
+              </Text>
+            </Pressable>
+
+            <Pressable
+              onPress={() => {
+                archiveHabit(habit.id);
+                onClose();
+              }}
+              style={({ pressed }) => [
+                styles.item,
+                {
+                  backgroundColor: pressed ? theme.surfaceSubtle : 'transparent',
+                },
+              ]}
+            >
+              <Archive size={18} color={theme.textPrimary} strokeWidth={2} />
+              <Text style={[styles.itemText, { color: theme.textPrimary }]}>
+                {dict.archiveHabit}
               </Text>
             </Pressable>
 

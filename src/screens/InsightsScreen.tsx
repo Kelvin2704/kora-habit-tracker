@@ -17,6 +17,7 @@ export const InsightsScreen: React.FC<InsightsScreenProps> = ({
   const {
     state,
     theme,
+    activeHabits,
     getDayStats,
     getOverallStreak,
     getHabit30DayRate,
@@ -26,36 +27,42 @@ export const InsightsScreen: React.FC<InsightsScreenProps> = ({
   const dict = getDict(lang);
   const today = getToday();
   const streak = getOverallStreak();
+  const startKey = state.profile.createdAt || toDateKey(today);
 
   let totalScheduled = 0;
   let totalCheckins = 0;
   for (let i = 29; i >= 0; i--) {
-    const st = getDayStats(toDateKey(addDays(today, -i)));
+    const key = toDateKey(addDays(today, -i));
+    if (key < startKey) continue;
+    const st = getDayStats(key);
     totalScheduled += st.activeTotal;
     totalCheckins += st.completed;
   }
   const completionRate =
     totalScheduled === 0 ? 0 : Math.round((totalCheckins / totalScheduled) * 100);
 
-  let bestHabit = state.habits[0];
+  let bestHabit = activeHabits[0];
   let bestRate = -1;
-  state.habits.forEach((h) => {
+  activeHabits.forEach((h) => {
     const r = getHabit30DayRate(h);
     if (r > bestRate) {
       bestRate = r;
       bestHabit = h;
     }
   });
+  if (bestRate < 0) bestRate = 0;
 
   const heatCells = Array.from({ length: 30 }).map((_, idx) => {
     const d = addDays(today, -(29 - idx));
     const key = toDateKey(d);
     const st = getDayStats(key);
     let level: 0 | 1 | 2 | 3 | 4 = 0;
-    if (st.pct > 0 && st.pct < 40) level = 1;
-    else if (st.pct >= 40 && st.pct < 70) level = 2;
-    else if (st.pct >= 70 && st.pct < 100) level = 3;
-    else if (st.pct === 100) level = 4;
+    if (st.completed > 0) {
+      if (st.pct > 0 && st.pct < 40) level = 1;
+      else if (st.pct >= 40 && st.pct < 70) level = 2;
+      else if (st.pct >= 70 && st.pct < 100) level = 3;
+      else if (st.pct === 100) level = 4;
+    }
     return { key, level };
   });
 
@@ -163,49 +170,55 @@ export const InsightsScreen: React.FC<InsightsScreenProps> = ({
         <Text style={[styles.cardTitle, { color: theme.textPrimary }]}>
           {dict.habitBreakdown}
         </Text>
-        <View style={styles.capsuleRow}>
-          {state.habits.slice(0, 5).map((h) => {
-            const rate = getHabit30DayRate(h);
-            const barColor =
-              rate >= 80
-                ? theme.brand
-                : rate >= 65
-                ? theme.mint
-                : theme.textSecondary;
-            return (
-              <Pressable
-                key={h.id}
-                onPress={() => onOpenHabitDetail(h.id)}
-                style={styles.capsuleCol}
-              >
-                <View
-                  style={[
-                    styles.capsuleTrack,
-                    { backgroundColor: theme.surfaceSubtle },
-                  ]}
+        {activeHabits.length === 0 ? (
+          <Text style={[styles.heatSub, { color: theme.textSecondary }]}>
+            {dict.insightsEmpty}
+          </Text>
+        ) : (
+          <View style={styles.capsuleRow}>
+            {activeHabits.slice(0, 5).map((h) => {
+              const rate = getHabit30DayRate(h);
+              const barColor =
+                rate >= 80
+                  ? theme.brand
+                  : rate >= 65
+                  ? theme.mint
+                  : theme.textSecondary;
+              return (
+                <Pressable
+                  key={h.id}
+                  onPress={() => onOpenHabitDetail(h.id)}
+                  style={styles.capsuleCol}
                 >
                   <View
                     style={[
-                      styles.capsuleFill,
-                      {
-                        height: `${Math.max(24, rate)}%`,
-                        backgroundColor: barColor,
-                      },
+                      styles.capsuleTrack,
+                      { backgroundColor: theme.surfaceSubtle },
                     ]}
                   >
-                    <Text style={styles.capsulePct}>{rate}%</Text>
+                    <View
+                      style={[
+                        styles.capsuleFill,
+                        {
+                          height: `${Math.max(24, rate)}%`,
+                          backgroundColor: barColor,
+                        },
+                      ]}
+                    >
+                      <Text style={styles.capsulePct}>{rate}%</Text>
+                    </View>
                   </View>
-                </View>
-                <Text
-                  numberOfLines={1}
-                  style={[styles.capsuleLabel, { color: theme.textSecondary }]}
-                >
-                  {h.name.split(' ')[0]}
-                </Text>
-              </Pressable>
-            );
-          })}
-        </View>
+                  <Text
+                    numberOfLines={1}
+                    style={[styles.capsuleLabel, { color: theme.textSecondary }]}
+                  >
+                    {h.name.split(' ')[0]}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
+        )}
       </View>
 
       {/* 30-Day Monthly Consistency Heatmap */}

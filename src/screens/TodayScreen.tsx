@@ -21,12 +21,14 @@ interface TodayScreenProps {
   onOpenHabitDetail: (habitId: string) => void;
   onOpenCreateHabit: () => void;
   onOpenQuickActions: (habit: Habit) => void;
+  onOpenHabitsLibrary?: () => void;
 }
 
 export const TodayScreen: React.FC<TodayScreenProps> = ({
   onOpenHabitDetail,
   onOpenCreateHabit,
   onOpenQuickActions,
+  onOpenHabitsLibrary,
 }) => {
   const {
     state,
@@ -75,6 +77,8 @@ export const TodayScreen: React.FC<TodayScreenProps> = ({
 
   const headerHeadline = isFuture
     ? dict.habitsPlanned(scheduled.length)
+    : scheduled.length === 0
+    ? dict.readyToStart
     : stats.pct === 100
     ? dict.allDone
     : dict.completedOf(stats.completed, stats.activeTotal);
@@ -204,6 +208,34 @@ export const TodayScreen: React.FC<TodayScreenProps> = ({
           <Text style={[styles.emptySub, { color: theme.textSecondary }]}>
             {dict.noHabitsSub}
           </Text>
+          <View style={styles.emptyActions}>
+            <Pressable
+              onPress={onOpenCreateHabit}
+              style={({ pressed }) => [
+                styles.emptyPrimaryBtn,
+                { backgroundColor: theme.brand, opacity: pressed ? 0.85 : 1 },
+              ]}
+            >
+              <Plus size={15} color="#FFFFFF" strokeWidth={2.5} />
+              <Text style={styles.emptyPrimaryText}>{dict.createFirstCta}</Text>
+            </Pressable>
+            {onOpenHabitsLibrary && (
+              <Pressable
+                onPress={onOpenHabitsLibrary}
+                style={({ pressed }) => [
+                  styles.emptySecondaryBtn,
+                  {
+                    backgroundColor: theme.surfaceSubtle,
+                    opacity: pressed ? 0.78 : 1,
+                  },
+                ]}
+              >
+                <Text style={[styles.emptySecondaryText, { color: theme.brand }]}>
+                  {dict.browseLibraryCta}
+                </Text>
+              </Pressable>
+            )}
+          </View>
         </View>
       ) : (
         <View>
@@ -566,5 +598,34 @@ const styles = StyleSheet.create({
     fontFamily: FONTS.regular,
     fontSize: 13,
     textAlign: 'center',
+    lineHeight: 19,
+  },
+  emptyActions: {
+    marginTop: 12,
+    width: '100%',
+    gap: 8,
+  },
+  emptyPrimaryBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    paddingVertical: 12,
+    borderRadius: 12,
+  },
+  emptyPrimaryText: {
+    color: '#FFFFFF',
+    fontFamily: FONTS.bold,
+    fontSize: 13,
+  },
+  emptySecondaryBtn: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 11,
+    borderRadius: 12,
+  },
+  emptySecondaryText: {
+    fontFamily: FONTS.bold,
+    fontSize: 13,
   },
 });
