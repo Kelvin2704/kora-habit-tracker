@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   KeyboardAvoidingView,
   Modal,
@@ -6,16 +6,18 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
+  Switch,
   Text,
   TextInput,
   View,
 } from 'react-native';
-import { Pencil, X } from 'lucide-react-native';
+import { Bell, Clock, Pencil, X } from 'lucide-react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useKora } from '../store/useKoraStore';
 import { FONTS, getPastel, PASTELS, RADII } from '../theme/tokens';
 import { getDict } from '../i18n/translations';
 import { GoalType, HabitIconName, PastelId, TimeOfDay } from '../types/habit';
+import { generateEvenSlots } from '../utils/schedule';
 import { HABIT_ICON_LIST, HabitIcon } from './HabitIcon';
 import { SegmentedControl } from './SegmentedControl';
 
@@ -57,6 +59,13 @@ export const HabitEditorModal: React.FC<HabitEditorModalProps> = ({
   const [days, setDays] = useState<number[]>([0, 1, 2, 3, 4, 5, 6]);
   const [pickerOpen, setPickerOpen] = useState(false);
 
+  // All-day split schedule & timed reminders
+  const [distributeEvenly, setDistributeEvenly] = useState(false);
+  const [windowStart, setWindowStart] = useState('08:00');
+  const [windowEnd, setWindowEnd] = useState('20:30');
+  const [splitCount, setSplitCount] = useState('3');
+  const [reminderEnabled, setReminderEnabled] = useState(true);
+
   useEffect(() => {
     if (!visible) return;
     setPickerOpen(false);
@@ -74,6 +83,18 @@ export const HabitEditorModal: React.FC<HabitEditorModalProps> = ({
         setDuration(String(h.duration || 15));
         setNote(h.note || '');
         setDays([...h.days]);
+        setDistributeEvenly(
+          Boolean(h.distributeEvenly || (h.reminderSlots && h.reminderSlots.length > 0))
+        );
+        setWindowStart(h.activeWindowStart || '08:00');
+        setWindowEnd(h.activeWindowEnd || '20:30');
+        setSplitCount(
+          String(
+            h.reminderSlots?.length ||
+              (h.type === 'counter' ? Math.max(2, h.target) : 3)
+          )
+        );
+        setReminderEnabled(h.reminderEnabled !== false);
         return;
       }
     }
@@ -82,13 +103,27 @@ export const HabitEditorModal: React.FC<HabitEditorModalProps> = ({
     setColor('teal');
     setType('checkin');
     setTarget('4');
-    setUnit('glasses');
+    setUnit(lang === 'vi' ? 'ly' : 'glasses');
     setTimeOfDay('Anytime');
     setTime('08:00');
     setDuration('15');
     setNote('');
     setDays([0, 1, 2, 3, 4, 5, 6]);
-  }, [visible, editHabitId, state.habits]);
+    setDistributeEvenly(false);
+    setWindowStart('08:00');
+    setWindowEnd('20:30');
+    setSplitCount('3');
+    setReminderEnabled(true);
+  }, [visible, editHabitId, state.habits, lang]);
+
+  const previewSlots = useMemo(() => {
+    if (timeOfDay !== 'Anytime' || !distributeEvenly) return [];
+    const desiredCount =
+      type === 'counter'
+        ? Math.max(2, Math.min(10, parseInt(target, 10) || 4))
+        : Math.max(2, Math.min(8, parseInt(splitCount, 10) || 3));
+    return generateEvenSlots(desiredCount, windowStart, windowEnd);
+  }, [timeOfDay, distributeEvenly, type, target, splitCount, windowStart, windowEnd]);
 
   const toggleDay = (dayIdx: number) => {
     if (days.includes(dayIdx)) {
@@ -105,6 +140,8 @@ export const HabitEditorModal: React.FC<HabitEditorModalProps> = ({
     const parsedUnit = type === 'counter' ? unit.trim() || 'times' : 'done';
     const parsedDuration = Math.max(1, parseInt(duration, 10) || 15);
 
+    const isSplit = timeOfDay === 'Anytime' && distributeEvenly;
+
     upsertHabit({
       id: editHabitId ?? undefined,
       name: trimmed,
@@ -114,10 +151,15 @@ export const HabitEditorModal: React.FC<HabitEditorModalProps> = ({
       target: parsedTarget,
       unit: parsedUnit,
       timeOfDay,
-      time: time.trim() || '08:00',
+      time: isSplit ? previewSlots[0] || windowStart : time.trim() || '08:00',
       duration: parsedDuration,
       note: note.trim(),
       days,
+      distributeEvenly: isSplit,
+      activeWindowStart: isSplit ? windowStart.trim() || '08:00' : undefined,
+      activeWindowEnd: isSplit ? windowEnd.trim() || '20:30' : undefined,
+      reminderSlots: isSplit ? previewSlots : undefined,
+      reminderEnabled,
     });
     onClose();
   };
@@ -306,7 +348,126 @@ export const HabitEditorModal: React.FC<HabitEditorModalProps> = ({
               />
             </View>
 
-            {timeOfDay !== 'Anytime' && (
+            {timeOfDay === 'Anytime' ? (
+              <View
+                style={[
+                  styles.splitCard,
+                  { backgroundColor: theme.surfaceSubtle },
+                ]}
+              >
+                <View style={styles.splitToggleRow}>
+                  <View style={{ flex: 1 }}>
+                    <Text style={[styles.splitTitle, { color: theme.textPrimary }]}>
+                      {dict.lblDistributeEvenly}
+                    </Text>
+                    <Text style={[styles.splitSub, { color: theme.textSecondary }]}>
+                      {dict.lblDistributeSub}
+                    </Text>
+                  </View>
+                  <Switch
+                    value={distributeEvenly}
+                    onValueChange={setDistributeEvenly}
+                    trackColor={{ false: theme.surfaceHover, true: theme.brand }}
+                    thumbColor="#FFFFFF"
+                  />
+                </View>
+
+                {distributeEvenly && (
+                  <>
+                    <View style={styles.twoCol}>
+                      <View style={{ flex: 1 }}>
+                        <Text style={[styles.subLabel, { color: theme.textSecondary }]}>
+                          {dict.lblWindowStart}
+                        </Text>
+                        <TextInput
+                          value={windowStart}
+                          onChangeText={setWindowStart}
+                          placeholder="08:00"
+                          maxLength={5}
+                          placeholderTextColor={theme.textSecondary}
+                          style={[
+                            styles.input,
+                            {
+                              backgroundColor: theme.card,
+                              color: theme.textPrimary,
+                            },
+                          ]}
+                        />
+                      </View>
+                      <View style={{ flex: 1 }}>
+                        <Text style={[styles.subLabel, { color: theme.textSecondary }]}>
+                          {dict.lblWindowEnd}
+                        </Text>
+                        <TextInput
+                          value={windowEnd}
+                          onChangeText={setWindowEnd}
+                          placeholder="20:30"
+                          maxLength={5}
+                          placeholderTextColor={theme.textSecondary}
+                          style={[
+                            styles.input,
+                            {
+                              backgroundColor: theme.card,
+                              color: theme.textPrimary,
+                            },
+                          ]}
+                        />
+                      </View>
+                      {type === 'checkin' && (
+                        <View style={{ width: 84 }}>
+                          <Text style={[styles.subLabel, { color: theme.textSecondary }]}>
+                            {dict.lblSlotCount}
+                          </Text>
+                          <TextInput
+                            value={splitCount}
+                            onChangeText={setSplitCount}
+                            keyboardType="number-pad"
+                            maxLength={2}
+                            style={[
+                              styles.input,
+                              {
+                                backgroundColor: theme.card,
+                                color: theme.textPrimary,
+                                textAlign: 'center',
+                              },
+                            ]}
+                          />
+                        </View>
+                      )}
+                    </View>
+
+                    {previewSlots.length > 0 && (
+                      <View style={styles.previewSlotsBlock}>
+                        <Text style={[styles.subLabel, { color: theme.textSecondary }]}>
+                          {dict.lblPreviewSlots} ({previewSlots.length})
+                        </Text>
+                        <View style={styles.previewChipsWrap}>
+                          {previewSlots.map((slot) => (
+                            <View
+                              key={slot}
+                              style={[
+                                styles.previewChip,
+                                { backgroundColor: theme.card },
+                              ]}
+                            >
+                              <Clock size={11} color={theme.brand} strokeWidth={2.2} />
+                              <Text
+                                style={[
+                                  styles.previewChipText,
+                                  { color: theme.textPrimary },
+                                ]}
+                              >
+                                {slot}
+                              </Text>
+                            </View>
+                          ))}
+                        </View>
+                      </View>
+                    )}
+                  </>
+                )}
+              </View>
+            ) : (
               <View style={styles.twoCol}>
                 <View style={{ flex: 1 }}>
                   <Text style={[styles.label, { color: theme.textSecondary }]}>
@@ -344,6 +505,34 @@ export const HabitEditorModal: React.FC<HabitEditorModalProps> = ({
                     ]}
                   />
                 </View>
+              </View>
+            )}
+
+            {/* Per-habit Timed Reminder Toggle */}
+            {(timeOfDay !== 'Anytime' || distributeEvenly) && (
+              <View
+                style={[
+                  styles.reminderRow,
+                  { backgroundColor: theme.surfaceSubtle },
+                ]}
+              >
+                <View style={styles.reminderLeft}>
+                  <Bell size={16} color={theme.brand} strokeWidth={2.2} />
+                  <View style={{ flex: 1 }}>
+                    <Text style={[styles.splitTitle, { color: theme.textPrimary }]}>
+                      {dict.lblHabitReminder}
+                    </Text>
+                    <Text style={[styles.splitSub, { color: theme.textSecondary }]}>
+                      {dict.lblHabitReminderSub}
+                    </Text>
+                  </View>
+                </View>
+                <Switch
+                  value={reminderEnabled}
+                  onValueChange={setReminderEnabled}
+                  trackColor={{ false: theme.surfaceHover, true: theme.brand }}
+                  thumbColor="#FFFFFF"
+                />
               </View>
             )}
 
@@ -599,5 +788,60 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
     fontFamily: FONTS.bold,
     fontSize: 15,
+  },
+  splitCard: {
+    borderRadius: 16,
+    padding: 14,
+    gap: 12,
+  },
+  splitToggleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 12,
+  },
+  splitTitle: {
+    fontFamily: FONTS.semiBold,
+    fontSize: 13.5,
+  },
+  splitSub: {
+    fontFamily: FONTS.regular,
+    fontSize: 11.5,
+    marginTop: 2,
+  },
+  previewSlotsBlock: {
+    gap: 4,
+  },
+  previewChipsWrap: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 6,
+  },
+  previewChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 9,
+    paddingVertical: 5,
+    borderRadius: 9,
+  },
+  previewChipText: {
+    fontFamily: FONTS.semiBold,
+    fontSize: 11.5,
+    fontVariant: ['tabular-nums'],
+  },
+  reminderRow: {
+    borderRadius: 16,
+    padding: 13,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 12,
+  },
+  reminderLeft: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
   },
 });

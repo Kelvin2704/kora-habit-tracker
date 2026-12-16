@@ -1,4 +1,12 @@
-import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import React, {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import * as Haptics from 'expo-haptics';
 import {
   AppNotification,
@@ -19,6 +27,7 @@ import { getThemePalette, ThemePalette } from '../theme/tokens';
 import { getDict } from '../i18n/translations';
 import {
   addDays,
+  getNowTimeStr,
   getToday,
   getTodayKey,
   isFutureDate,
@@ -26,6 +35,13 @@ import {
   parseDateKey,
   toDateKey,
 } from '../utils/dates';
+import {
+  getHabitReminderTimes,
+  getNextUpcomingReminder,
+  requestSystemNotificationPermission,
+  sendSystemNotification,
+  UpcomingReminder,
+} from '../utils/schedule';
 
 export interface OnboardingPayload {
   name: string;
@@ -42,6 +58,7 @@ interface KoraContextValue {
   activeHabits: Habit[];
   archivedHabits: Habit[];
   unreadNotifications: number;
+  nextReminder: UpcomingReminder | null;
   selectedDateKey: string;
   setSelectedDateKey: (dateKey: string) => void;
   toastMessage: string | null;
@@ -72,6 +89,8 @@ interface KoraContextValue {
   clearNotifications: () => void;
   toggleTheme: () => void;
   toggleLiquidGlass: () => void;
+  toggleNotifications: () => void;
+  triggerTestReminder: () => void;
   toggleHaptics: () => void;
   setLanguage: (lang: Language) => void;
   setReminderTime: (time: string) => void;
@@ -701,6 +720,147 @@ export const KoraProvider: React.FC<{ children: React.ReactNode }> = ({ children
     triggerHaptic('light');
   }, [state, persist, triggerHaptic]);
 
+  const toggleNotifications = useCallback(() => {
+    const dict = getDict(state.settings.language);
+    const next = !state.settings.notificationsEnabled;
+    persist({
+      ...state,
+      settings: { ...state.settings, notificationsEnabled: next },
+    });
+    if (next) {
+      requestSystemNotificationPermission().catch(() => {});
+      showToast(dict.toastNotifOn);
+    } else {
+      showToast(dict.toastNotifOff);
+    }
+    triggerHaptic('light');
+  }, [state, persist, showToast, triggerHaptic]);
+
+  const firedRemindersRef = useRef<Set<string>>(new Set());
+  const stateRef = useRef(state);
+  stateRef.current = state;
+
+  const nextReminder = useMemo(() => {
+    const todayKey = getTodayKey();
+    const todayScheduled = state.habits.filter((h) =>
+      isHabitActiveOnDate(h, todayKey, state.profile.createdAt)
+    );
+    return getNextUpcomingReminder(
+      todayScheduled,
+      state.logs,
+      todayKey,
+      getNowTimeStr()
+    );
+  }, [state.habits, state.logs, state.profile.createdAt]);
+
+  const triggerTestReminder = useCallback(() => {
+    const dict = getDict(state.settings.language);
+    const todayKey = getTodayKey();
+    const nowStr = getNowTimeStr();
+    const sample = nextReminder;
+    const targetHabit = sample?.habit ?? activeHabits[0];
+    const slotLabel = sample?.time ?? nowStr;
+
+    const title = targetHabit
+      ? dict.notifDueTitle(targetHabit.name)
+      : dict.notifReminderSetTitle;
+    const detail = targetHabit
+      ? targetHabit.type === 'counter'
+        ? `${getLog(todayKey, targetHabit.id).value}/${targetHabit.target} ${targetHabit.unit}`
+        : `${targetHabit.duration} ${dict.minUnit}`
+      : '';
+    const body = targetHabit
+      ? dict.notifDueBody(slotLabel, detail)
+      : dict.notifReminderSetBody(state.settings.reminderTime);
+
+    const notif = makeNotif('reminder', title, body);
+    persist({
+      ...state,
+      notifications: [notif, ...state.notifications].slice(0, 30),
+    });
+    sendSystemNotification(title, body);
+    triggerHaptic('heavy');
+    showToast(
+      targetHabit ? dict.toastDueReminder(targetHabit.name, slotLabel) : title
+    );
+  }, [
+    state,
+    nextReminder,
+    activeHabits,
+    getLog,
+    persist,
+    triggerHaptic,
+    showToast,
+  ]);
+
+  // Live Foreground Reminder Scheduler (checks every 15s when reminders are ON)
+  useEffect(() => {
+    if (!hydrated || !state.profile.onboardingCompleted) return;
+    if (!state.settings.notificationsEnabled) return;
+
+    const checkDueReminders = () => {
+      const cur = stateRef.current;
+      if (!cur.settings.notificationsEnabled) return;
+      const todayKey = getTodayKey();
+      const nowStr = getNowTimeStr();
+      const dict = getDict(cur.settings.language);
+
+      const scheduledToday = cur.habits.filter((h) =>
+        isHabitActiveOnDate(h, todayKey, cur.profile.createdAt)
+      );
+
+      const dueNotifs: AppNotification[] = [];
+      let toastMsg: string | null = null;
+
+      scheduledToday.forEach((h) => {
+        const log = cur.logs[todayKey]?.[h.id] ?? { value: 0, skipped: false };
+        if (log.skipped || log.value >= h.target) return;
+
+        const slots = getHabitReminderTimes(h);
+        slots.forEach((slot) => {
+          if (slot !== nowStr) return;
+          const fireKey = `${todayKey}:${h.id}:${slot}`;
+          if (firedRemindersRef.current.has(fireKey)) return;
+          firedRemindersRef.current.add(fireKey);
+
+          const detail =
+            h.type === 'counter'
+              ? `${log.value}/${h.target} ${h.unit}`
+              : `${h.duration} ${dict.minUnit}`;
+          const title = dict.notifDueTitle(h.name);
+          const body = dict.notifDueBody(slot, detail);
+
+          dueNotifs.push(makeNotif('reminder', title, body));
+          sendSystemNotification(title, body);
+          if (!toastMsg) {
+            toastMsg = dict.toastDueReminder(h.name, slot);
+          }
+        });
+      });
+
+      if (dueNotifs.length > 0) {
+        const updated: AppState = {
+          ...cur,
+          notifications: [...dueNotifs, ...cur.notifications].slice(0, 30),
+        };
+        persist(updated);
+        triggerHaptic('heavy');
+        if (toastMsg) showToast(toastMsg);
+      }
+    };
+
+    checkDueReminders();
+    const id = setInterval(checkDueReminders, 15000);
+    return () => clearInterval(id);
+  }, [
+    hydrated,
+    state.profile.onboardingCompleted,
+    state.settings.notificationsEnabled,
+    persist,
+    triggerHaptic,
+    showToast,
+  ]);
+
   const toggleHaptics = useCallback(() => {
     const next = !state.settings.hapticsEnabled;
     persist({
@@ -784,6 +944,7 @@ export const KoraProvider: React.FC<{ children: React.ReactNode }> = ({ children
       activeHabits,
       archivedHabits,
       unreadNotifications,
+      nextReminder,
       selectedDateKey,
       setSelectedDateKey,
       toastMessage,
@@ -814,6 +975,8 @@ export const KoraProvider: React.FC<{ children: React.ReactNode }> = ({ children
       clearNotifications,
       toggleTheme,
       toggleLiquidGlass,
+      toggleNotifications,
+      triggerTestReminder,
       toggleHaptics,
       setLanguage,
       setReminderTime,
@@ -828,6 +991,7 @@ export const KoraProvider: React.FC<{ children: React.ReactNode }> = ({ children
       activeHabits,
       archivedHabits,
       unreadNotifications,
+      nextReminder,
       selectedDateKey,
       toastMessage,
       showToast,
@@ -857,6 +1021,8 @@ export const KoraProvider: React.FC<{ children: React.ReactNode }> = ({ children
       clearNotifications,
       toggleTheme,
       toggleLiquidGlass,
+      toggleNotifications,
+      triggerTestReminder,
       toggleHaptics,
       setLanguage,
       setReminderTime,

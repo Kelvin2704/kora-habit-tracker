@@ -8,8 +8,8 @@ export const HABIT_TEMPLATES: HabitTemplate[] = [
     templateId: 'tpl_water',
     nameVi: 'Uống đủ nước',
     nameEn: 'Drink Water',
-    noteVi: 'Uống 1 ly khi thức dậy và rải đều trong ngày.',
-    noteEn: 'Start with a glass upon waking and stay hydrated all day.',
+    noteVi: 'Uống 1 ly khi thức dậy và chia đều trong ngày.',
+    noteEn: 'Start with a glass upon waking and pace evenly all day.',
     unitVi: 'ly',
     unitEn: 'glasses',
     category: 'health',
@@ -21,6 +21,11 @@ export const HABIT_TEMPLATES: HabitTemplate[] = [
     time: '08:00',
     duration: 5,
     days: [0, 1, 2, 3, 4, 5, 6],
+    distributeEvenly: true,
+    activeWindowStart: '08:00',
+    activeWindowEnd: '20:30',
+    reminderSlots: ['08:00', '10:30', '13:00', '15:30', '18:00', '20:30'],
+    reminderEnabled: true,
   },
   {
     templateId: 'tpl_meditation',
@@ -205,6 +210,11 @@ export function templateToHabit(tpl: HabitTemplate, lang: Language, indexOffset 
     days: [...tpl.days],
     createdAt: getTodayKey(),
     archived: false,
+    distributeEvenly: tpl.distributeEvenly ?? false,
+    activeWindowStart: tpl.activeWindowStart,
+    activeWindowEnd: tpl.activeWindowEnd,
+    reminderSlots: tpl.reminderSlots ? [...tpl.reminderSlots] : undefined,
+    reminderEnabled: tpl.reminderEnabled ?? true,
   };
 }
 

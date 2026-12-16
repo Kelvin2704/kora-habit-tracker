@@ -48,6 +48,11 @@ export interface Habit {
   archived?: boolean;
   category?: FocusGoal;
   templateId?: string;
+  distributeEvenly?: boolean;
+  activeWindowStart?: string; // HH:MM
+  activeWindowEnd?: string; // HH:MM
+  reminderSlots?: string[]; // e.g. ['08:00', '10:30', ...]
+  reminderEnabled?: boolean;
 }
 
 export interface HabitTemplate {
@@ -67,6 +72,11 @@ export interface HabitTemplate {
   time: string;
   duration: number;
   days: number[];
+  distributeEvenly?: boolean;
+  activeWindowStart?: string;
+  activeWindowEnd?: string;
+  reminderSlots?: string[];
+  reminderEnabled?: boolean;
 }
 
 export interface HabitLog {

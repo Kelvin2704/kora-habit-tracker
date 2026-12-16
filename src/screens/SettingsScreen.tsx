@@ -32,9 +32,12 @@ export const SettingsScreen: React.FC = () => {
   const {
     state,
     theme,
+    nextReminder,
     updateProfile,
     toggleTheme,
     toggleLiquidGlass,
+    toggleNotifications,
+    triggerTestReminder,
     toggleHaptics,
     setLanguage,
     setReminderTime,
@@ -314,6 +317,44 @@ export const SettingsScreen: React.FC = () => {
             trackColor={{ false: theme.surfaceHover, true: theme.brand }}
             thumbColor="#FFFFFF"
           />
+        </View>
+
+        <View style={[styles.divider, { backgroundColor: theme.surfaceSubtle }]} />
+
+        {/* Timed Reminders Toggle */}
+        <View style={styles.row}>
+          <View style={styles.rowText}>
+            <Text style={[styles.rowTitle, { color: theme.textPrimary }]}>
+              {dict.notificationsLabel}
+            </Text>
+            <Text style={[styles.rowSub, { color: theme.textSecondary }]}>
+              {nextReminder
+                ? `${dict.nextReminderPrefix}: ${nextReminder.habit.name} · ${nextReminder.time}`
+                : dict.notificationsSub}
+            </Text>
+          </View>
+          <View style={styles.reminderControls}>
+            <Pressable
+              onPress={triggerTestReminder}
+              style={({ pressed }) => [
+                styles.testReminderBtn,
+                {
+                  backgroundColor: theme.brandLight,
+                  opacity: pressed ? 0.72 : 1,
+                },
+              ]}
+            >
+              <Text style={[styles.testReminderText, { color: theme.brand }]}>
+                {dict.testReminderBtn}
+              </Text>
+            </Pressable>
+            <Switch
+              value={state.settings.notificationsEnabled}
+              onValueChange={toggleNotifications}
+              trackColor={{ false: theme.surfaceHover, true: theme.brand }}
+              thumbColor="#FFFFFF"
+            />
+          </View>
         </View>
 
         <View style={[styles.divider, { backgroundColor: theme.surfaceSubtle }]} />
@@ -788,6 +829,20 @@ const styles = StyleSheet.create({
   divider: {
     height: 1,
     marginHorizontal: 12,
+  },
+  reminderControls: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  testReminderBtn: {
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 9,
+  },
+  testReminderText: {
+    fontFamily: FONTS.bold,
+    fontSize: 11,
   },
   timeInput: {
     borderRadius: RADII.input,

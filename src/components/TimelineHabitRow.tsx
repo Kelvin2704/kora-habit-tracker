@@ -8,10 +8,12 @@ import {
   Text,
   View,
 } from 'react-native';
-import { Check, Circle, Moon, MoreVertical, Plus } from 'lucide-react-native';
+import { Check, Circle, Clock, Moon, MoreVertical, Plus } from 'lucide-react-native';
 import { Habit, HabitLog, Language } from '../types/habit';
 import { FONTS, getGlassCardStyle, getPastel, RADII, ThemePalette } from '../theme/tokens';
 import { getDict } from '../i18n/translations';
+import { getNowTimeStr } from '../utils/dates';
+import { getAnytimeSplitSlots } from '../utils/schedule';
 import { HabitIcon } from './HabitIcon';
 
 interface TimelineHabitRowProps {
@@ -389,6 +391,80 @@ export const TimelineHabitRow: React.FC<TimelineHabitRowProps> = ({
           </View>
         </View>
 
+        {/* Evenly split time-slot checkpoints for Anytime habits */}
+        {(() => {
+          const splitSlots = getAnytimeSplitSlots(habit);
+          if (splitSlots.length === 0 || isSkipped) return null;
+          const nowStr = getNowTimeStr();
+          const doneSlotCount = isDone
+            ? splitSlots.length
+            : habit.type === 'counter'
+            ? Math.min(splitSlots.length, log.value)
+            : 0;
+          return (
+            <View style={styles.slotChipsWrap}>
+              {splitSlots.map((slot, idx) => {
+                const slotDone = !isFuture && idx < doneSlotCount;
+                const isNextSlot = !isReadOnly && !isDone && idx === doneSlotCount;
+                const isDueNow = isNextSlot && slot <= nowStr;
+                const chipBg = slotDone
+                  ? theme.mintSoft
+                  : isDueNow
+                  ? theme.amberSoft
+                  : isNextSlot
+                  ? theme.brandLight
+                  : theme.surfaceSubtle;
+                const chipColor = slotDone
+                  ? theme.mint
+                  : isDueNow
+                  ? theme.amber
+                  : isNextSlot
+                  ? theme.brand
+                  : theme.textSecondary;
+
+                const content = (
+                  <View
+                    style={[
+                      styles.slotChip,
+                      {
+                        backgroundColor: chipBg,
+                        borderWidth: isDueNow ? 1 : 0,
+                        borderColor: isDueNow ? theme.amber : 'transparent',
+                      },
+                    ]}
+                  >
+                    {slotDone ? (
+                      <Check size={10} color={chipColor} strokeWidth={3} />
+                    ) : (
+                      <Clock size={10} color={chipColor} strokeWidth={2.2} />
+                    )}
+                    <Text style={[styles.slotChipText, { color: chipColor }]}>
+                      {slot}
+                    </Text>
+                  </View>
+                );
+
+                if (isNextSlot) {
+                  return (
+                    <Pressable
+                      key={`${slot}_${idx}`}
+                      onPress={(e) => {
+                        e.stopPropagation();
+                        if (habit.type === 'counter') onIncrement();
+                        else onToggleCheckin();
+                      }}
+                    >
+                      {content}
+                    </Pressable>
+                  );
+                }
+
+                return <View key={`${slot}_${idx}`}>{content}</View>;
+              })}
+            </View>
+          );
+        })()}
+
         {/* Smooth animated counter progress bar (stays mounted through 100% completion!) */}
         {habit.type === 'counter' && !isFuture && !isSkipped && (
           <View style={[styles.barTrack, { backgroundColor: theme.surfaceSubtle }]}>
@@ -583,5 +659,24 @@ const styles = StyleSheet.create({
   barFill: {
     height: '100%',
     borderRadius: 3,
+  },
+  slotChipsWrap: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 6,
+    marginTop: 10,
+  },
+  slotChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 8,
+  },
+  slotChipText: {
+    fontFamily: FONTS.semiBold,
+    fontSize: 10.5,
+    fontVariant: ['tabular-nums'],
   },
 });

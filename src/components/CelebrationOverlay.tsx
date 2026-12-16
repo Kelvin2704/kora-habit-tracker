@@ -133,17 +133,17 @@ export const CelebrationOverlay: React.FC = () => {
 
   if (celebration.kind === 'habit' && celebration.habit) {
     const habit = celebration.habit;
-    const pastel = getPastel(habit.color, theme.isDark);
+    const pastel = getPastel(habit.color, true);
     const cheer =
       dict.cheers[triggerRef.current % dict.cheers.length];
 
     const translateY = bannerAnim.interpolate({
       inputRange: [0, 1],
-      outputRange: [-36, 0],
+      outputRange: [28, 0],
     });
     const scale = bannerAnim.interpolate({
       inputRange: [0, 1],
-      outputRange: [0.92, 1],
+      outputRange: [0.94, 1],
     });
 
     return (
@@ -156,7 +156,7 @@ export const CelebrationOverlay: React.FC = () => {
           style={[
             styles.bannerWrap,
             {
-              top: insets.top + 12,
+              bottom: Math.max(insets.bottom, 14) + 84,
               opacity: bannerAnim,
               transform: [{ translateY }, { scale }],
             },
@@ -167,22 +167,22 @@ export const CelebrationOverlay: React.FC = () => {
             style={[
               styles.bannerCard,
               {
-                backgroundColor: theme.card,
-                borderColor: 'rgba(16, 185, 129, 0.28)',
+                backgroundColor: 'rgba(24, 24, 27, 0.94)',
+                borderColor: 'rgba(255, 255, 255, 0.12)',
               },
             ]}
           >
             <View style={styles.bannerLeft}>
               <View style={[styles.bannerIcon, { backgroundColor: pastel.bg }]}>
-                <HabitIcon name={habit.icon} size={20} color={pastel.fg} />
+                <HabitIcon name={habit.icon} size={18} color={pastel.fg} />
               </View>
               <View style={{ flex: 1 }}>
-                <Text style={[styles.cheerText, { color: theme.mint }]}>
+                <Text style={[styles.cheerText, { color: '#34D399' }]}>
                   {cheer}
                 </Text>
                 <Text
                   numberOfLines={1}
-                  style={[styles.bannerName, { color: theme.textPrimary }]}
+                  style={[styles.bannerName, { color: '#FAFAFA' }]}
                 >
                   {habit.name}
                 </Text>
@@ -191,11 +191,11 @@ export const CelebrationOverlay: React.FC = () => {
             <View
               style={[
                 styles.bannerStreakPill,
-                { backgroundColor: theme.amberSoft },
+                { backgroundColor: 'rgba(245, 158, 11, 0.18)' },
               ]}
             >
-              <MiniFlame size={13} color={theme.amber} />
-              <Text style={[styles.bannerStreakText, { color: theme.amber }]}>
+              <MiniFlame size={13} color="#FBBF24" />
+              <Text style={[styles.bannerStreakText, { color: '#FBBF24' }]}>
                 {celebration.habitStreak ?? 1}d
               </Text>
             </View>
