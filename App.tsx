@@ -28,7 +28,7 @@ import {
 } from 'lucide-react-native';
 
 import { KoraProvider, useKora } from './src/store/useKoraStore';
-import { FONTS } from './src/theme/tokens';
+import { FONTS, getGlassCardStyle } from './src/theme/tokens';
 import { getDict } from './src/i18n/translations';
 import { Habit, TabKey } from './src/types/habit';
 import { KoraLogo } from './src/components/KoraLogo';
@@ -57,6 +57,7 @@ const KoraShell: React.FC = () => {
 
   const insets = useSafeAreaInsets();
   const dict = getDict(state.settings.language);
+  const glassCard = getGlassCardStyle(theme);
 
   const [tab, setTab] = useState<TabKey>('today');
   const [detailHabitId, setDetailHabitId] = useState<string | null>(null);
@@ -100,13 +101,24 @@ const KoraShell: React.FC = () => {
   const webGlassStyle =
     Platform.OS === 'web'
       ? ({
-          backdropFilter: 'blur(20px)',
-          WebkitBackdropFilter: 'blur(20px)',
-          boxShadow: theme.isDark
+          backdropFilter: theme.isGlass
+            ? 'blur(28px) saturate(210%)'
+            : 'blur(20px)',
+          WebkitBackdropFilter: theme.isGlass
+            ? 'blur(28px) saturate(210%)'
+            : 'blur(20px)',
+          boxShadow: theme.isGlass
+            ? theme.isDark
+              ? 'inset 0 1px 0 rgba(255,255,255,0.24), 0 14px 36px rgba(0, 0, 0, 0.55)'
+              : 'inset 0 1px 0 rgba(255,255,255,0.95), 0 12px 32px rgba(15, 42, 40, 0.11)'
+            : theme.isDark
             ? '0 10px 28px rgba(0, 0, 0, 0.45)'
             : '0 8px 24px rgba(28, 25, 23, 0.08)',
         } as object)
       : undefined;
+
+  const webOrbBlur =
+    Platform.OS === 'web' ? ({ filter: 'blur(64px)' } as object) : undefined;
 
   const webFabShadow =
     Platform.OS === 'web'
@@ -121,9 +133,60 @@ const KoraShell: React.FC = () => {
       style={[styles.root, { backgroundColor: theme.bg }]}
     >
       <StatusBar style={theme.isDark ? 'light' : 'dark'} />
+
+      {/* Liquid Glass Ambient Backdrop */}
+      {theme.isGlass && (
+        <View style={StyleSheet.absoluteFill} pointerEvents="none">
+          <LinearGradient
+            colors={theme.bgGradient}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 1 }}
+            style={StyleSheet.absoluteFill}
+          />
+          <View
+            style={[
+              styles.orbTopLeft,
+              webOrbBlur,
+              {
+                backgroundColor: theme.isDark
+                  ? 'rgba(15, 118, 110, 0.34)'
+                  : 'rgba(16, 185, 129, 0.22)',
+              },
+            ]}
+          />
+          <View
+            style={[
+              styles.orbMidRight,
+              webOrbBlur,
+              {
+                backgroundColor: theme.isDark
+                  ? 'rgba(14, 165, 233, 0.24)'
+                  : 'rgba(56, 189, 248, 0.22)',
+              },
+            ]}
+          />
+          <View
+            style={[
+              styles.orbBottomLeft,
+              webOrbBlur,
+              {
+                backgroundColor: theme.isDark
+                  ? 'rgba(245, 158, 11, 0.16)'
+                  : 'rgba(245, 158, 11, 0.18)',
+              },
+            ]}
+          />
+        </View>
+      )}
+
       <View style={styles.mobileShell}>
         {/* Top Header */}
-        <View style={[styles.header, { backgroundColor: theme.bg }]}>
+        <View
+          style={[
+            styles.header,
+            { backgroundColor: theme.isGlass ? 'transparent' : theme.bg },
+          ]}
+        >
           <View style={styles.brandGroup}>
             <KoraLogo size={30} />
             <View style={{ flexShrink: 1 }}>
@@ -150,6 +213,10 @@ const KoraShell: React.FC = () => {
                   backgroundColor: theme.brandLight,
                   opacity: pressed ? 0.72 : 1,
                 },
+                theme.isGlass && {
+                  borderWidth: 1,
+                  borderColor: theme.glassBorder,
+                },
               ]}
             >
               <Plus size={18} color={theme.brand} strokeWidth={2.5} />
@@ -165,7 +232,8 @@ const KoraShell: React.FC = () => {
                   backgroundColor: theme.card,
                   opacity: pressed ? 0.75 : 1,
                 },
-                !theme.isDark && styles.softShadow,
+                !theme.isDark && !theme.isGlass && styles.softShadow,
+                glassCard,
               ]}
             >
               <Bell size={17} color={theme.textSecondary} strokeWidth={2} />
@@ -175,7 +243,7 @@ const KoraShell: React.FC = () => {
                     styles.bellBadge,
                     {
                       backgroundColor: theme.amber,
-                      borderColor: theme.card,
+                      borderColor: theme.isGlass ? theme.bg : theme.card,
                     },
                   ]}
                 >
@@ -196,7 +264,8 @@ const KoraShell: React.FC = () => {
                   backgroundColor: theme.card,
                   opacity: pressed ? 0.75 : 1,
                 },
-                !theme.isDark && styles.softShadow,
+                !theme.isDark && !theme.isGlass && styles.softShadow,
+                glassCard,
               ]}
             >
               {theme.isDark ? (
@@ -249,13 +318,16 @@ const KoraShell: React.FC = () => {
               style={[
                 styles.navPillBg,
                 {
-                  backgroundColor:
-                    Platform.OS === 'web'
-                      ? theme.isDark
-                        ? 'rgba(22, 28, 36, 0.86)'
-                        : 'rgba(255, 253, 249, 0.88)'
-                      : theme.navBg,
-                  borderColor: theme.isDark
+                  backgroundColor: theme.isGlass
+                    ? theme.navBg
+                    : Platform.OS === 'web'
+                    ? theme.isDark
+                      ? 'rgba(22, 28, 36, 0.86)'
+                      : 'rgba(255, 253, 249, 0.88)'
+                    : theme.navBg,
+                  borderColor: theme.isGlass
+                    ? theme.glassBorder
+                    : theme.isDark
                     ? 'rgba(255,255,255,0.08)'
                     : 'rgba(120,113,108,0.12)',
                 },
@@ -498,6 +570,31 @@ const styles = StyleSheet.create({
   root: {
     flex: 1,
     alignItems: 'center',
+    overflow: 'hidden',
+  },
+  orbTopLeft: {
+    position: 'absolute',
+    top: -60,
+    left: -50,
+    width: 240,
+    height: 240,
+    borderRadius: 120,
+  },
+  orbMidRight: {
+    position: 'absolute',
+    top: '36%',
+    right: -70,
+    width: 260,
+    height: 260,
+    borderRadius: 130,
+  },
+  orbBottomLeft: {
+    position: 'absolute',
+    bottom: 40,
+    left: -60,
+    width: 220,
+    height: 220,
+    borderRadius: 110,
   },
   mobileShell: {
     flex: 1,

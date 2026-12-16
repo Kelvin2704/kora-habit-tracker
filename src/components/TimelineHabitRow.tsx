@@ -10,7 +10,7 @@ import {
 } from 'react-native';
 import { Check, Circle, Moon, MoreVertical, Plus } from 'lucide-react-native';
 import { Habit, HabitLog, Language } from '../types/habit';
-import { FONTS, getPastel, RADII, ThemePalette } from '../theme/tokens';
+import { FONTS, getGlassCardStyle, getPastel, RADII, ThemePalette } from '../theme/tokens';
 import { getDict } from '../i18n/translations';
 import { HabitIcon } from './HabitIcon';
 
@@ -345,7 +345,8 @@ export const TimelineHabitRow: React.FC<TimelineHabitRowProps> = ({
             opacity: isSkipped ? 0.6 : isPast && !isDone ? 0.85 : pressed ? 0.94 : 1,
             transform: [{ scale: pressed ? 0.985 : 1 }],
           },
-          !theme.isDark && styles.cardShadow,
+          !theme.isDark && !theme.isGlass && styles.cardShadow,
+          getGlassCardStyle(theme),
         ]}
       >
         <View style={styles.cardMain}>

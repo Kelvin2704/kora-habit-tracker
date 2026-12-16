@@ -11,7 +11,7 @@ import {
 import Svg, { Circle } from 'react-native-svg';
 import { Calendar as CalendarIcon, Plus } from 'lucide-react-native';
 import { useKora } from '../store/useKoraStore';
-import { FONTS, RADII, ThemePalette } from '../theme/tokens';
+import { FONTS, getGlassCardStyle, RADII, ThemePalette } from '../theme/tokens';
 import { getDict, getTimeOfDayLabel } from '../i18n/translations';
 import {
   formatShortDate,
@@ -163,6 +163,7 @@ export const TodayScreen: React.FC<TodayScreenProps> = ({
     state,
     theme,
     selectedDateKey,
+    setSelectedDateKey,
     getScheduledHabitsForDate,
     getLog,
     isHabitCompleted,
@@ -176,6 +177,7 @@ export const TodayScreen: React.FC<TodayScreenProps> = ({
 
   const lang = state.settings.language;
   const dict = getDict(lang);
+  const glassCard = getGlassCardStyle(theme);
   const selectedDate = parseDateKey(selectedDateKey);
   const isToday = selectedDateKey === getTodayKey();
   const isFuture = isFutureDate(selectedDateKey);
@@ -215,7 +217,9 @@ export const TodayScreen: React.FC<TodayScreenProps> = ({
   const headerHeadline = isFuture
     ? dict.habitsPlanned(scheduled.length)
     : scheduled.length === 0
-    ? dict.readyToStart
+    ? isPast
+      ? dict.noHabitsPastTitle
+      : dict.readyToStart
     : stats.pct === 100
     ? dict.allDone
     : dict.completedOf(stats.completed, stats.activeTotal);
@@ -230,7 +234,8 @@ export const TodayScreen: React.FC<TodayScreenProps> = ({
         style={[
           styles.summaryCard,
           { backgroundColor: theme.card },
-          !theme.isDark && styles.cardShadow,
+          !theme.isDark && !theme.isGlass && styles.cardShadow,
+          glassCard,
         ]}
       >
         <View style={styles.summaryTopRow}>
@@ -344,43 +349,63 @@ export const TodayScreen: React.FC<TodayScreenProps> = ({
           style={[
             styles.emptyCard,
             { backgroundColor: theme.card },
-            !theme.isDark && styles.cardShadow,
+            !theme.isDark && !theme.isGlass && styles.cardShadow,
+            glassCard,
           ]}
         >
           <Text style={[styles.emptyTitle, { color: theme.textPrimary }]}>
-            {dict.noHabits}
+            {isPast ? dict.noHabitsPastTitle : dict.noHabits}
           </Text>
           <Text style={[styles.emptySub, { color: theme.textSecondary }]}>
-            {dict.noHabitsSub}
+            {isPast ? dict.noHabitsPastSub : dict.noHabitsSub}
           </Text>
-          <View style={styles.emptyActions}>
-            <Pressable
-              onPress={onOpenCreateHabit}
-              style={({ pressed }) => [
-                styles.emptyPrimaryBtn,
-                { backgroundColor: theme.brand, opacity: pressed ? 0.85 : 1 },
-              ]}
-            >
-              <Plus size={15} color="#FFFFFF" strokeWidth={2.5} />
-              <Text style={styles.emptyPrimaryText}>{dict.createFirstCta}</Text>
-            </Pressable>
-            {onOpenHabitsLibrary && (
+          {isPast ? (
+            <View style={styles.emptyActions}>
               <Pressable
-                onPress={onOpenHabitsLibrary}
+                onPress={() => setSelectedDateKey(getTodayKey())}
                 style={({ pressed }) => [
                   styles.emptySecondaryBtn,
                   {
-                    backgroundColor: theme.surfaceSubtle,
+                    backgroundColor: theme.brandLight,
                     opacity: pressed ? 0.78 : 1,
                   },
                 ]}
               >
                 <Text style={[styles.emptySecondaryText, { color: theme.brand }]}>
-                  {dict.browseLibraryCta}
+                  {dict.jumpToday}
                 </Text>
               </Pressable>
-            )}
-          </View>
+            </View>
+          ) : (
+            <View style={styles.emptyActions}>
+              <Pressable
+                onPress={onOpenCreateHabit}
+                style={({ pressed }) => [
+                  styles.emptyPrimaryBtn,
+                  { backgroundColor: theme.brand, opacity: pressed ? 0.85 : 1 },
+                ]}
+              >
+                <Plus size={15} color="#FFFFFF" strokeWidth={2.5} />
+                <Text style={styles.emptyPrimaryText}>{dict.createFirstCta}</Text>
+              </Pressable>
+              {onOpenHabitsLibrary && (
+                <Pressable
+                  onPress={onOpenHabitsLibrary}
+                  style={({ pressed }) => [
+                    styles.emptySecondaryBtn,
+                    {
+                      backgroundColor: theme.surfaceSubtle,
+                      opacity: pressed ? 0.78 : 1,
+                    },
+                  ]}
+                >
+                  <Text style={[styles.emptySecondaryText, { color: theme.brand }]}>
+                    {dict.browseLibraryCta}
+                  </Text>
+                </Pressable>
+              )}
+            </View>
+          )}
         </View>
       ) : (
         <View>

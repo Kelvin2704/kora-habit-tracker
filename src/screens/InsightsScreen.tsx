@@ -9,13 +9,26 @@ import {
   View,
 } from 'react-native';
 import { useKora } from '../store/useKoraStore';
-import { FONTS, RADII, ThemePalette } from '../theme/tokens';
+import { FONTS, getGlassCardStyle, RADII, ThemePalette } from '../theme/tokens';
 import { getDict } from '../i18n/translations';
-import { addDays, getToday, toDateKey } from '../utils/dates';
+import {
+  addDays,
+  getToday,
+  getTodayKey,
+  getWeekdayLabels,
+  toDateKey,
+} from '../utils/dates';
 
 interface InsightsScreenProps {
   onOpenHabitDetail: (habitId: string) => void;
   onOpenDayDetail: (dateKey: string) => void;
+}
+
+interface HeatCell {
+  key: string;
+  level: 0 | 1 | 2 | 3 | 4;
+  isToday: boolean;
+  beforeTracking: boolean;
 }
 
 const AnimatedCapsuleBar: React.FC<{
@@ -87,14 +100,21 @@ export const InsightsScreen: React.FC<InsightsScreenProps> = ({
   const lang = state.settings.language;
   const dict = getDict(lang);
   const today = getToday();
+  const todayKey = getTodayKey();
   const streak = getOverallStreak();
-  const startKey = state.profile.createdAt || toDateKey(today);
+  const weekdayLabels = getWeekdayLabels(lang);
+  const glassCard = getGlassCardStyle(theme);
+
+  const earliestCreated = activeHabits.reduce((min, h) => {
+    const k = h.createdAt || state.profile.createdAt || todayKey;
+    return k < min ? k : min;
+  }, state.profile.createdAt || todayKey);
 
   let totalScheduled = 0;
   let totalCheckins = 0;
   for (let i = 29; i >= 0; i--) {
     const key = toDateKey(addDays(today, -i));
-    if (key < startKey) continue;
+    if (key < earliestCreated) continue;
     const st = getDayStats(key);
     totalScheduled += st.activeTotal;
     totalCheckins += st.completed;
@@ -113,7 +133,13 @@ export const InsightsScreen: React.FC<InsightsScreenProps> = ({
   });
   if (bestRate < 0) bestRate = 0;
 
-  const heatCells = Array.from({ length: 30 }).map((_, idx) => {
+  // Build Monday-Sunday aligned 7-column rows for last 30 days
+  const firstHeatDate = addDays(today, -29);
+  const leadingBlanks = (firstHeatDate.getDay() + 6) % 7; // Mon=0 ... Sun=6
+  const flatCells: (HeatCell | null)[] = [];
+  for (let i = 0; i < leadingBlanks; i++) flatCells.push(null);
+
+  for (let idx = 0; idx < 30; idx++) {
     const d = addDays(today, -(29 - idx));
     const key = toDateKey(d);
     const st = getDayStats(key);
@@ -124,8 +150,19 @@ export const InsightsScreen: React.FC<InsightsScreenProps> = ({
       else if (st.pct >= 70 && st.pct < 100) level = 3;
       else if (st.pct === 100) level = 4;
     }
-    return { key, level };
-  });
+    flatCells.push({
+      key,
+      level,
+      isToday: key === todayKey,
+      beforeTracking: key < earliestCreated,
+    });
+  }
+  while (flatCells.length % 7 !== 0) flatCells.push(null);
+
+  const heatRows: (HeatCell | null)[][] = [];
+  for (let i = 0; i < flatCells.length; i += 7) {
+    heatRows.push(flatCells.slice(i, i + 7));
+  }
 
   return (
     <ScrollView
@@ -147,7 +184,8 @@ export const InsightsScreen: React.FC<InsightsScreenProps> = ({
           style={[
             styles.bentoCard,
             { backgroundColor: theme.card },
-            !theme.isDark && styles.cardShadow,
+            !theme.isDark && !theme.isGlass && styles.cardShadow,
+            glassCard,
           ]}
         >
           <Text style={[styles.bentoLabel, { color: theme.textSecondary }]}>
@@ -165,7 +203,8 @@ export const InsightsScreen: React.FC<InsightsScreenProps> = ({
           style={[
             styles.bentoCard,
             { backgroundColor: theme.card },
-            !theme.isDark && styles.cardShadow,
+            !theme.isDark && !theme.isGlass && styles.cardShadow,
+            glassCard,
           ]}
         >
           <Text style={[styles.bentoLabel, { color: theme.textSecondary }]}>
@@ -180,7 +219,8 @@ export const InsightsScreen: React.FC<InsightsScreenProps> = ({
           style={[
             styles.bentoCard,
             { backgroundColor: theme.card },
-            !theme.isDark && styles.cardShadow,
+            !theme.isDark && !theme.isGlass && styles.cardShadow,
+            glassCard,
           ]}
         >
           <Text style={[styles.bentoLabel, { color: theme.textSecondary }]}>
@@ -200,7 +240,8 @@ export const InsightsScreen: React.FC<InsightsScreenProps> = ({
           style={[
             styles.bentoCard,
             { backgroundColor: theme.card },
-            !theme.isDark && styles.cardShadow,
+            !theme.isDark && !theme.isGlass && styles.cardShadow,
+            glassCard,
           ]}
         >
           <Text style={[styles.bentoLabel, { color: theme.textSecondary }]}>
@@ -225,7 +266,8 @@ export const InsightsScreen: React.FC<InsightsScreenProps> = ({
         style={[
           styles.sectionCard,
           { backgroundColor: theme.card },
-          !theme.isDark && styles.cardShadow,
+          !theme.isDark && !theme.isGlass && styles.cardShadow,
+          glassCard,
         ]}
       >
         <Text style={[styles.cardTitle, { color: theme.textPrimary }]}>
@@ -261,12 +303,13 @@ export const InsightsScreen: React.FC<InsightsScreenProps> = ({
         )}
       </View>
 
-      {/* 30-Day Monthly Consistency Heatmap */}
+      {/* 30-Day Monthly Consistency Heatmap with Weekday Header Row */}
       <View
         style={[
           styles.sectionCard,
           { backgroundColor: theme.card },
-          !theme.isDark && styles.cardShadow,
+          !theme.isDark && !theme.isGlass && styles.cardShadow,
+          glassCard,
         ]}
       >
         <View style={styles.heatHeader}>
@@ -294,19 +337,44 @@ export const InsightsScreen: React.FC<InsightsScreenProps> = ({
           </View>
         </View>
 
-        <View style={styles.heatGrid}>
-          {heatCells.map((c) => (
-            <Pressable
-              key={c.key}
-              onPress={() => onOpenDayDetail(c.key)}
-              style={({ pressed }) => [
-                styles.heatSquare,
-                {
-                  backgroundColor: theme.heat[c.level],
-                  transform: [{ scale: pressed ? 0.9 : 1 }],
-                },
-              ]}
-            />
+        {/* Weekday Header Row (T2..CN / MON..SUN) */}
+        <View style={styles.heatWeekdayRow}>
+          {weekdayLabels.map((lbl) => (
+            <Text
+              key={lbl}
+              style={[styles.heatWeekdayLabel, { color: theme.textSecondary }]}
+            >
+              {lbl}
+            </Text>
+          ))}
+        </View>
+
+        {/* Calendar-Aligned 7-Column Heatmap Rows */}
+        <View style={styles.heatRowsWrap}>
+          {heatRows.map((row, rIdx) => (
+            <View key={rIdx} style={styles.heatRow}>
+              {row.map((c, cIdx) => {
+                if (!c) {
+                  return <View key={`blank_${rIdx}_${cIdx}`} style={styles.heatBlank} />;
+                }
+                return (
+                  <Pressable
+                    key={c.key}
+                    onPress={() => onOpenDayDetail(c.key)}
+                    style={({ pressed }) => [
+                      styles.heatSquare,
+                      {
+                        backgroundColor: theme.heat[c.level],
+                        opacity: c.beforeTracking && c.level === 0 ? 0.45 : 1,
+                        borderWidth: c.isToday ? 1.5 : 0,
+                        borderColor: c.isToday ? theme.brand : 'transparent',
+                        transform: [{ scale: pressed ? 0.9 : 1 }],
+                      },
+                    ]}
+                  />
+                );
+              })}
+            </View>
           ))}
         </View>
       </View>
@@ -376,7 +444,7 @@ const styles = StyleSheet.create({
   sectionCard: {
     borderRadius: RADII.card,
     padding: 18,
-    gap: 16,
+    gap: 14,
   },
   cardShadow: {
     shadowColor: '#1C1917',
@@ -452,14 +520,32 @@ const styles = StyleSheet.create({
     height: 10,
     borderRadius: 3,
   },
-  heatGrid: {
+  heatWeekdayRow: {
     flexDirection: 'row',
-    flexWrap: 'wrap',
+    gap: 8,
+    marginTop: 2,
+  },
+  heatWeekdayLabel: {
+    flex: 1,
+    textAlign: 'center',
+    fontFamily: FONTS.bold,
+    fontSize: 10,
+    letterSpacing: 0.3,
+  },
+  heatRowsWrap: {
+    gap: 8,
+  },
+  heatRow: {
+    flexDirection: 'row',
     gap: 8,
   },
   heatSquare: {
-    width: '14.2%',
+    flex: 1,
     aspectRatio: 1,
-    borderRadius: 8,
+    borderRadius: 9,
+  },
+  heatBlank: {
+    flex: 1,
+    aspectRatio: 1,
   },
 });

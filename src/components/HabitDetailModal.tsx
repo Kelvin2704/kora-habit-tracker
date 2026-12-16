@@ -3,9 +3,17 @@ import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-nati
 import { Pencil, X } from 'lucide-react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useKora } from '../store/useKoraStore';
-import { FONTS, getPastel, RADII } from '../theme/tokens';
+import { FONTS, getGlassCardStyle, getPastel, RADII } from '../theme/tokens';
 import { getDict, getTimeOfDayLabel } from '../i18n/translations';
-import { addDays, getToday, isFutureDate, isPastDate, toDateKey } from '../utils/dates';
+import {
+  addDays,
+  getToday,
+  getTodayKey,
+  getWeekdayLabels,
+  isFutureDate,
+  isPastDate,
+  toDateKey,
+} from '../utils/dates';
 import { HabitIcon } from './HabitIcon';
 
 interface HabitDetailModalProps {
@@ -49,20 +57,37 @@ export const HabitDetailModal: React.FC<HabitDetailModalProps> = ({
   const curStreak = getHabitStreak(habit);
   const bestStreak = getHabitBestStreak(habit);
   const rate30 = getHabit30DayRate(habit);
+  const weekdayLabels = getWeekdayLabels(lang);
+  const glassCard = getGlassCardStyle(theme);
 
   const today = getToday();
-  const historyCells = Array.from({ length: 30 }).map((_, idx) => {
+  const todayKey = getTodayKey();
+  const createdKey = habit.createdAt || state.profile.createdAt || todayKey;
+
+  const firstHistoryDate = addDays(today, -29);
+  const leadingBlanks = (firstHistoryDate.getDay() + 6) % 7;
+  const flatHistory: ({ key: string; bg: string; scheduled: boolean; isToday: boolean } | null)[] = [];
+  for (let i = 0; i < leadingBlanks; i++) flatHistory.push(null);
+
+  for (let idx = 0; idx < 30; idx++) {
     const d = addDays(today, -(29 - idx));
     const key = toDateKey(d);
-    const scheduled = habit.days.includes(d.getDay());
+    const beforeCreated = key < createdKey;
+    const scheduled = !beforeCreated && habit.days.includes(d.getDay());
     const l = getLog(key, habit.id);
     let bg = theme.heat[0];
     if (!scheduled) bg = 'transparent';
     else if (l.skipped) bg = theme.amberSoft;
     else if (l.value >= habit.target) bg = theme.mint;
     else if (l.value > 0) bg = theme.heat[2];
-    return { key, bg, scheduled };
-  });
+    flatHistory.push({ key, bg, scheduled, isToday: key === todayKey });
+  }
+  while (flatHistory.length % 7 !== 0) flatHistory.push(null);
+
+  const historyRows: ({ key: string; bg: string; scheduled: boolean; isToday: boolean } | null)[][] = [];
+  for (let i = 0; i < flatHistory.length; i += 7) {
+    historyRows.push(flatHistory.slice(i, i + 7));
+  }
 
   const dayNames =
     lang === 'vi'
@@ -84,7 +109,11 @@ export const HabitDetailModal: React.FC<HabitDetailModalProps> = ({
     <Modal visible={!!habitId} transparent animationType="slide" onRequestClose={onClose}>
       <Pressable style={styles.backdrop} onPress={onClose}>
         <Pressable
-          style={[styles.sheet, { backgroundColor: theme.card }]}
+          style={[
+            styles.sheet,
+            { backgroundColor: theme.isGlass ? (theme.isDark ? 'rgba(14, 24, 34, 0.88)' : 'rgba(255, 255, 255, 0.86)') : theme.card },
+            glassCard,
+          ]}
           onPress={(e) => e.stopPropagation()}
         >
           <View style={[styles.handle, { backgroundColor: theme.surfaceHover }]} />
@@ -151,7 +180,7 @@ export const HabitDetailModal: React.FC<HabitDetailModalProps> = ({
               </View>
             </View>
 
-            {/* 30-day history */}
+            {/* 30-day history with weekday header */}
             <View style={styles.historyBlock}>
               <View style={styles.historyHeader}>
                 <Text style={[styles.historyTitle, { color: theme.textPrimary }]}>
@@ -163,24 +192,45 @@ export const HabitDetailModal: React.FC<HabitDetailModalProps> = ({
               </View>
               <View
                 style={[
-                  styles.historyGrid,
+                  styles.historyGridCard,
                   { backgroundColor: theme.surfaceSubtle },
                 ]}
               >
-                {historyCells.map((c) => (
-                  <View
-                    key={c.key}
-                    style={[
-                      styles.historyCell,
-                      {
-                        backgroundColor: c.bg,
-                        borderWidth: c.scheduled ? 0 : 1,
-                        borderStyle: 'dashed',
-                        borderColor: theme.lineMuted,
-                      },
-                    ]}
-                  />
-                ))}
+                <View style={styles.historyWeekdayRow}>
+                  {weekdayLabels.map((lbl) => (
+                    <Text
+                      key={lbl}
+                      style={[styles.historyWeekday, { color: theme.textSecondary }]}
+                    >
+                      {lbl}
+                    </Text>
+                  ))}
+                </View>
+                <View style={styles.historyRows}>
+                  {historyRows.map((row, rIdx) => (
+                    <View key={rIdx} style={styles.historyRow}>
+                      {row.map((c, cIdx) => {
+                        if (!c) {
+                          return <View key={`b_${rIdx}_${cIdx}`} style={styles.historyBlank} />;
+                        }
+                        return (
+                          <View
+                            key={c.key}
+                            style={[
+                              styles.historyCell,
+                              {
+                                backgroundColor: c.bg,
+                                borderWidth: c.isToday ? 1.5 : c.scheduled ? 0 : 1,
+                                borderStyle: c.isToday ? 'solid' : 'dashed',
+                                borderColor: c.isToday ? theme.brand : theme.lineMuted,
+                              },
+                            ]}
+                          />
+                        );
+                      })}
+                    </View>
+                  ))}
+                </View>
               </View>
             </View>
 
@@ -291,8 +341,11 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: 'rgba(0,0,0,0.45)',
     justifyContent: 'flex-end',
+    alignItems: 'center',
   },
   sheet: {
+    width: '100%',
+    maxWidth: 440,
     borderTopLeftRadius: 28,
     borderTopRightRadius: 28,
     padding: 24,
@@ -386,17 +439,37 @@ const styles = StyleSheet.create({
     fontFamily: FONTS.medium,
     fontSize: 12,
   },
-  historyGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 6,
+  historyGridCard: {
     padding: 12,
     borderRadius: 16,
+    gap: 6,
+  },
+  historyWeekdayRow: {
+    flexDirection: 'row',
+    gap: 6,
+    marginBottom: 2,
+  },
+  historyWeekday: {
+    flex: 1,
+    textAlign: 'center',
+    fontFamily: FONTS.bold,
+    fontSize: 10,
+  },
+  historyRows: {
+    gap: 6,
+  },
+  historyRow: {
+    flexDirection: 'row',
+    gap: 6,
   },
   historyCell: {
-    width: '8.3%',
+    flex: 1,
     aspectRatio: 1,
-    borderRadius: 5,
+    borderRadius: 7,
+  },
+  historyBlank: {
+    flex: 1,
+    aspectRatio: 1,
   },
   noteCard: {
     padding: 14,

@@ -222,6 +222,7 @@ export function createInitialAppState(): AppState {
     notifications: [],
     settings: {
       darkMode: false,
+      liquidGlass: false,
       hapticsEnabled: true,
       reminderTime: '08:00',
       notificationsEnabled: true,

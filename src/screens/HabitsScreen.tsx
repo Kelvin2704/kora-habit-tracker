@@ -9,7 +9,7 @@ import {
   Trash2,
 } from 'lucide-react-native';
 import { useKora } from '../store/useKoraStore';
-import { FONTS, getPastel, RADII } from '../theme/tokens';
+import { FONTS, getGlassCardStyle, getPastel, RADII } from '../theme/tokens';
 import { getDict, getTimeOfDayLabel } from '../i18n/translations';
 import { TimeOfDay } from '../types/habit';
 import { HABIT_TEMPLATES } from '../data/templates';
@@ -118,7 +118,8 @@ export const HabitsScreen: React.FC<HabitsScreenProps> = ({
                       backgroundColor: active ? theme.card : theme.surfaceSubtle,
                       opacity: pressed ? 0.78 : 1,
                     },
-                    active && !theme.isDark && styles.softShadow,
+                    active && !theme.isDark && !theme.isGlass && styles.softShadow,
+              getGlassCardStyle(theme),
                   ]}
                 >
                   <Text
@@ -140,7 +141,8 @@ export const HabitsScreen: React.FC<HabitsScreenProps> = ({
               style={[
                 styles.emptyCard,
                 { backgroundColor: theme.card },
-                !theme.isDark && styles.softShadow,
+                !theme.isDark && !theme.isGlass && styles.softShadow,
+              getGlassCardStyle(theme),
               ]}
             >
               <Text style={[styles.emptyTitle, { color: theme.textPrimary }]}>
@@ -185,7 +187,8 @@ export const HabitsScreen: React.FC<HabitsScreenProps> = ({
                         backgroundColor: theme.card,
                         opacity: pressed ? 0.88 : 1,
                       },
-                      !theme.isDark && styles.softShadow,
+                      !theme.isDark && !theme.isGlass && styles.softShadow,
+              getGlassCardStyle(theme),
                     ]}
                   >
                     <View
@@ -297,7 +300,8 @@ export const HabitsScreen: React.FC<HabitsScreenProps> = ({
                     style={[
                       styles.tplCard,
                       { backgroundColor: theme.card },
-                      !theme.isDark && styles.softShadow,
+                      !theme.isDark && !theme.isGlass && styles.softShadow,
+              getGlassCardStyle(theme),
                     ]}
                   >
                     <View

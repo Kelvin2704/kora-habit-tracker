@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { ChevronDown, ChevronLeft, ChevronRight } from 'lucide-react-native';
 import { useKora } from '../store/useKoraStore';
-import { FONTS, RADII } from '../theme/tokens';
+import { FONTS, getGlassCardStyle, RADII } from '../theme/tokens';
 import { getDict } from '../i18n/translations';
 import {
   addDays,
@@ -121,7 +121,8 @@ export const CalendarHeader: React.FC = () => {
         style={[
           styles.monthCard,
           { backgroundColor: theme.card },
-          !theme.isDark && styles.cardShadow,
+          !theme.isDark && !theme.isGlass && styles.cardShadow,
+          getGlassCardStyle(theme),
         ]}
       >
         <View style={styles.weekRow}>
@@ -209,13 +210,21 @@ export const CalendarHeader: React.FC = () => {
           )}
           <Pressable
             onPress={() => handleShift(-1)}
-            style={[styles.arrowBtn, { backgroundColor: theme.surfaceSubtle }]}
+            style={[
+              styles.arrowBtn,
+              { backgroundColor: theme.surfaceSubtle },
+              theme.isGlass && { borderWidth: 1, borderColor: theme.glassBorder },
+            ]}
           >
             <ChevronLeft size={15} color={theme.textSecondary} strokeWidth={2.4} />
           </Pressable>
           <Pressable
             onPress={() => handleShift(1)}
-            style={[styles.arrowBtn, { backgroundColor: theme.surfaceSubtle }]}
+            style={[
+              styles.arrowBtn,
+              { backgroundColor: theme.surfaceSubtle },
+              theme.isGlass && { borderWidth: 1, borderColor: theme.glassBorder },
+            ]}
           >
             <ChevronRight size={15} color={theme.textSecondary} strokeWidth={2.4} />
           </Pressable>
@@ -251,12 +260,13 @@ export const CalendarHeader: React.FC = () => {
                     {
                       backgroundColor: isSelected ? theme.brand : theme.card,
                     },
+                    !isSelected && getGlassCardStyle(theme),
                     !isSelected &&
                       isTodayCell && {
                         borderWidth: 1.5,
                         borderColor: theme.brand,
                       },
-                    !theme.isDark && styles.circleShadow,
+                    !theme.isDark && !theme.isGlass && styles.circleShadow,
                   ]}
                 >
                   <Text

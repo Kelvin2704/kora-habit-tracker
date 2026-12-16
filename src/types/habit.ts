@@ -90,6 +90,7 @@ export interface AppNotification {
 
 export interface AppSettings {
   darkMode: boolean;
+  liquidGlass: boolean;
   hapticsEnabled: boolean;
   reminderTime: string;
   notificationsEnabled: boolean;

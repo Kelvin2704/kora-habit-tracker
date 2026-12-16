@@ -15,7 +15,7 @@ import {
 } from '../types/habit';
 import { createInitialAppState, templateToHabit } from '../data/templates';
 import { koraRepository } from '../storage/koraRepository';
-import { DARK_THEME, LIGHT_THEME, ThemePalette } from '../theme/tokens';
+import { getThemePalette, ThemePalette } from '../theme/tokens';
 import { getDict } from '../i18n/translations';
 import {
   addDays,
@@ -71,6 +71,7 @@ interface KoraContextValue {
   markAllNotificationsRead: () => void;
   clearNotifications: () => void;
   toggleTheme: () => void;
+  toggleLiquidGlass: () => void;
   toggleHaptics: () => void;
   setLanguage: (lang: Language) => void;
   setReminderTime: (time: string) => void;
@@ -81,14 +82,26 @@ interface KoraContextValue {
 
 const KoraContext = createContext<KoraContextValue | null>(null);
 
-function isHabitActiveOnDate(habit: Habit, dateKey: string): boolean {
+function getHabitCreatedKey(habit: Habit, fallback?: string): string {
+  return habit.createdAt || fallback || getTodayKey();
+}
+
+function isHabitActiveOnDate(
+  habit: Habit,
+  dateKey: string,
+  fallbackCreatedAt?: string
+): boolean {
   if (habit.archived) return false;
+  const createdKey = getHabitCreatedKey(habit, fallbackCreatedAt);
+  if (dateKey < createdKey) return false;
   const dow = parseDateKey(dateKey).getDay();
   return habit.days.includes(dow);
 }
 
 function computeDayStats(state: AppState, dateKey: string): DayStats {
-  const scheduled = state.habits.filter((h) => isHabitActiveOnDate(h, dateKey));
+  const scheduled = state.habits.filter((h) =>
+    isHabitActiveOnDate(h, dateKey, state.profile.createdAt)
+  );
   let completed = 0;
   let skipped = 0;
   scheduled.forEach((h) => {
@@ -109,13 +122,20 @@ function computeDayStats(state: AppState, dateKey: string): DayStats {
 function computeOverallStreak(state: AppState): number {
   const today = getToday();
   const todayKey = toDateKey(today);
-  const todayStats = computeDayStats(state, todayKey);
-  if (state.habits.filter((h) => !h.archived).length === 0) return 0;
+  const active = state.habits.filter((h) => !h.archived);
+  if (active.length === 0) return 0;
 
+  const earliestCreated = active.reduce((min, h) => {
+    const k = getHabitCreatedKey(h, state.profile.createdAt);
+    return k < min ? k : min;
+  }, todayKey);
+
+  const todayStats = computeDayStats(state, todayKey);
   const startOffset = todayStats.pct >= 80 && todayStats.total > 0 ? 0 : 1;
   let streak = 0;
   for (let i = startOffset; i < 60; i++) {
     const key = toDateKey(addDays(today, -i));
+    if (key < earliestCreated) break;
     const stats = computeDayStats(state, key);
     if (stats.total === 0) continue;
     if (stats.pct >= 60 && stats.completed > 0) streak++;
@@ -127,14 +147,17 @@ function computeOverallStreak(state: AppState): number {
 function computeHabitStreak(state: AppState, habit: Habit): number {
   const today = getToday();
   const todayKey = toDateKey(today);
+  const createdKey = getHabitCreatedKey(habit, state.profile.createdAt);
   const todayLog = state.logs[todayKey]?.[habit.id] ?? { value: 0, skipped: false };
   const startOffset =
     (!todayLog.skipped && todayLog.value >= habit.target) || todayLog.skipped ? 0 : 1;
   let streak = 0;
   for (let i = startOffset; i < 60; i++) {
     const d = addDays(today, -i);
+    const key = toDateKey(d);
+    if (key < createdKey) break;
     if (!habit.days.includes(d.getDay())) continue;
-    const log = state.logs[toDateKey(d)]?.[habit.id] ?? { value: 0, skipped: false };
+    const log = state.logs[key]?.[habit.id] ?? { value: 0, skipped: false };
     if ((!log.skipped && log.value >= habit.target) || log.skipped) streak++;
     else break;
   }
@@ -231,12 +254,11 @@ export const KoraProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const getScheduledHabitsForDate = useCallback(
     (dateKey: string) => {
-      const dow = parseDateKey(dateKey).getDay();
       return state.habits
-        .filter((h) => !h.archived && h.days.includes(dow))
+        .filter((h) => isHabitActiveOnDate(h, dateKey, state.profile.createdAt))
         .sort((a, b) => (a.time || '08:00').localeCompare(b.time || '08:00'));
     },
-    [state.habits]
+    [state.habits, state.profile.createdAt]
   );
 
   const getLog = useCallback(
@@ -265,12 +287,15 @@ export const KoraProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const getHabitBestStreak = useCallback(
     (habit: Habit) => {
       const today = getToday();
+      const createdKey = getHabitCreatedKey(habit, state.profile.createdAt);
       let best = 0;
       let cur = 0;
       for (let i = 29; i >= 0; i--) {
         const d = addDays(today, -i);
+        const key = toDateKey(d);
+        if (key < createdKey) continue;
         if (!habit.days.includes(d.getDay())) continue;
-        const log = state.logs[toDateKey(d)]?.[habit.id] ?? { value: 0, skipped: false };
+        const log = state.logs[key]?.[habit.id] ?? { value: 0, skipped: false };
         if ((!log.skipped && log.value >= habit.target) || log.skipped) {
           cur++;
           if (cur > best) best = cur;
@@ -668,6 +693,14 @@ export const KoraProvider: React.FC<{ children: React.ReactNode }> = ({ children
     triggerHaptic('light');
   }, [state, persist, triggerHaptic]);
 
+  const toggleLiquidGlass = useCallback(() => {
+    persist({
+      ...state,
+      settings: { ...state.settings, liquidGlass: !state.settings.liquidGlass },
+    });
+    triggerHaptic('light');
+  }, [state, persist, triggerHaptic]);
+
   const toggleHaptics = useCallback(() => {
     const next = !state.settings.hapticsEnabled;
     persist({
@@ -718,20 +751,29 @@ export const KoraProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const clearAllData = useCallback(() => {
     const lang = state.settings.language;
     const dark = state.settings.darkMode;
+    const glass = state.settings.liquidGlass;
     const dict = getDict(lang);
     koraRepository.clear();
     const fresh = createInitialAppState();
     fresh.settings.language = lang;
     fresh.settings.darkMode = dark;
+    fresh.settings.liquidGlass = glass;
     persist(fresh);
     setSelectedDateKey(getTodayKey());
     triggerHaptic('light');
     showToast(dict.toastCleared);
-  }, [state.settings.language, state.settings.darkMode, persist, showToast, triggerHaptic]);
+  }, [
+    state.settings.language,
+    state.settings.darkMode,
+    state.settings.liquidGlass,
+    persist,
+    showToast,
+    triggerHaptic,
+  ]);
 
   const theme = useMemo(
-    () => (state.settings.darkMode ? DARK_THEME : LIGHT_THEME),
-    [state.settings.darkMode]
+    () => getThemePalette(state.settings.darkMode, state.settings.liquidGlass),
+    [state.settings.darkMode, state.settings.liquidGlass]
   );
 
   const value = useMemo<KoraContextValue>(
@@ -771,6 +813,7 @@ export const KoraProvider: React.FC<{ children: React.ReactNode }> = ({ children
       markAllNotificationsRead,
       clearNotifications,
       toggleTheme,
+      toggleLiquidGlass,
       toggleHaptics,
       setLanguage,
       setReminderTime,
@@ -813,6 +856,7 @@ export const KoraProvider: React.FC<{ children: React.ReactNode }> = ({ children
       markAllNotificationsRead,
       clearNotifications,
       toggleTheme,
+      toggleLiquidGlass,
       toggleHaptics,
       setLanguage,
       setReminderTime,

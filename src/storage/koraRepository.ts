@@ -9,14 +9,25 @@ function normalizeState(raw: Partial<AppState> | null | undefined): AppState {
   const base = createInitialAppState();
   if (!raw || typeof raw !== 'object') return base;
 
+  const profileCreatedAt =
+    typeof raw.profile?.createdAt === 'string'
+      ? raw.profile.createdAt
+      : getTodayKey();
+
   const habits = Array.isArray(raw.habits)
-    ? raw.habits.filter(
-        (h) =>
-          h &&
-          typeof h.id === 'string' &&
-          typeof h.name === 'string' &&
-          Array.isArray(h.days)
-      )
+    ? raw.habits
+        .filter(
+          (h) =>
+            h &&
+            typeof h.id === 'string' &&
+            typeof h.name === 'string' &&
+            Array.isArray(h.days)
+        )
+        .map((h) => ({
+          ...h,
+          createdAt:
+            typeof h.createdAt === 'string' ? h.createdAt : profileCreatedAt,
+        }))
     : [];
 
   const logs =
@@ -36,16 +47,14 @@ function normalizeState(raw: Partial<AppState> | null | undefined): AppState {
       name: typeof raw.profile?.name === 'string' ? raw.profile.name : '',
       focusGoal: raw.profile?.focusGoal ?? 'balance',
       onboardingCompleted: Boolean(raw.profile?.onboardingCompleted),
-      createdAt:
-        typeof raw.profile?.createdAt === 'string'
-          ? raw.profile.createdAt
-          : getTodayKey(),
+      createdAt: profileCreatedAt,
     },
     habits,
     logs,
     notifications,
     settings: {
       darkMode: raw.settings?.darkMode ?? false,
+      liquidGlass: raw.settings?.liquidGlass ?? false,
       hapticsEnabled: raw.settings?.hapticsEnabled ?? true,
       reminderTime:
         typeof raw.settings?.reminderTime === 'string'

@@ -20,7 +20,7 @@ import {
   X,
 } from 'lucide-react-native';
 import { useKora } from '../store/useKoraStore';
-import { FONTS, RADII } from '../theme/tokens';
+import { FONTS, getGlassCardStyle, RADII } from '../theme/tokens';
 import { getDict, getFocusGoalLabel } from '../i18n/translations';
 import { SegmentedControl } from '../components/SegmentedControl';
 import { KoraLogo } from '../components/KoraLogo';
@@ -34,6 +34,7 @@ export const SettingsScreen: React.FC = () => {
     theme,
     updateProfile,
     toggleTheme,
+    toggleLiquidGlass,
     toggleHaptics,
     setLanguage,
     setReminderTime,
@@ -46,6 +47,7 @@ export const SettingsScreen: React.FC = () => {
 
   const lang = state.settings.language;
   const dict = getDict(lang);
+  const glassCard = getGlassCardStyle(theme);
 
   const [nameDraft, setNameDraft] = useState(state.profile.name);
   const [goalDraft, setGoalDraft] = useState<FocusGoal>(state.profile.focusGoal);
@@ -134,7 +136,8 @@ export const SettingsScreen: React.FC = () => {
           styles.card,
           styles.sectionPad,
           { backgroundColor: theme.card },
-          !theme.isDark && styles.cardShadow,
+          !theme.isDark && !theme.isGlass && styles.cardShadow,
+          glassCard,
         ]}
       >
         <View style={styles.profileHeadRow}>
@@ -225,7 +228,8 @@ export const SettingsScreen: React.FC = () => {
         style={[
           styles.card,
           { backgroundColor: theme.card },
-          !theme.isDark && styles.cardShadow,
+          !theme.isDark && !theme.isGlass && styles.cardShadow,
+          glassCard,
         ]}
       >
         {/* Language Switcher */}
@@ -267,6 +271,26 @@ export const SettingsScreen: React.FC = () => {
           <Switch
             value={state.settings.darkMode}
             onValueChange={toggleTheme}
+            trackColor={{ false: theme.surfaceHover, true: theme.brand }}
+            thumbColor="#FFFFFF"
+          />
+        </View>
+
+        <View style={[styles.divider, { backgroundColor: theme.surfaceSubtle }]} />
+
+        {/* Liquid Glass UI Option */}
+        <View style={styles.row}>
+          <View style={styles.rowText}>
+            <Text style={[styles.rowTitle, { color: theme.textPrimary }]}>
+              {dict.liquidGlass}
+            </Text>
+            <Text style={[styles.rowSub, { color: theme.textSecondary }]}>
+              {dict.liquidGlassSub}
+            </Text>
+          </View>
+          <Switch
+            value={state.settings.liquidGlass}
+            onValueChange={toggleLiquidGlass}
             trackColor={{ false: theme.surfaceHover, true: theme.brand }}
             thumbColor="#FFFFFF"
           />
@@ -327,7 +351,8 @@ export const SettingsScreen: React.FC = () => {
           styles.card,
           styles.sectionPad,
           { backgroundColor: theme.card },
-          !theme.isDark && styles.cardShadow,
+          !theme.isDark && !theme.isGlass && styles.cardShadow,
+          glassCard,
         ]}
       >
         <Text style={[styles.sectionLabel, { color: theme.textSecondary }]}>
@@ -445,7 +470,8 @@ export const SettingsScreen: React.FC = () => {
           styles.card,
           styles.aboutCard,
           { backgroundColor: theme.card },
-          !theme.isDark && styles.cardShadow,
+          !theme.isDark && !theme.isGlass && styles.cardShadow,
+          glassCard,
         ]}
       >
         <KoraLogo size={36} />
