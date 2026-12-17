@@ -5,7 +5,6 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
-  Switch,
   Text,
   TextInput,
   View,
@@ -24,6 +23,7 @@ import { FONTS, getGlassCardStyle, RADII } from '../theme/tokens';
 import { getDict, getFocusGoalLabel } from '../i18n/translations';
 import { SegmentedControl } from '../components/SegmentedControl';
 import { KoraLogo } from '../components/KoraLogo';
+import { KoraSwitch } from '../components/KoraSwitch';
 import { FocusGoal, Language } from '../types/habit';
 
 const FOCUS_GOALS: FocusGoal[] = ['health', 'focus', 'mindfulness', 'balance'];
@@ -203,10 +203,12 @@ export const SettingsScreen: React.FC = () => {
                     styles.goalChip,
                     {
                       backgroundColor: active
-                        ? theme.brandLight
+                        ? theme.isDark
+                          ? theme.card
+                          : '#FFFFFF'
                         : theme.surfaceSubtle,
                       borderColor: active ? theme.brand : 'transparent',
-                      borderWidth: 1,
+                      borderWidth: 1.5,
                       opacity: pressed ? 0.75 : 1,
                     },
                   ]}
@@ -271,11 +273,10 @@ export const SettingsScreen: React.FC = () => {
               {dict.darkModeSub}
             </Text>
           </View>
-          <Switch
+          <KoraSwitch
+            theme={theme}
             value={state.settings.darkMode}
             onValueChange={toggleTheme}
-            trackColor={{ false: theme.surfaceHover, true: theme.brand }}
-            thumbColor="#FFFFFF"
           />
         </View>
 
@@ -291,11 +292,10 @@ export const SettingsScreen: React.FC = () => {
               {dict.liquidGlassSub}
             </Text>
           </View>
-          <Switch
+          <KoraSwitch
+            theme={theme}
             value={state.settings.liquidGlass}
             onValueChange={toggleLiquidGlass}
-            trackColor={{ false: theme.surfaceHover, true: theme.brand }}
-            thumbColor="#FFFFFF"
           />
         </View>
 
@@ -311,11 +311,10 @@ export const SettingsScreen: React.FC = () => {
               {dict.hapticsSub}
             </Text>
           </View>
-          <Switch
+          <KoraSwitch
+            theme={theme}
             value={state.settings.hapticsEnabled}
             onValueChange={toggleHaptics}
-            trackColor={{ false: theme.surfaceHover, true: theme.brand }}
-            thumbColor="#FFFFFF"
           />
         </View>
 
@@ -348,11 +347,10 @@ export const SettingsScreen: React.FC = () => {
                 {dict.testReminderBtn}
               </Text>
             </Pressable>
-            <Switch
+            <KoraSwitch
+              theme={theme}
               value={state.settings.notificationsEnabled}
               onValueChange={toggleNotifications}
-              trackColor={{ false: theme.surfaceHover, true: theme.brand }}
-              thumbColor="#FFFFFF"
             />
           </View>
         </View>

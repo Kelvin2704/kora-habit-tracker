@@ -6,7 +6,6 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
-  Switch,
   Text,
   TextInput,
   View,
@@ -19,6 +18,7 @@ import { getDict } from '../i18n/translations';
 import { GoalType, HabitIconName, PastelId, TimeOfDay } from '../types/habit';
 import { generateEvenSlots } from '../utils/schedule';
 import { HABIT_ICON_LIST, HabitIcon } from './HabitIcon';
+import { KoraSwitch } from './KoraSwitch';
 import { SegmentedControl } from './SegmentedControl';
 
 interface HabitEditorModalProps {
@@ -37,6 +37,12 @@ const DAY_ORDER = [
   { idx: 0, label: 'S' },
 ];
 
+const TIME_PRESETS = {
+  Morning: { defaultTime: '08:00', options: ['07:00', '08:00', '09:30'] },
+  Afternoon: { defaultTime: '15:00', options: ['13:00', '15:00', '17:00'] },
+  Evening: { defaultTime: '20:00', options: ['18:30', '20:00', '21:30'] },
+} as const;
+
 export const HabitEditorModal: React.FC<HabitEditorModalProps> = ({
   visible,
   editHabitId,
@@ -53,7 +59,8 @@ export const HabitEditorModal: React.FC<HabitEditorModalProps> = ({
   const [target, setTarget] = useState('4');
   const [unit, setUnit] = useState('glasses');
   const [timeOfDay, setTimeOfDay] = useState<TimeOfDay>('Anytime');
-  const [time, setTime] = useState('08:00');
+  const [draftTimes, setDraftTimes] = useState<Partial<Record<TimeOfDay, string>>>({});
+  const [focusedTimeControl, setFocusedTimeControl] = useState<string | null>(null);
   const [duration, setDuration] = useState('15');
   const [note, setNote] = useState('');
   const [days, setDays] = useState<number[]>([0, 1, 2, 3, 4, 5, 6]);
@@ -64,11 +71,13 @@ export const HabitEditorModal: React.FC<HabitEditorModalProps> = ({
   const [windowStart, setWindowStart] = useState('08:00');
   const [windowEnd, setWindowEnd] = useState('20:30');
   const [splitCount, setSplitCount] = useState('3');
+  const [counterSlotCount, setCounterSlotCount] = useState('');
   const [reminderEnabled, setReminderEnabled] = useState(true);
 
   useEffect(() => {
     if (!visible) return;
     setPickerOpen(false);
+    setFocusedTimeControl(null);
     if (editHabitId) {
       const h = state.habits.find((x) => x.id === editHabitId);
       if (h) {
@@ -79,7 +88,7 @@ export const HabitEditorModal: React.FC<HabitEditorModalProps> = ({
         setTarget(String(h.target));
         setUnit(h.unit);
         setTimeOfDay(h.timeOfDay);
-        setTime(h.time || '08:00');
+        setDraftTimes(h.time ? { [h.timeOfDay]: h.time } : {});
         setDuration(String(h.duration || 15));
         setNote(h.note || '');
         setDays([...h.days]);
@@ -88,12 +97,9 @@ export const HabitEditorModal: React.FC<HabitEditorModalProps> = ({
         );
         setWindowStart(h.activeWindowStart || '08:00');
         setWindowEnd(h.activeWindowEnd || '20:30');
-        setSplitCount(
-          String(
-            h.reminderSlots?.length ||
-              (h.type === 'counter' ? Math.max(2, h.target) : 3)
-          )
-        );
+        setSplitCount(String(h.type === 'checkin' ? h.reminderSlots?.length || 3 : 3));
+        const counterCount = h.type === 'counter' ? h.reminderSlots?.length : undefined;
+        setCounterSlotCount(counterCount && counterCount !== Math.min(10, h.target) ? String(counterCount) : '');
         setReminderEnabled(h.reminderEnabled !== false);
         return;
       }
@@ -105,7 +111,7 @@ export const HabitEditorModal: React.FC<HabitEditorModalProps> = ({
     setTarget('4');
     setUnit(lang === 'vi' ? 'ly' : 'glasses');
     setTimeOfDay('Anytime');
-    setTime('08:00');
+    setDraftTimes({});
     setDuration('15');
     setNote('');
     setDays([0, 1, 2, 3, 4, 5, 6]);
@@ -113,17 +119,25 @@ export const HabitEditorModal: React.FC<HabitEditorModalProps> = ({
     setWindowStart('08:00');
     setWindowEnd('20:30');
     setSplitCount('3');
+    setCounterSlotCount('');
     setReminderEnabled(true);
   }, [visible, editHabitId, state.habits, lang]);
 
+  const presets = timeOfDay === 'Anytime' ? null : TIME_PRESETS[timeOfDay];
+  const defaultTime = presets?.defaultTime ?? '08:00';
+  const time = draftTimes[timeOfDay] ?? defaultTime;
+  const updateDraftTime = (value: string) =>
+    setDraftTimes((current) => ({ ...current, [timeOfDay]: value }));
+
+  const counterMaxSlots = Math.max(1, Math.min(10, parseInt(target, 10) || 1));
   const previewSlots = useMemo(() => {
     if (timeOfDay !== 'Anytime' || !distributeEvenly) return [];
     const desiredCount =
       type === 'counter'
-        ? Math.max(2, Math.min(10, parseInt(target, 10) || 4))
+        ? Math.max(1, Math.min(counterMaxSlots, parseInt(counterSlotCount, 10) || counterMaxSlots))
         : Math.max(2, Math.min(8, parseInt(splitCount, 10) || 3));
     return generateEvenSlots(desiredCount, windowStart, windowEnd);
-  }, [timeOfDay, distributeEvenly, type, target, splitCount, windowStart, windowEnd]);
+  }, [timeOfDay, distributeEvenly, type, counterMaxSlots, counterSlotCount, splitCount, windowStart, windowEnd]);
 
   const toggleDay = (dayIdx: number) => {
     if (days.includes(dayIdx)) {
@@ -151,7 +165,7 @@ export const HabitEditorModal: React.FC<HabitEditorModalProps> = ({
       target: parsedTarget,
       unit: parsedUnit,
       timeOfDay,
-      time: isSplit ? previewSlots[0] || windowStart : time.trim() || '08:00',
+      time: isSplit ? previewSlots[0] || windowStart : time.trim() || defaultTime,
       duration: parsedDuration,
       note: note.trim(),
       days,
@@ -293,11 +307,12 @@ export const HabitEditorModal: React.FC<HabitEditorModalProps> = ({
 
             {type === 'counter' && (
               <View style={styles.twoCol}>
-                <View style={{ flex: 1 }}>
-                  <Text style={[styles.subLabel, { color: theme.textSecondary }]}>
-                    {dict.lblTarget}
+                <View style={[styles.field, styles.fieldColumn]}>
+                  <Text style={[styles.label, { color: theme.textSecondary }]}>
+                    {dict.lblTarget.toUpperCase()}
                   </Text>
                   <TextInput
+                    accessibilityLabel={dict.lblTarget}
                     value={target}
                     onChangeText={setTarget}
                     keyboardType="number-pad"
@@ -310,11 +325,12 @@ export const HabitEditorModal: React.FC<HabitEditorModalProps> = ({
                     ]}
                   />
                 </View>
-                <View style={{ flex: 1 }}>
-                  <Text style={[styles.subLabel, { color: theme.textSecondary }]}>
-                    {dict.lblUnit}
+                <View style={[styles.field, styles.fieldColumn]}>
+                  <Text style={[styles.label, { color: theme.textSecondary }]}>
+                    {dict.lblUnit.toUpperCase()}
                   </Text>
                   <TextInput
+                    accessibilityLabel={dict.lblUnit}
                     value={unit}
                     onChangeText={setUnit}
                     maxLength={16}
@@ -348,7 +364,7 @@ export const HabitEditorModal: React.FC<HabitEditorModalProps> = ({
               />
             </View>
 
-            {timeOfDay === 'Anytime' ? (
+            {!presets ? (
               <View
                 style={[
                   styles.splitCard,
@@ -364,11 +380,10 @@ export const HabitEditorModal: React.FC<HabitEditorModalProps> = ({
                       {dict.lblDistributeSub}
                     </Text>
                   </View>
-                  <Switch
+                  <KoraSwitch
+                    theme={theme}
                     value={distributeEvenly}
                     onValueChange={setDistributeEvenly}
-                    trackColor={{ false: theme.surfaceHover, true: theme.brand }}
-                    thumbColor="#FFFFFF"
                   />
                 </View>
 
@@ -413,14 +428,16 @@ export const HabitEditorModal: React.FC<HabitEditorModalProps> = ({
                           ]}
                         />
                       </View>
-                      {type === 'checkin' && (
-                        <View style={{ width: 84 }}>
+                        <View style={{ width: 88 }}>
                           <Text style={[styles.subLabel, { color: theme.textSecondary }]}>
                             {dict.lblSlotCount}
                           </Text>
                           <TextInput
-                            value={splitCount}
-                            onChangeText={setSplitCount}
+                            accessibilityLabel={dict.lblSlotCount}
+                            value={type === 'counter' ? counterSlotCount : splitCount}
+                            onChangeText={type === 'counter' ? setCounterSlotCount : setSplitCount}
+                            placeholder={String(counterMaxSlots)}
+                            placeholderTextColor={theme.textSecondary}
                             keyboardType="number-pad"
                             maxLength={2}
                             style={[
@@ -433,7 +450,6 @@ export const HabitEditorModal: React.FC<HabitEditorModalProps> = ({
                             ]}
                           />
                         </View>
-                      )}
                     </View>
 
                     {previewSlots.length > 0 && (
@@ -442,7 +458,7 @@ export const HabitEditorModal: React.FC<HabitEditorModalProps> = ({
                           {dict.lblPreviewSlots} ({previewSlots.length})
                         </Text>
                         <View style={styles.previewChipsWrap}>
-                          {previewSlots.map((slot) => (
+                          {previewSlots.map((slot, index) => (
                             <View
                               key={slot}
                               style={[
@@ -458,6 +474,10 @@ export const HabitEditorModal: React.FC<HabitEditorModalProps> = ({
                                 ]}
                               >
                                 {slot}
+                                {type === 'counter' && ` · ${
+                                  Math.floor(Math.max(1, parseInt(target, 10) || 1) / previewSlots.length) +
+                                  (index < Math.max(1, parseInt(target, 10) || 1) % previewSlots.length ? 1 : 0)
+                                } ${unit.trim() || '×'}`}
                               </Text>
                             </View>
                           ))}
@@ -468,42 +488,89 @@ export const HabitEditorModal: React.FC<HabitEditorModalProps> = ({
                 )}
               </View>
             ) : (
-              <View style={styles.twoCol}>
-                <View style={{ flex: 1 }}>
-                  <Text style={[styles.label, { color: theme.textSecondary }]}>
-                    {dict.lblTime.toUpperCase()}
-                  </Text>
-                  <TextInput
-                    value={time}
-                    onChangeText={setTime}
-                    placeholder="08:00"
-                    maxLength={5}
-                    placeholderTextColor={theme.textSecondary}
-                    style={[
-                      styles.input,
-                      {
-                        backgroundColor: theme.surfaceSubtle,
-                        color: theme.textPrimary,
-                      },
-                    ]}
-                  />
+              <View style={styles.timedFields}>
+                <View style={styles.twoCol}>
+                  <View style={[styles.field, styles.fieldColumn]}>
+                    <Text style={[styles.label, { color: theme.textSecondary }]}>
+                      {dict.lblTime.toUpperCase()}
+                    </Text>
+                    <TextInput
+                      accessibilityLabel={dict.lblTime}
+                      value={time}
+                      onChangeText={updateDraftTime}
+                      onFocus={() => setFocusedTimeControl('input')}
+                      onBlur={() => setFocusedTimeControl(null)}
+                      placeholder={defaultTime}
+                      maxLength={5}
+                      placeholderTextColor={theme.textSecondary}
+                      style={[
+                        styles.input,
+                        styles.timeControl,
+                        {
+                          backgroundColor: theme.surfaceSubtle,
+                          color: theme.textPrimary,
+                          borderColor: focusedTimeControl === 'input' ? theme.brand : 'transparent',
+                        },
+                      ]}
+                    />
+                  </View>
+                  <View style={[styles.field, styles.fieldColumn]}>
+                    <Text style={[styles.label, { color: theme.textSecondary }]}>
+                      {dict.lblDuration.toUpperCase()}
+                    </Text>
+                    <TextInput
+                      accessibilityLabel={dict.lblDuration}
+                      value={duration}
+                      onChangeText={setDuration}
+                      keyboardType="number-pad"
+                      style={[
+                        styles.input,
+                        {
+                          backgroundColor: theme.surfaceSubtle,
+                          color: theme.textPrimary,
+                        },
+                      ]}
+                    />
+                  </View>
                 </View>
-                <View style={{ flex: 1 }}>
+                <View style={styles.field}>
                   <Text style={[styles.label, { color: theme.textSecondary }]}>
-                    {dict.lblDuration.toUpperCase()}
+                    {dict.suggestedHabitTimes.toUpperCase()}
                   </Text>
-                  <TextInput
-                    value={duration}
-                    onChangeText={setDuration}
-                    keyboardType="number-pad"
-                    style={[
-                      styles.input,
-                      {
-                        backgroundColor: theme.surfaceSubtle,
-                        color: theme.textPrimary,
-                      },
-                    ]}
-                  />
+                  <View style={styles.previewChipsWrap}>
+                    {presets.options.map((option) => {
+                      const selected = time.trim() === option;
+                      return (
+                        <Pressable
+                          key={option}
+                          accessibilityRole="button"
+                          aria-pressed={selected}
+                          accessibilityLabel={`${dict.lblTime}: ${option}`}
+                          onFocus={() => setFocusedTimeControl(option)}
+                          onBlur={() => setFocusedTimeControl(null)}
+                          onPress={() => updateDraftTime(option)}
+                          style={({ pressed }) => [
+                            styles.previewChip,
+                            styles.timePreset,
+                            {
+                              backgroundColor: selected
+                                ? theme.isDark
+                                  ? theme.card
+                                  : '#FFFFFF'
+                                : pressed
+                                ? theme.surfaceHover
+                                : theme.surfaceSubtle,
+                              borderColor: selected || focusedTimeControl === option ? theme.brand : 'transparent',
+                            },
+                          ]}
+                        >
+                          <Text style={[styles.timePresetText, { color: selected ? theme.brand : theme.textPrimary }]}>
+                            {option}
+                          </Text>
+                        </Pressable>
+                      );
+                    })}
+                  </View>
                 </View>
               </View>
             )}
@@ -527,11 +594,10 @@ export const HabitEditorModal: React.FC<HabitEditorModalProps> = ({
                     </Text>
                   </View>
                 </View>
-                <Switch
+                <KoraSwitch
+                  theme={theme}
                   value={reminderEnabled}
                   onValueChange={setReminderEnabled}
-                  trackColor={{ false: theme.surfaceHover, true: theme.brand }}
-                  thumbColor="#FFFFFF"
                 />
               </View>
             )}
@@ -748,12 +814,36 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     gap: 12,
   },
+  timedFields: {
+    gap: 10,
+  },
+  fieldColumn: {
+    flex: 1,
+    minWidth: 0,
+  },
   input: {
     borderRadius: RADII.input,
     paddingHorizontal: 14,
     paddingVertical: 11,
     fontFamily: FONTS.medium,
     fontSize: 14,
+  },
+  timeControl: {
+    borderWidth: 2,
+    minHeight: 44,
+    paddingVertical: 9,
+    fontVariant: ['tabular-nums'],
+  },
+  timePreset: {
+    minHeight: 44,
+    minWidth: 64,
+    justifyContent: 'center',
+    borderWidth: 2,
+  },
+  timePresetText: {
+    fontFamily: FONTS.semiBold,
+    fontSize: 14,
+    fontVariant: ['tabular-nums'],
   },
   freqHeader: {
     flexDirection: 'row',

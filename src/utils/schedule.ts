@@ -1,5 +1,5 @@
 import { Platform } from 'react-native';
-import { Habit, LogsByDate } from '../types/habit';
+import { Habit, HabitLog, LogsByDate } from '../types/habit';
 
 export function parseHHMM(str: string | undefined, fallbackMins: number): number {
   if (!str) return fallbackMins;
@@ -66,13 +66,79 @@ export function getAnytimeSplitSlots(habit: Habit): string[] {
   return [];
 }
 
+export interface HabitSlot {
+  time: string;
+  target: number;
+}
+
+export function getHabitLockedUntil(habit: Habit, now: string, slotTime?: string): string | null {
+  const time = slotTime ?? (habit.timeOfDay === 'Anytime' ? null : habit.time || '08:00');
+  return time && parseHHMM(now, 0) < parseHHMM(time, 8 * 60) ? time : null;
+}
+
+export function getHabitSlots(habit: Habit): HabitSlot[] {
+  const times = [...new Set(getAnytimeSplitSlots(habit))].sort();
+  if (habit.type === 'checkin') return times.map((time) => ({ time, target: 1 }));
+  const activeTimes = times.slice(0, habit.target);
+  return activeTimes.map((time, index) => ({
+    time,
+    target: Math.floor(habit.target / activeTimes.length) +
+      (index < habit.target % activeTimes.length ? 1 : 0),
+  }));
+}
+
+export function getHabitLogTarget(habit: Habit, log: HabitLog): number {
+  return log.slotGoal ?? habit.target;
+}
+
+export function isHabitLogComplete(habit: Habit, log: HabitLog): boolean {
+  return !log.skipped && log.value >= getHabitLogTarget(habit, log);
+}
+
+export function getSlotValue(log: HabitLog, slot: HabitSlot): number {
+  return Math.min(slot.target, log.slotValues?.[slot.time] ?? 0);
+}
+
+export function getUnassignedProgress(log: HabitLog, slots: HabitSlot[]): number {
+  return Math.max(0, log.value - slots.reduce((sum, slot) => sum + getSlotValue(log, slot), 0));
+}
+
+export function applyHabitSlotAction(
+  log: HabitLog,
+  slots: HabitSlot[],
+  time: string,
+  action: 'toggle' | 1 | -1
+): HabitLog {
+  const slot = slots.find((item) => item.time === time);
+  if (!slot || log.skipped) return log;
+
+  const previous = getSlotValue(log, slot);
+  const next = action === 'toggle'
+    ? previous === slot.target ? 0 : slot.target
+    : Math.max(0, Math.min(slot.target, previous + action));
+  if (next === previous) return log;
+
+  const slotGoal = slots.reduce((sum, item) => sum + item.target, 0);
+  const slotValues = Object.fromEntries(
+    slots.map((item) => [item.time, item.time === time ? next : getSlotValue(log, item)])
+  );
+  // Older logs may have an aggregate without times. Keep it unassigned until
+  // an explicit slot action is recorded; never mark a time from the aggregate.
+  return {
+    ...log,
+    value: Math.max(0, Math.min(slotGoal, log.value + next - previous)),
+    slotValues,
+    slotGoal,
+  };
+}
+
 /**
  * Returns all reminder times (HH:MM) for a habit if reminders are enabled.
  */
 export function getHabitReminderTimes(habit: Habit): string[] {
   if (habit.reminderEnabled === false) return [];
   if (habit.timeOfDay === 'Anytime') {
-    return getAnytimeSplitSlots(habit);
+    return getHabitSlots(habit).map((slot) => slot.time);
   }
   return [habit.time || '08:00'];
 }
@@ -98,20 +164,18 @@ export function getNextUpcomingReminder(
   scheduledToday.forEach((h) => {
     if (h.reminderEnabled === false) return;
     const log = logs[todayKey]?.[h.id] ?? { value: 0, skipped: false };
-    if (log.skipped || log.value >= h.target) return;
+    if (log.skipped || isHabitLogComplete(h, log)) return;
 
     const times = getHabitReminderTimes(h);
     if (times.length === 0) return;
 
-    if (h.timeOfDay === 'Anytime' && times.length > 1) {
-      // Pick the slot matching current progress or next slot >= now
-      const remaining = times.slice(Math.min(log.value, times.length - 1));
-      const nextSlot = remaining.find((t) => t >= nowHHMM) ?? remaining[0];
-      const idx = times.indexOf(nextSlot);
-      if (nextSlot >= nowHHMM) {
+    if (h.timeOfDay === 'Anytime') {
+      const slots = getHabitSlots(h);
+      const idx = slots.findIndex((slot) => slot.time >= nowHHMM && getSlotValue(log, slot) < slot.target);
+      if (idx >= 0) {
         candidates.push({
           habit: h,
-          time: nextSlot,
+          time: slots[idx].time,
           slotIndex: idx,
           slotTotal: times.length,
         });

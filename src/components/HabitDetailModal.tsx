@@ -15,6 +15,7 @@ import {
   toDateKey,
 } from '../utils/dates';
 import { HabitIcon } from './HabitIcon';
+import { getHabitLockedUntil, getHabitSlots, getUnassignedProgress } from '../utils/schedule';
 
 interface HabitDetailModalProps {
   habitId: string | null;
@@ -31,6 +32,7 @@ export const HabitDetailModal: React.FC<HabitDetailModalProps> = ({
     state,
     theme,
     selectedDateKey,
+    nowTime,
     getLog,
     isHabitCompleted,
     getHabitStreak,
@@ -52,6 +54,13 @@ export const HabitDetailModal: React.FC<HabitDetailModalProps> = ({
   const log = isFuture ? { value: 0, skipped: false } : getLog(selectedDateKey, habit.id);
   const isDone = !isFuture && isHabitCompleted(habit, log);
   const isSkipped = !isFuture && log.skipped;
+  const slots = getHabitSlots(habit);
+  const lockedUntil = !isLocked && slots.length === 0 ? getHabitLockedUntil(habit, nowTime) : null;
+  const slotTarget = slots.reduce((sum, slot) => sum + slot.target, 0);
+  const unassigned = slots.length ? getUnassignedProgress(log, slots) : 0;
+  const slotProgress = dict.dailySlotProgress(
+    log.value, log.slotGoal ?? slotTarget, habit.type === 'counter' ? habit.unit : undefined
+  );
 
   const pastel = getPastel(habit.color, theme.isDark);
   const curStreak = getHabitStreak(habit);
@@ -78,7 +87,7 @@ export const HabitDetailModal: React.FC<HabitDetailModalProps> = ({
     let bg = theme.heat[0];
     if (!scheduled) bg = 'transparent';
     else if (l.skipped) bg = theme.amberSoft;
-    else if (l.value >= habit.target) bg = theme.mint;
+    else if (isHabitCompleted(habit, l)) bg = theme.mint;
     else if (l.value > 0) bg = theme.heat[2];
     flatHistory.push({ key, bg, scheduled, isToday: key === todayKey });
   }
@@ -245,6 +254,14 @@ export const HabitDetailModal: React.FC<HabitDetailModalProps> = ({
             </View>
 
             {/* Actions */}
+            {slots.length > 0 && !isSkipped && (
+              <View style={[styles.noteCard, { backgroundColor: theme.surfaceSubtle }]}>
+                <Text style={[styles.noteLabel, { color: theme.textSecondary }]}>{dict.lblPreviewSlots}</Text>
+                {!isFuture && <Text style={[styles.noteText, { color: theme.textPrimary }]}>{slotProgress}</Text>}
+                {!isLocked && <Text style={[styles.noteText, { color: theme.textPrimary }]}>{dict.recordSlotsOnTimeline}</Text>}
+                {unassigned > 0 && <Text style={[styles.noteText, { color: theme.textSecondary }]}>{dict.unassignedSlotProgress(unassigned)}</Text>}
+              </View>
+            )}
             {isLocked ? (
               <View style={styles.actionsRow}>
                 <View
@@ -272,7 +289,10 @@ export const HabitDetailModal: React.FC<HabitDetailModalProps> = ({
               </View>
             ) : (
               <View style={styles.actionsRow}>
-                <Pressable
+                {slots.length === 0 && <Pressable
+                  disabled={!!lockedUntil}
+                  accessibilityRole="button"
+                  accessibilityState={{ disabled: !!lockedUntil }}
                   onPress={() =>
                     habit.type === 'checkin'
                       ? toggleCheckin(habit.id)
@@ -281,13 +301,13 @@ export const HabitDetailModal: React.FC<HabitDetailModalProps> = ({
                   style={{ flex: 1 }}
                 >
                   <LinearGradient
-                    colors={isDone ? [theme.mint, theme.mint] : ['#0F766E', '#10B981']}
+                    colors={lockedUntil ? [theme.surfaceSubtle, theme.surfaceSubtle] : isDone ? [theme.mint, theme.mint] : ['#0F766E', '#10B981']}
                     start={{ x: 0, y: 0 }}
                     end={{ x: 1, y: 1 }}
                     style={styles.primaryCta}
                   >
-                    <Text style={styles.primaryCtaText}>
-                      {habit.type === 'checkin'
+                    <Text style={[styles.primaryCtaText, lockedUntil && { color: theme.textSecondary }]}>
+                      {lockedUntil ? dict.habitOpensAt(lockedUntil) : habit.type === 'checkin'
                         ? isDone
                           ? dict.detailCompleted
                           : dict.detailMarkDone
@@ -296,7 +316,7 @@ export const HabitDetailModal: React.FC<HabitDetailModalProps> = ({
                         : `${dict.detailPlusOne} (${log.value}/${habit.target} ${habit.unit})`}
                     </Text>
                   </LinearGradient>
-                </Pressable>
+                </Pressable>}
 
                 <Pressable
                   onPress={() => toggleSkipHabit(habit.id)}

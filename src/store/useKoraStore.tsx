@@ -7,6 +7,7 @@ import React, {
   useRef,
   useState,
 } from 'react';
+import { AppState as NativeAppState } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import {
   AppNotification,
@@ -36,8 +37,13 @@ import {
   toDateKey,
 } from '../utils/dates';
 import {
+  applyHabitSlotAction,
+  getHabitLockedUntil,
+  getHabitSlots,
   getHabitReminderTimes,
   getNextUpcomingReminder,
+  getSlotValue,
+  isHabitLogComplete,
   requestSystemNotificationPermission,
   sendSystemNotification,
   UpcomingReminder,
@@ -60,8 +66,11 @@ interface KoraContextValue {
   unreadNotifications: number;
   nextReminder: UpcomingReminder | null;
   selectedDateKey: string;
+  nowTime: string;
   setSelectedDateKey: (dateKey: string) => void;
   toastMessage: string | null;
+  quickCompletionName: string | null;
+  undoQuickCompletion: () => void;
   showToast: (msg: string) => void;
   celebration: CelebrationEvent | null;
   dismissCelebration: () => void;
@@ -73,8 +82,9 @@ interface KoraContextValue {
   getHabitStreak: (habit: Habit) => number;
   getHabitBestStreak: (habit: Habit) => number;
   getHabit30DayRate: (habit: Habit) => number;
-  toggleCheckin: (habitId: string) => void;
+  toggleCheckin: (habitId: string, source?: 'timeline') => void;
   incrementHabit: (habitId: string, delta?: number) => void;
+  changeHabitSlot: (habitId: string, time: string, action: 'toggle' | 1 | -1) => void;
   toggleSkipHabit: (habitId: string) => void;
   upsertHabit: (habit: Omit<Habit, 'id'> & { id?: string }) => void;
   addHabitFromTemplate: (tpl: HabitTemplate) => void;
@@ -126,7 +136,7 @@ function computeDayStats(state: AppState, dateKey: string): DayStats {
   scheduled.forEach((h) => {
     const log = state.logs[dateKey]?.[h.id] ?? { value: 0, skipped: false };
     if (log.skipped) skipped++;
-    else if (log.value >= h.target) completed++;
+    else if (isHabitLogComplete(h, log)) completed++;
   });
   const activeTotal = Math.max(0, scheduled.length - skipped);
   const pct =
@@ -169,7 +179,7 @@ function computeHabitStreak(state: AppState, habit: Habit): number {
   const createdKey = getHabitCreatedKey(habit, state.profile.createdAt);
   const todayLog = state.logs[todayKey]?.[habit.id] ?? { value: 0, skipped: false };
   const startOffset =
-    (!todayLog.skipped && todayLog.value >= habit.target) || todayLog.skipped ? 0 : 1;
+    isHabitLogComplete(habit, todayLog) || todayLog.skipped ? 0 : 1;
   let streak = 0;
   for (let i = startOffset; i < 60; i++) {
     const d = addDays(today, -i);
@@ -177,7 +187,7 @@ function computeHabitStreak(state: AppState, habit: Habit): number {
     if (key < createdKey) break;
     if (!habit.days.includes(d.getDay())) continue;
     const log = state.logs[key]?.[habit.id] ?? { value: 0, skipped: false };
-    if ((!log.skipped && log.value >= habit.target) || log.skipped) streak++;
+    if (isHabitLogComplete(habit, log) || log.skipped) streak++;
     else break;
   }
   return streak;
@@ -202,8 +212,16 @@ export const KoraProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [state, setState] = useState<AppState>(() => createInitialAppState());
   const [hydrated, setHydrated] = useState(false);
   const [selectedDateKey, setSelectedDateKey] = useState<string>(() => getTodayKey());
+  const [nowTime, setNowTime] = useState(getNowTimeStr);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [celebration, setCelebration] = useState<CelebrationEvent | null>(null);
+  const [quickCompletion, setQuickCompletion] = useState<{
+    dateKey: string;
+    habitId: string;
+    previousLog: HabitLog;
+    completedLog: HabitLog;
+    notificationId?: string;
+  } | null>(null);
 
   useEffect(() => {
     let mounted = true;
@@ -220,6 +238,23 @@ export const KoraProvider: React.FC<{ children: React.ReactNode }> = ({ children
       });
     return () => {
       mounted = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout>;
+    const tick = () => {
+      clearTimeout(timer);
+      setNowTime(getNowTimeStr());
+      timer = setTimeout(tick, 60000 - (Date.now() % 60000));
+    };
+    tick();
+    const subscription = NativeAppState.addEventListener('change', (status) => {
+      if (status === 'active') tick();
+    });
+    return () => {
+      clearTimeout(timer);
+      subscription.remove();
     };
   }, []);
 
@@ -241,6 +276,13 @@ export const KoraProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const dismissCelebration = useCallback(() => {
     setCelebration(null);
   }, []);
+
+  const isStreakCelebration = celebration?.kind === 'streak';
+  useEffect(() => {
+    if (!quickCompletion || isStreakCelebration) return;
+    const timer = setTimeout(() => setQuickCompletion(null), 7000);
+    return () => clearTimeout(timer);
+  }, [quickCompletion, isStreakCelebration]);
 
   const triggerHaptic = useCallback(
     (kind: 'light' | 'success' | 'heavy') => {
@@ -288,7 +330,7 @@ export const KoraProvider: React.FC<{ children: React.ReactNode }> = ({ children
   );
 
   const isHabitCompleted = useCallback((habit: Habit, log: HabitLog) => {
-    return !log.skipped && log.value >= habit.target;
+    return isHabitLogComplete(habit, log);
   }, []);
 
   const getDayStats = useCallback(
@@ -315,7 +357,7 @@ export const KoraProvider: React.FC<{ children: React.ReactNode }> = ({ children
         if (key < createdKey) continue;
         if (!habit.days.includes(d.getDay())) continue;
         const log = state.logs[key]?.[habit.id] ?? { value: 0, skipped: false };
-        if ((!log.skipped && log.value >= habit.target) || log.skipped) {
+        if (isHabitLogComplete(habit, log) || log.skipped) {
           cur++;
           if (cur > best) best = cur;
         } else {
@@ -342,7 +384,7 @@ export const KoraProvider: React.FC<{ children: React.ReactNode }> = ({ children
         const log = state.logs[key]?.[habit.id] ?? { value: 0, skipped: false };
         if (log.skipped) continue;
         scheduled++;
-        if (log.value >= habit.target) completed++;
+        if (isHabitLogComplete(habit, log)) completed++;
       }
       return scheduled === 0 ? 0 : Math.round((completed / scheduled) * 100);
     },
@@ -405,7 +447,7 @@ export const KoraProvider: React.FC<{ children: React.ReactNode }> = ({ children
   );
 
   const toggleCheckin = useCallback(
-    (habitId: string) => {
+    (habitId: string, source?: 'timeline') => {
       const dict = getDict(state.settings.language);
       if (isFutureDate(selectedDateKey)) {
         showToast(dict.toastFuture);
@@ -416,7 +458,12 @@ export const KoraProvider: React.FC<{ children: React.ReactNode }> = ({ children
         return;
       }
       const habit = state.habits.find((h) => h.id === habitId);
-      if (!habit) return;
+      if (!habit || getHabitSlots(habit).length > 0) return;
+      const lockedUntil = getHabitLockedUntil(habit, getNowTimeStr());
+      if (lockedUntil) {
+        showToast(dict.habitOpensAt(lockedUntil));
+        return;
+      }
 
       const current = state.logs[selectedDateKey]?.[habitId] ?? {
         value: 0,
@@ -425,22 +472,38 @@ export const KoraProvider: React.FC<{ children: React.ReactNode }> = ({ children
       const prevStreak = computeOverallStreak(state);
       const prevDayPct = computeDayStats(state, selectedDateKey).pct;
       const completingNow = current.skipped || current.value < habit.target;
+      const isQuickCompletion = source === 'timeline' && habit.type === 'counter';
+      if (isQuickCompletion && !completingNow) return;
+
+      const updatedLog = {
+        value: completingNow ? habit.target : 0,
+        skipped: false,
+        updatedAt: new Date().toISOString(),
+      };
 
       const nextLogs = {
         ...state.logs,
         [selectedDateKey]: {
           ...(state.logs[selectedDateKey] ?? {}),
-          [habitId]: {
-            value: completingNow ? habit.target : 0,
-            skipped: false,
-            updatedAt: new Date().toISOString(),
-          },
+          [habitId]: updatedLog,
         },
       };
       let nextState: AppState = { ...state, logs: nextLogs };
 
       if (completingNow) {
         nextState = maybeCelebrateAndNotify(habit, nextState, prevStreak, prevDayPct);
+        if (isQuickCompletion) {
+          setQuickCompletion({
+            dateKey: selectedDateKey,
+            habitId,
+            previousLog: current,
+            completedLog: updatedLog,
+            notificationId:
+              nextState.notifications !== state.notifications
+                ? nextState.notifications[0]?.id
+                : undefined,
+          });
+        }
       } else {
         triggerHaptic('light');
       }
@@ -448,6 +511,36 @@ export const KoraProvider: React.FC<{ children: React.ReactNode }> = ({ children
     },
     [state, selectedDateKey, persist, maybeCelebrateAndNotify, showToast, triggerHaptic]
   );
+
+  const quickCompletionHabit =
+    quickCompletion &&
+    quickCompletion.dateKey === selectedDateKey &&
+    quickCompletion.dateKey === getTodayKey() &&
+    state.logs[quickCompletion.dateKey]?.[quickCompletion.habitId] ===
+      quickCompletion.completedLog
+      ? state.habits.find((habit) => habit.id === quickCompletion.habitId && !habit.archived)
+      : undefined;
+  const quickCompletionName = quickCompletionHabit?.name ?? null;
+
+  const undoQuickCompletion = useCallback(() => {
+    if (!quickCompletion || !quickCompletionHabit || quickCompletion.dateKey !== getTodayKey()) return;
+    const { dateKey, habitId, previousLog, notificationId } = quickCompletion;
+    persist({
+      ...state,
+      logs: {
+        ...state.logs,
+        [dateKey]: { ...state.logs[dateKey], [habitId]: previousLog },
+      },
+      notifications: notificationId
+        ? state.notifications.filter((notification) => notification.id !== notificationId)
+        : state.notifications,
+    });
+    setQuickCompletion(null);
+    setCelebration((event) =>
+      event?.kind === 'habit' && event.habit?.id === habitId ? null : event
+    );
+    triggerHaptic('light');
+  }, [quickCompletion, quickCompletionHabit, state, persist, triggerHaptic]);
 
   const incrementHabit = useCallback(
     (habitId: string, delta = 1) => {
@@ -461,7 +554,12 @@ export const KoraProvider: React.FC<{ children: React.ReactNode }> = ({ children
         return;
       }
       const habit = state.habits.find((h) => h.id === habitId);
-      if (!habit) return;
+      if (!habit || getHabitSlots(habit).length > 0) return;
+      const lockedUntil = getHabitLockedUntil(habit, getNowTimeStr());
+      if (lockedUntil) {
+        showToast(dict.habitOpensAt(lockedUntil));
+        return;
+      }
 
       const current = state.logs[selectedDateKey]?.[habitId] ?? {
         value: 0,
@@ -496,6 +594,48 @@ export const KoraProvider: React.FC<{ children: React.ReactNode }> = ({ children
       persist(nextState);
     },
     [state, selectedDateKey, persist, maybeCelebrateAndNotify, showToast, triggerHaptic]
+  );
+
+  const changeHabitSlot = useCallback(
+    (habitId: string, time: string, action: 'toggle' | 1 | -1) => {
+      if (selectedDateKey !== getTodayKey()) return;
+      const habit = state.habits.find((item) => item.id === habitId && !item.archived);
+      if (!habit) return;
+      const slots = getHabitSlots(habit);
+      if (!slots.some((slot) => slot.time === time)) return;
+      const lockedUntil = getHabitLockedUntil(habit, getNowTimeStr(), time);
+      if (lockedUntil) {
+        showToast(getDict(state.settings.language).habitOpensAt(lockedUntil));
+        return;
+      }
+      const dayLogs = state.logs[selectedDateKey] ?? {};
+      const current = dayLogs[habitId] ?? { value: 0, skipped: false };
+      const updated = applyHabitSlotAction(current, slots, time, action);
+      if (updated === current) return;
+      let nextState = {
+        ...state,
+        logs: {
+          ...state.logs,
+          [selectedDateKey]: {
+            ...dayLogs,
+            [habitId]: { ...updated, updatedAt: new Date().toISOString() },
+          },
+        },
+      };
+      const goal = updated.slotGoal ?? habit.target;
+      if (current.value < goal && isHabitLogComplete(habit, updated)) {
+        nextState = maybeCelebrateAndNotify(
+          habit,
+          nextState,
+          computeOverallStreak(state),
+          computeDayStats(state, selectedDateKey).pct
+        );
+      } else {
+        triggerHaptic('light');
+      }
+      persist(nextState);
+    },
+    [selectedDateKey, state, persist, maybeCelebrateAndNotify, triggerHaptic, showToast]
   );
 
   const toggleSkipHabit = useCallback(
@@ -814,11 +954,16 @@ export const KoraProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
       scheduledToday.forEach((h) => {
         const log = cur.logs[todayKey]?.[h.id] ?? { value: 0, skipped: false };
-        if (log.skipped || log.value >= h.target) return;
+        if (log.skipped || isHabitLogComplete(h, log)) return;
 
         const slots = getHabitReminderTimes(h);
+        const completedSlots = new Set(
+          getHabitSlots(h)
+            .filter((item) => getSlotValue(log, item) >= item.target)
+            .map((item) => item.time)
+        );
         slots.forEach((slot) => {
-          if (slot !== nowStr) return;
+          if (slot !== nowStr || completedSlots.has(slot)) return;
           const fireKey = `${todayKey}:${h.id}:${slot}`;
           if (firedRemindersRef.current.has(fireKey)) return;
           firedRemindersRef.current.add(fireKey);
@@ -946,8 +1091,11 @@ export const KoraProvider: React.FC<{ children: React.ReactNode }> = ({ children
       unreadNotifications,
       nextReminder,
       selectedDateKey,
+      nowTime,
       setSelectedDateKey,
       toastMessage,
+      quickCompletionName,
+      undoQuickCompletion,
       showToast,
       celebration,
       dismissCelebration,
@@ -961,6 +1109,7 @@ export const KoraProvider: React.FC<{ children: React.ReactNode }> = ({ children
       getHabit30DayRate,
       toggleCheckin,
       incrementHabit,
+      changeHabitSlot,
       toggleSkipHabit,
       upsertHabit,
       addHabitFromTemplate,
@@ -993,7 +1142,10 @@ export const KoraProvider: React.FC<{ children: React.ReactNode }> = ({ children
       unreadNotifications,
       nextReminder,
       selectedDateKey,
+      nowTime,
       toastMessage,
+      quickCompletionName,
+      undoQuickCompletion,
       showToast,
       celebration,
       dismissCelebration,
@@ -1007,6 +1159,7 @@ export const KoraProvider: React.FC<{ children: React.ReactNode }> = ({ children
       getHabit30DayRate,
       toggleCheckin,
       incrementHabit,
+      changeHabitSlot,
       toggleSkipHabit,
       upsertHabit,
       addHabitFromTemplate,

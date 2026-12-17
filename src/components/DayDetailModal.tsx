@@ -111,13 +111,17 @@ export const DayDetailModal: React.FC<DayDetailModalProps> = ({
                   dotColor = theme.amber;
                 } else if (done) {
                   statusText =
-                    h.type === 'counter'
+                    log.slotGoal !== undefined
+                      ? dict.dailySlotProgress(log.value, log.slotGoal, h.type === 'counter' ? h.unit : undefined)
+                      : h.type === 'counter'
                       ? `${log.value}/${h.target} ${h.unit}`
                       : dict.dayDoneShort;
                   statusColor = theme.mint;
                   dotColor = theme.mint;
                 } else if (log.value > 0) {
-                  statusText = `${log.value}/${h.target} ${h.unit}`;
+                  statusText = log.slotGoal !== undefined
+                    ? dict.dailySlotProgress(log.value, log.slotGoal, h.type === 'counter' ? h.unit : undefined)
+                    : `${log.value}/${h.target} ${h.unit}`;
                   statusColor = theme.brand;
                   dotColor = theme.brand;
                 }

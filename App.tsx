@@ -31,6 +31,7 @@ import { KoraProvider, useKora } from './src/store/useKoraStore';
 import { FONTS, getGlassCardStyle } from './src/theme/tokens';
 import { getDict } from './src/i18n/translations';
 import { Habit, TabKey } from './src/types/habit';
+import type { HabitSlot } from './src/utils/schedule';
 import { KoraLogo } from './src/components/KoraLogo';
 import { OnboardingStepper } from './src/components/OnboardingStepper';
 import { TodayScreen } from './src/screens/TodayScreen';
@@ -53,6 +54,9 @@ const KoraShell: React.FC = () => {
     toggleTheme,
     setSelectedDateKey,
     toastMessage,
+    quickCompletionName,
+    undoQuickCompletion,
+    celebration,
   } = useKora();
 
   const insets = useSafeAreaInsets();
@@ -64,8 +68,10 @@ const KoraShell: React.FC = () => {
   const [dayDetailKey, setDayDetailKey] = useState<string | null>(null);
   const [editorOpen, setEditorOpen] = useState(false);
   const [editHabitId, setEditHabitId] = useState<string | null>(null);
-  const [quickActionHabit, setQuickActionHabit] = useState<Habit | null>(null);
+  const [quickAction, setQuickAction] = useState<{ habit: Habit; slot?: HabitSlot } | null>(null);
   const [notifOpen, setNotifOpen] = useState(false);
+  const [undoFocused, setUndoFocused] = useState(false);
+  const showQuickUndo = quickCompletionName !== null && celebration?.kind !== 'streak';
 
   if (!hydrated) {
     return (
@@ -283,7 +289,7 @@ const KoraShell: React.FC = () => {
             <TodayScreen
               onOpenHabitDetail={setDetailHabitId}
               onOpenCreateHabit={openCreateModal}
-              onOpenQuickActions={setQuickActionHabit}
+              onOpenQuickActions={(habit, slot) => setQuickAction({ habit, slot })}
               onOpenHabitsLibrary={() => setTab('habits')}
             />
           )}
@@ -499,8 +505,9 @@ const KoraShell: React.FC = () => {
         />
 
         <HabitQuickActionsModal
-          habit={quickActionHabit}
-          onClose={() => setQuickActionHabit(null)}
+          habit={quickAction?.habit ?? null}
+          slot={quickAction?.slot}
+          onClose={() => setQuickAction(null)}
           onEdit={openEditModal}
         />
 
@@ -512,15 +519,39 @@ const KoraShell: React.FC = () => {
         <CelebrationOverlay />
 
         {/* Toast */}
-        {toastMessage && (
+        {(showQuickUndo || toastMessage) && (
           <View
-            pointerEvents="none"
+            pointerEvents={showQuickUndo ? 'box-none' : 'none'}
             style={[
               styles.toast,
-              { bottom: Math.max(insets.bottom, 16) + 86 },
+              showQuickUndo && styles.undoToast,
+              {
+                bottom:
+                  Math.max(insets.bottom, 16) +
+                  (showQuickUndo && celebration?.kind === 'habit' ? 174 : 86),
+              },
             ]}
           >
-            <Text style={styles.toastText}>{toastMessage}</Text>
+            <Text accessibilityLiveRegion="polite" role="status" style={styles.toastText}>
+              {showQuickUndo ? dict.quickCompletion(quickCompletionName) : toastMessage}
+            </Text>
+            {showQuickUndo && (
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => {
+                  setUndoFocused(false);
+                  undoQuickCompletion();
+                }}
+                onFocus={() => setUndoFocused(true)}
+                onBlur={() => setUndoFocused(false)}
+                style={({ pressed }) => [
+                  styles.undoButton,
+                  (pressed || undoFocused) && styles.undoButtonActive,
+                ]}
+              >
+                <Text style={styles.undoLabel}>{dict.undoCompletion}</Text>
+              </Pressable>
+            )}
           </View>
         )}
       </View>
@@ -759,7 +790,32 @@ const styles = StyleSheet.create({
   toastText: {
     color: '#FAFAFA',
     fontFamily: FONTS.semiBold,
-    fontSize: 13,
+    fontSize: 14,
     textAlign: 'center',
+    flexShrink: 1,
+  },
+  undoToast: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingVertical: 2,
+    paddingRight: 4,
+  },
+  undoButton: {
+    minHeight: 44,
+    paddingHorizontal: 10,
+    justifyContent: 'center',
+    alignItems: 'center',
+    borderRadius: 12,
+    borderWidth: 2,
+    borderColor: 'transparent',
+  },
+  undoButtonActive: {
+    borderColor: '#A7F3D0',
+  },
+  undoLabel: {
+    color: '#A7F3D0',
+    fontFamily: FONTS.bold,
+    fontSize: 14,
   },
 });

@@ -15,13 +15,13 @@ import { FONTS, getGlassCardStyle, RADII, ThemePalette } from '../theme/tokens';
 import { getDict, getTimeOfDayLabel } from '../i18n/translations';
 import {
   formatShortDate,
-  getNowTimeStr,
   getTodayKey,
   isFutureDate,
   isPastDate,
   parseDateKey,
 } from '../utils/dates';
-import { Habit, TimeOfDay } from '../types/habit';
+import { Habit, HabitLog, TimeOfDay } from '../types/habit';
+import { getHabitLockedUntil, getHabitSlots, getSlotValue, getUnassignedProgress, HabitSlot, parseHHMM } from '../utils/schedule';
 import { CalendarHeader } from '../components/CalendarHeader';
 import { TimelineHabitRow } from '../components/TimelineHabitRow';
 import { MiniFlame } from '../components/KoraLogo';
@@ -29,8 +29,12 @@ import { MiniFlame } from '../components/KoraLogo';
 interface TodayScreenProps {
   onOpenHabitDetail: (habitId: string) => void;
   onOpenCreateHabit: () => void;
-  onOpenQuickActions: (habit: Habit) => void;
+  onOpenQuickActions: (habit: Habit, slot?: HabitSlot) => void;
   onOpenHabitsLibrary?: () => void;
+}
+
+function getSlotPeriod(time: string): TimeOfDay {
+  return time < '12:00' ? 'Morning' : time < '18:00' ? 'Afternoon' : 'Evening';
 }
 
 const AnimatedProgressRing: React.FC<{
@@ -163,6 +167,7 @@ export const TodayScreen: React.FC<TodayScreenProps> = ({
     state,
     theme,
     selectedDateKey,
+    nowTime: nowStr,
     setSelectedDateKey,
     getScheduledHabitsForDate,
     getLog,
@@ -172,6 +177,7 @@ export const TodayScreen: React.FC<TodayScreenProps> = ({
     getHabitStreak,
     toggleCheckin,
     incrementHabit,
+    changeHabitSlot,
     toggleSkipHabit,
   } = useKora();
 
@@ -198,11 +204,32 @@ export const TodayScreen: React.FC<TodayScreenProps> = ({
     }).start();
   }, [stats.pct, isFuture, overviewBarAnim]);
 
-  const nowStr = getNowTimeStr();
-  const ordered = [
-    ...scheduled.filter((h) => h.timeOfDay === 'Anytime'),
-    ...scheduled.filter((h) => h.timeOfDay !== 'Anytime'),
-  ];
+  const ordered = scheduled.flatMap<{
+    habit: Habit;
+    log: HabitLog;
+    slot?: HabitSlot;
+    period: TimeOfDay;
+    time: string;
+    unassigned?: boolean;
+  }>((habit) => {
+    const log = isFuture ? { value: 0, skipped: false } : getLog(selectedDateKey, habit.id);
+    const slots = log.skipped ? [] : getHabitSlots(habit);
+    if (!slots.length) {
+      return [{ habit, log, period: habit.timeOfDay, time: habit.time || '08:00' }];
+    }
+    const unassigned = getUnassignedProgress(log, slots) > 0;
+    return slots.map((slot) => ({
+      habit,
+      slot,
+      period: getSlotPeriod(slot.time),
+      time: slot.time,
+      log: { value: getSlotValue(log, slot), skipped: false },
+      unassigned,
+    }));
+  }).sort((a, b) =>
+    Number(a.period !== 'Anytime') - Number(b.period !== 'Anytime') ||
+    parseHHMM(a.time, 480) - parseHHMM(b.time, 480)
+  );
 
   let lastPeriod: TimeOfDay | null = null;
   let nowMarkerInserted = false;
@@ -420,28 +447,25 @@ export const TodayScreen: React.FC<TodayScreenProps> = ({
             </Text>
           </View>
 
-          {ordered.map((h) => {
-            const log = isFuture
-              ? { value: 0, skipped: false }
-              : getLog(selectedDateKey, h.id);
-            const isDone = !isFuture && isHabitCompleted(h, log);
+          {ordered.map(({ habit, log, slot, period, unassigned }) => {
+            const isDone = !isFuture && (slot ? log.value >= slot.target : isHabitCompleted(habit, log));
             const isSkipped = !isFuture && log.skipped;
+            const lockedUntil = isToday ? getHabitLockedUntil(habit, nowStr, slot?.time) : null;
             const isNextUp =
-              isToday && !isDone && !isSkipped && !firstPendingFound;
+              isToday && !isDone && !isSkipped && !lockedUntil && !firstPendingFound;
             if (isNextUp) firstPendingFound = true;
 
             const showNowBefore =
               isToday &&
               !nowMarkerInserted &&
-              h.timeOfDay !== 'Anytime' &&
-              (h.time || '08:00') > nowStr;
+              !!lockedUntil;
             if (showNowBefore) nowMarkerInserted = true;
 
-            const showPeriodHeader = h.timeOfDay !== lastPeriod;
-            if (showPeriodHeader) lastPeriod = h.timeOfDay;
+            const showPeriodHeader = period !== lastPeriod;
+            if (showPeriodHeader) lastPeriod = period;
 
             return (
-              <React.Fragment key={h.id}>
+              <React.Fragment key={`${habit.id}:${slot?.time ?? 'daily'}`}>
                 {showNowBefore && (
                   <View style={styles.nowRow}>
                     <View
@@ -471,28 +495,35 @@ export const TodayScreen: React.FC<TodayScreenProps> = ({
 
                 {showPeriodHeader && (
                   <AnimatedPeriodRow
-                    label={getTimeOfDayLabel(lang, h.timeOfDay).toUpperCase()}
+                    label={getTimeOfDayLabel(lang, period).toUpperCase()}
                     filled={isDone}
                     theme={theme}
                   />
                 )}
 
                 <TimelineHabitRow
-                  habit={h}
+                  habit={habit}
                   log={log}
+                  slot={slot}
+                  lockedUntil={lockedUntil}
+                  slotHasUnassignedProgress={unassigned}
                   isDone={isDone}
                   isSkipped={isSkipped}
                   isNextUp={isNextUp}
                   isFuture={isFuture}
                   isPast={isPast}
-                  streak={getHabitStreak(h)}
+                  streak={slot ? 0 : getHabitStreak(habit)}
                   theme={theme}
                   language={lang}
-                  onPressCard={() => onOpenHabitDetail(h.id)}
-                  onToggleCheckin={() => toggleCheckin(h.id)}
-                  onIncrement={() => incrementHabit(h.id, 1)}
-                  onToggleSkip={() => toggleSkipHabit(h.id)}
-                  onOpenOptions={() => onOpenQuickActions(h)}
+                  onPressCard={() => onOpenHabitDetail(habit.id)}
+                  onToggleCheckin={() => slot
+                    ? changeHabitSlot(habit.id, slot.time, 'toggle')
+                    : toggleCheckin(habit.id, 'timeline')}
+                  onIncrement={() => slot
+                    ? changeHabitSlot(habit.id, slot.time, 1)
+                    : incrementHabit(habit.id, 1)}
+                  onToggleSkip={() => toggleSkipHabit(habit.id)}
+                  onOpenOptions={() => onOpenQuickActions(habit, slot)}
                 />
               </React.Fragment>
             );

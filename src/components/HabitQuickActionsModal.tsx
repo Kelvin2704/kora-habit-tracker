@@ -6,15 +6,18 @@ import { useKora } from '../store/useKoraStore';
 import { FONTS, RADII } from '../theme/tokens';
 import { getDict } from '../i18n/translations';
 import { isTodayDate } from '../utils/dates';
+import { getHabitLockedUntil, getSlotValue, HabitSlot } from '../utils/schedule';
 
 interface HabitQuickActionsModalProps {
   habit: Habit | null;
+  slot?: HabitSlot;
   onClose: () => void;
   onEdit: (habitId: string) => void;
 }
 
 export const HabitQuickActionsModal: React.FC<HabitQuickActionsModalProps> = ({
   habit,
+  slot,
   onClose,
   onEdit,
 }) => {
@@ -22,9 +25,11 @@ export const HabitQuickActionsModal: React.FC<HabitQuickActionsModalProps> = ({
     state,
     theme,
     selectedDateKey,
+    nowTime,
     getLog,
     toggleSkipHabit,
     incrementHabit,
+    changeHabitSlot,
     archiveHabit,
     deleteHabit,
   } = useKora();
@@ -34,6 +39,8 @@ export const HabitQuickActionsModal: React.FC<HabitQuickActionsModalProps> = ({
   const dict = getDict(state.settings.language);
   const canModifyLog = isTodayDate(selectedDateKey);
   const log = getLog(selectedDateKey, habit.id);
+  const canDecrease = !getHabitLockedUntil(habit, nowTime, slot?.time) && !log.skipped && habit.type === 'counter' &&
+    (slot ? slot.target > 1 && getSlotValue(log, slot) > 0 : log.value > 0);
 
   return (
     <Modal visible={!!habit} transparent animationType="fade" onRequestClose={onClose}>
@@ -44,7 +51,7 @@ export const HabitQuickActionsModal: React.FC<HabitQuickActionsModalProps> = ({
         >
           <View style={[styles.handle, { backgroundColor: theme.surfaceHover }]} />
           <Text style={[styles.title, { color: theme.textPrimary }]}>
-            {habit.name}
+            {habit.name}{slot ? ` · ${slot.time}` : ''}
           </Text>
 
           <View style={styles.menuList}>
@@ -68,10 +75,11 @@ export const HabitQuickActionsModal: React.FC<HabitQuickActionsModalProps> = ({
               </Pressable>
             )}
 
-            {canModifyLog && habit.type === 'counter' && log.value > 0 && (
+            {canModifyLog && canDecrease && (
               <Pressable
                 onPress={() => {
-                  incrementHabit(habit.id, -1);
+                  if (slot) changeHabitSlot(habit.id, slot.time, -1);
+                  else incrementHabit(habit.id, -1);
                   onClose();
                 }}
                 style={({ pressed }) => [

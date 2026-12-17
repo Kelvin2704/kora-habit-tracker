@@ -83,6 +83,8 @@ export interface HabitLog {
   value: number;
   skipped: boolean;
   updatedAt?: string;
+  slotValues?: Record<string, number>;
+  slotGoal?: number;
 }
 
 export type LogsByDate = Record<string, Record<string, HabitLog>>;
