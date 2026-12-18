@@ -145,17 +145,19 @@ export interface PastelSwatch {
   id: PastelId;
   bg: string;
   bgDark: string;
+  bgStrong: string;
+  bgStrongDark: string;
   fg: string;
   fgDark: string;
 }
 
 export const PASTELS: PastelSwatch[] = [
-  { id: 'teal', bg: 'rgba(15, 118, 110, 0.08)', bgDark: 'rgba(20, 184, 166, 0.15)', fg: '#0F766E', fgDark: '#2DD4BF' },
-  { id: 'sky', bg: 'rgba(14, 165, 233, 0.08)', bgDark: 'rgba(56, 189, 248, 0.15)', fg: '#0284C7', fgDark: '#38BDF8' },
-  { id: 'amber', bg: 'rgba(217, 119, 6, 0.08)', bgDark: 'rgba(245, 158, 11, 0.15)', fg: '#B45309', fgDark: '#FBBF24' },
-  { id: 'emerald', bg: 'rgba(16, 185, 129, 0.08)', bgDark: 'rgba(16, 185, 129, 0.15)', fg: '#047857', fgDark: '#34D399' },
-  { id: 'lavender', bg: 'rgba(124, 58, 237, 0.08)', bgDark: 'rgba(167, 139, 250, 0.15)', fg: '#6D28D9', fgDark: '#A78BFA' },
-  { id: 'rose', bg: 'rgba(225, 29, 72, 0.08)', bgDark: 'rgba(251, 113, 133, 0.15)', fg: '#BE123C', fgDark: '#FB7185' },
+  { id: 'teal', bg: 'rgba(15, 118, 110, 0.08)', bgDark: 'rgba(20, 184, 166, 0.15)', bgStrong: 'rgba(15, 118, 110, 0.17)', bgStrongDark: 'rgba(20, 184, 166, 0.26)', fg: '#0F766E', fgDark: '#2DD4BF' },
+  { id: 'sky', bg: 'rgba(14, 165, 233, 0.08)', bgDark: 'rgba(56, 189, 248, 0.15)', bgStrong: 'rgba(14, 165, 233, 0.18)', bgStrongDark: 'rgba(56, 189, 248, 0.26)', fg: '#0284C7', fgDark: '#38BDF8' },
+  { id: 'amber', bg: 'rgba(217, 119, 6, 0.08)', bgDark: 'rgba(245, 158, 11, 0.15)', bgStrong: 'rgba(217, 119, 6, 0.18)', bgStrongDark: 'rgba(245, 158, 11, 0.26)', fg: '#B45309', fgDark: '#FBBF24' },
+  { id: 'emerald', bg: 'rgba(16, 185, 129, 0.08)', bgDark: 'rgba(16, 185, 129, 0.15)', bgStrong: 'rgba(16, 185, 129, 0.18)', bgStrongDark: 'rgba(16, 185, 129, 0.26)', fg: '#047857', fgDark: '#34D399' },
+  { id: 'lavender', bg: 'rgba(124, 58, 237, 0.08)', bgDark: 'rgba(167, 139, 250, 0.15)', bgStrong: 'rgba(124, 58, 237, 0.17)', bgStrongDark: 'rgba(167, 139, 250, 0.26)', fg: '#6D28D9', fgDark: '#A78BFA' },
+  { id: 'rose', bg: 'rgba(225, 29, 72, 0.08)', bgDark: 'rgba(251, 113, 133, 0.15)', bgStrong: 'rgba(225, 29, 72, 0.16)', bgStrongDark: 'rgba(251, 113, 133, 0.25)', fg: '#BE123C', fgDark: '#FB7185' },
 ];
 
 export const FONTS = {
@@ -172,10 +174,110 @@ export const RADII = {
   pill: 999,
 } as const;
 
-export function getPastel(colorId: PastelId, isDark: boolean) {
-  const found = PASTELS.find((p) => p.id === colorId) ?? PASTELS[0];
+/** Unified XS badge geometry (25px height) used across all status/count pills. */
+export const BADGE_XS: ViewStyle = {
+  height: 25,
+  paddingHorizontal: 10,
+  borderRadius: 999,
+  flexDirection: 'row',
+  alignItems: 'center',
+  justifyContent: 'center',
+};
+
+export const BADGE_XS_TEXT = {
+  fontFamily: FONTS.semiBold,
+  fontSize: 11.5,
+  lineHeight: 14,
+} as const;
+
+export const WEB_EASE_TRANSITION: ViewStyle =
+  Platform.OS === 'web'
+    ? ({
+        transitionProperty: 'background-color, border-color, opacity, transform, box-shadow',
+        transitionDuration: '220ms',
+        transitionTimingFunction: 'cubic-bezier(0.22, 1, 0.36, 1)',
+      } as ViewStyle)
+    : {};
+
+/** Shared secondary action / active tag style: crisp white background with brand border. */
+export function getOutlinedBrandStyle(theme: ThemePalette): ViewStyle {
   return {
-    bg: isDark ? found.bgDark : found.bg,
-    fg: isDark ? found.fgDark : found.fg,
+    backgroundColor: theme.isDark ? theme.card : '#FFFFFF',
+    borderColor: theme.brand,
+    borderWidth: 1.25,
+  };
+}
+
+export function normalizeHexColor(raw: string): string | null {
+  const cleaned = raw.trim().replace(/^#/, '');
+  if (/^[0-9a-fA-F]{6}$/.test(cleaned)) {
+    return `#${cleaned.toUpperCase()}`;
+  }
+  if (/^[0-9a-fA-F]{3}$/.test(cleaned)) {
+    const expanded = cleaned
+      .split('')
+      .map((ch) => ch + ch)
+      .join('');
+    return `#${expanded.toUpperCase()}`;
+  }
+  return null;
+}
+
+export function isCustomHexColor(colorId: string): boolean {
+  return normalizeHexColor(colorId) !== null;
+}
+
+function parseHexRgb(hex: string): { r: number; g: number; b: number } | null {
+  const norm = normalizeHexColor(hex);
+  if (!norm) return null;
+  const num = parseInt(norm.slice(1), 16);
+  return {
+    r: (num >> 16) & 255,
+    g: (num >> 8) & 255,
+    b: num & 255,
+  };
+}
+
+function formatReadableForeground(r: number, g: number, b: number, isDark: boolean): string {
+  const lum = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+  let nr = r;
+  let ng = g;
+  let nb = b;
+  if (!isDark && lum > 0.68) {
+    const scale = 0.58 / lum;
+    nr = Math.round(r * scale);
+    ng = Math.round(g * scale);
+    nb = Math.round(b * scale);
+  } else if (isDark && lum < 0.42) {
+    const lift = Math.min(0.65, (0.46 - lum) * 1.4);
+    nr = Math.round(r + (255 - r) * lift);
+    ng = Math.round(g + (255 - g) * lift);
+    nb = Math.round(b + (255 - b) * lift);
+  }
+  return `rgb(${nr}, ${ng}, ${nb})`;
+}
+
+export function getPastel(colorId: PastelId, isDark: boolean) {
+  const found = PASTELS.find((p) => p.id === colorId);
+  if (found) {
+    return {
+      bg: isDark ? found.bgDark : found.bg,
+      bgStrong: isDark ? found.bgStrongDark : found.bgStrong,
+      fg: isDark ? found.fgDark : found.fg,
+    };
+  }
+  const rgb = parseHexRgb(colorId);
+  if (rgb) {
+    return {
+      bg: `rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, ${isDark ? 0.16 : 0.10})`,
+      bgStrong: `rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, ${isDark ? 0.27 : 0.19})`,
+      fg: formatReadableForeground(rgb.r, rgb.g, rgb.b, isDark),
+    };
+  }
+  const fallback = PASTELS[0];
+  return {
+    bg: isDark ? fallback.bgDark : fallback.bg,
+    bgStrong: isDark ? fallback.bgStrongDark : fallback.bgStrong,
+    fg: isDark ? fallback.fgDark : fallback.fg,
   };
 }

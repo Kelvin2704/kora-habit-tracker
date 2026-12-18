@@ -1,5 +1,42 @@
 import { Platform } from 'react-native';
-import { Habit, HabitLog, LogsByDate } from '../types/habit';
+import { Habit, HabitLog, LogsByDate, TimeOfDay } from '../types/habit';
+
+export const PERIOD_TIME_RANGES: Record<
+  Exclude<TimeOfDay, 'Anytime'>,
+  { start: string; end: string; startMins: number; endMins: number }
+> = {
+  Morning: { start: '00:00', end: '11:59', startMins: 0, endMins: 11 * 60 + 59 },
+  Afternoon: { start: '12:00', end: '17:59', startMins: 12 * 60, endMins: 17 * 60 + 59 },
+  Evening: { start: '18:00', end: '23:59', startMins: 18 * 60, endMins: 23 * 60 + 59 },
+};
+
+export function normalizeHHMM(raw: string | undefined): string | null {
+  if (!raw) return null;
+  const match = raw.trim().match(/^(\d{1,2}):(\d{2})$/);
+  if (!match) return null;
+  const h = parseInt(match[1], 10);
+  const m = parseInt(match[2], 10);
+  if (Number.isNaN(h) || Number.isNaN(m) || h < 0 || h > 23 || m < 0 || m > 59) {
+    return null;
+  }
+  return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+}
+
+export function isTimeInPeriod(rawTime: string, period: TimeOfDay): boolean {
+  if (period === 'Anytime') return true;
+  const normalized = normalizeHHMM(rawTime);
+  if (!normalized) return false;
+  const mins = parseHHMM(normalized, -1);
+  const range = PERIOD_TIME_RANGES[period];
+  return mins >= range.startMins && mins <= range.endMins;
+}
+
+export function getSlotPeriod(time: string): TimeOfDay {
+  const normalized = normalizeHHMM(time) ?? '08:00';
+  if (normalized < PERIOD_TIME_RANGES.Afternoon.start) return 'Morning';
+  if (normalized < PERIOD_TIME_RANGES.Evening.start) return 'Afternoon';
+  return 'Evening';
+}
 
 export function parseHHMM(str: string | undefined, fallbackMins: number): number {
   if (!str) return fallbackMins;

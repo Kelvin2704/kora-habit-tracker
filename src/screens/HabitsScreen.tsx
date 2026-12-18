@@ -1,17 +1,23 @@
 import React, { useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import {
-  Archive,
   Check,
-  Pencil,
+  MoreVertical,
   Plus,
-  RotateCcw,
-  Trash2,
 } from 'lucide-react-native';
 import { useKora } from '../store/useKoraStore';
-import { FONTS, getGlassCardStyle, getPastel, RADII } from '../theme/tokens';
+import {
+  BADGE_XS,
+  BADGE_XS_TEXT,
+  FONTS,
+  getGlassCardStyle,
+  getOutlinedBrandStyle,
+  getPastel,
+  RADII,
+  WEB_EASE_TRANSITION,
+} from '../theme/tokens';
 import { getDict, getTimeOfDayLabel } from '../i18n/translations';
-import { TimeOfDay } from '../types/habit';
+import { Habit, TimeOfDay } from '../types/habit';
 import { HABIT_TEMPLATES } from '../data/templates';
 import { SegmentedControl } from '../components/SegmentedControl';
 import { HabitIcon } from '../components/HabitIcon';
@@ -19,7 +25,7 @@ import { MiniFlame } from '../components/KoraLogo';
 
 interface HabitsScreenProps {
   onOpenHabitDetail: (habitId: string) => void;
-  onOpenEditHabit: (habitId: string) => void;
+  onOpenQuickActions: (habit: Habit) => void;
   onOpenCreateHabit: () => void;
 }
 
@@ -36,7 +42,7 @@ const PERIOD_FILTERS: PeriodFilter[] = [
 
 export const HabitsScreen: React.FC<HabitsScreenProps> = ({
   onOpenHabitDetail,
-  onOpenEditHabit,
+  onOpenQuickActions,
   onOpenCreateHabit,
 }) => {
   const {
@@ -44,12 +50,11 @@ export const HabitsScreen: React.FC<HabitsScreenProps> = ({
     theme,
     activeHabits,
     archivedHabits,
+    isGuestMode,
+    guestHabitLimit,
     getHabitStreak,
     getHabit30DayRate,
     addHabitFromTemplate,
-    archiveHabit,
-    restoreHabit,
-    deleteHabit,
   } = useKora();
 
   const lang = state.settings.language;
@@ -74,9 +79,16 @@ export const HabitsScreen: React.FC<HabitsScreenProps> = ({
       showsVerticalScrollIndicator={false}
     >
       <View style={styles.header}>
-        <Text style={[styles.title, { color: theme.textPrimary }]}>
-          {dict.habitsTitle}
-        </Text>
+        <View style={styles.headerTopRow}>
+          <Text style={[styles.title, { color: theme.textPrimary }]}>
+            {dict.habitsTitle}
+          </Text>
+          <View style={[BADGE_XS, { backgroundColor: theme.brandLight }]}>
+            <Text style={[BADGE_XS_TEXT, { color: theme.brand }]}>
+              {dict.habitsCountBadge(activeHabits.length, isGuestMode, guestHabitLimit)}
+            </Text>
+          </View>
+        </View>
         <Text style={[styles.subtitle, { color: theme.textSecondary }]}>
           {dict.habitsSub}
         </Text>
@@ -155,10 +167,9 @@ export const HabitsScreen: React.FC<HabitsScreenProps> = ({
                 onPress={onOpenCreateHabit}
                 style={({ pressed }) => [
                   styles.emptyBtn,
-                  {
-                    backgroundColor: theme.brandLight,
-                    opacity: pressed ? 0.75 : 1,
-                  },
+                  WEB_EASE_TRANSITION,
+                  getOutlinedBrandStyle(theme),
+                  { opacity: pressed ? 0.75 : 1 },
                 ]}
               >
                 <Plus size={15} color={theme.brand} strokeWidth={2.5} />
@@ -183,20 +194,22 @@ export const HabitsScreen: React.FC<HabitsScreenProps> = ({
                     onPress={() => onOpenHabitDetail(h.id)}
                     style={({ pressed }) => [
                       styles.habitCard,
+                      WEB_EASE_TRANSITION,
                       {
                         backgroundColor: theme.card,
-                        opacity: pressed ? 0.88 : 1,
+                        opacity: pressed ? 0.9 : 1,
+                        transform: [{ scale: pressed ? 0.985 : 1 }],
                       },
                       !theme.isDark && !theme.isGlass && styles.softShadow,
-              getGlassCardStyle(theme),
+                      getGlassCardStyle(theme),
                     ]}
                   >
                     <View
                       style={[styles.iconBox, { backgroundColor: pastel.bg }]}
                     >
-                      <HabitIcon name={h.icon} size={20} color={pastel.fg} />
+                      <HabitIcon name={h.icon} size={19} color={pastel.fg} />
                     </View>
-                    <View style={{ flex: 1, gap: 3 }}>
+                    <View style={{ flex: 1, gap: 2 }}>
                       <Text
                         numberOfLines={1}
                         style={[styles.habitName, { color: theme.textPrimary }]}
@@ -227,46 +240,23 @@ export const HabitsScreen: React.FC<HabitsScreenProps> = ({
                         </Text>
                       </View>
                     </View>
-                    <View style={styles.cardActions}>
-                      <Pressable
-                        onPress={(e) => {
-                          e.stopPropagation();
-                          onOpenEditHabit(h.id);
-                        }}
-                        style={({ pressed }) => [
-                          styles.iconBtn,
-                          {
-                            backgroundColor: theme.surfaceSubtle,
-                            opacity: pressed ? 0.7 : 1,
-                          },
-                        ]}
-                      >
-                        <Pencil
-                          size={15}
-                          color={theme.textSecondary}
-                          strokeWidth={2}
-                        />
-                      </Pressable>
-                      <Pressable
-                        onPress={(e) => {
-                          e.stopPropagation();
-                          archiveHabit(h.id);
-                        }}
-                        style={({ pressed }) => [
-                          styles.iconBtn,
-                          {
-                            backgroundColor: theme.surfaceSubtle,
-                            opacity: pressed ? 0.7 : 1,
-                          },
-                        ]}
-                      >
-                        <Archive
-                          size={15}
-                          color={theme.textSecondary}
-                          strokeWidth={2}
-                        />
-                      </Pressable>
-                    </View>
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel={dict.habitOptionsLabel(h.name)}
+                      onPress={(e) => {
+                        e.stopPropagation();
+                        onOpenQuickActions(h);
+                      }}
+                      style={({ pressed }) => [
+                        styles.moreBtn,
+                        WEB_EASE_TRANSITION,
+                        {
+                          backgroundColor: pressed ? theme.surfaceSubtle : 'transparent',
+                        },
+                      ]}
+                    >
+                      <MoreVertical size={16} color={theme.textSecondary} />
+                    </Pressable>
                   </Pressable>
                 );
               })}
@@ -327,25 +317,25 @@ export const HabitsScreen: React.FC<HabitsScreenProps> = ({
                       disabled={isAdded}
                       onPress={() => addHabitFromTemplate(tpl)}
                       style={({ pressed }) => [
+                        BADGE_XS,
                         styles.addTplBtn,
-                        {
-                          backgroundColor: isAdded
-                            ? theme.surfaceSubtle
-                            : theme.brandLight,
-                          opacity: pressed ? 0.72 : 1,
-                        },
+                        WEB_EASE_TRANSITION,
+                        isAdded
+                          ? { backgroundColor: theme.surfaceSubtle }
+                          : getOutlinedBrandStyle(theme),
+                        { opacity: pressed ? 0.72 : 1 },
                       ]}
                     >
                       {isAdded ? (
                         <>
                           <Check
-                            size={13}
+                            size={12}
                             color={theme.textSecondary}
                             strokeWidth={2.5}
                           />
                           <Text
                             style={[
-                              styles.addTplText,
+                              BADGE_XS_TEXT,
                               { color: theme.textSecondary },
                             ]}
                           >
@@ -354,9 +344,9 @@ export const HabitsScreen: React.FC<HabitsScreenProps> = ({
                         </>
                       ) : (
                         <>
-                          <Plus size={13} color={theme.brand} strokeWidth={2.5} />
+                          <Plus size={12} color={theme.brand} strokeWidth={2.5} />
                           <Text
-                            style={[styles.addTplText, { color: theme.brand }]}
+                            style={[BADGE_XS_TEXT, { color: theme.brand }]}
                           >
                             {dict.addTemplate}
                           </Text>
@@ -389,12 +379,15 @@ export const HabitsScreen: React.FC<HabitsScreenProps> = ({
           {archivedHabits.map((h) => {
             const pastel = getPastel(h.color, theme.isDark);
             return (
-              <View
+              <Pressable
                 key={h.id}
-                style={[
+                onPress={() => onOpenHabitDetail(h.id)}
+                style={({ pressed }) => [
                   styles.habitCard,
-                  { backgroundColor: theme.card },
-                  !theme.isDark && styles.softShadow,
+                  WEB_EASE_TRANSITION,
+                  { backgroundColor: theme.card, opacity: pressed ? 0.9 : 1 },
+                  !theme.isDark && !theme.isGlass && styles.softShadow,
+                  getGlassCardStyle(theme),
                 ]}
               >
                 <View
@@ -416,33 +409,24 @@ export const HabitsScreen: React.FC<HabitsScreenProps> = ({
                     {getTimeOfDayLabel(lang, h.timeOfDay)}
                   </Text>
                 </View>
-                <View style={styles.cardActions}>
-                  <Pressable
-                    onPress={() => restoreHabit(h.id)}
-                    style={({ pressed }) => [
-                      styles.iconBtn,
-                      {
-                        backgroundColor: theme.brandLight,
-                        opacity: pressed ? 0.72 : 1,
-                      },
-                    ]}
-                  >
-                    <RotateCcw size={15} color={theme.brand} strokeWidth={2.2} />
-                  </Pressable>
-                  <Pressable
-                    onPress={() => deleteHabit(h.id)}
-                    style={({ pressed }) => [
-                      styles.iconBtn,
-                      {
-                        backgroundColor: theme.surfaceSubtle,
-                        opacity: pressed ? 0.72 : 1,
-                      },
-                    ]}
-                  >
-                    <Trash2 size={15} color={theme.danger} strokeWidth={2} />
-                  </Pressable>
-                </View>
-              </View>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={dict.habitOptionsLabel(h.name)}
+                  onPress={(e) => {
+                    e.stopPropagation();
+                    onOpenQuickActions(h);
+                  }}
+                  style={({ pressed }) => [
+                    styles.moreBtn,
+                    WEB_EASE_TRANSITION,
+                    {
+                      backgroundColor: pressed ? theme.surfaceSubtle : 'transparent',
+                    },
+                  ]}
+                >
+                  <MoreVertical size={16} color={theme.textSecondary} />
+                </Pressable>
+              </Pressable>
             );
           })}
         </View>
@@ -453,12 +437,18 @@ export const HabitsScreen: React.FC<HabitsScreenProps> = ({
 
 const styles = StyleSheet.create({
   scrollContent: {
-    paddingHorizontal: 20,
+    paddingHorizontal: 16,
     paddingBottom: 120,
     gap: 16,
   },
   header: {
     paddingTop: 4,
+  },
+  headerTopRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 10,
   },
   title: {
     fontFamily: FONTS.bold,
@@ -488,17 +478,19 @@ const styles = StyleSheet.create({
   },
   habitCard: {
     borderRadius: RADII.card,
-    padding: 14,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
+    gap: 10,
   },
   tplCard: {
     borderRadius: RADII.card,
-    padding: 13,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
+    gap: 10,
   },
   softShadow: {
     shadowColor: '#1C1917',
@@ -508,15 +500,15 @@ const styles = StyleSheet.create({
     elevation: 2,
   },
   iconBox: {
-    width: 42,
-    height: 42,
-    borderRadius: 13,
+    width: 36,
+    height: 36,
+    borderRadius: 11,
     alignItems: 'center',
     justifyContent: 'center',
   },
   habitName: {
     fontFamily: FONTS.semiBold,
-    fontSize: 15,
+    fontSize: 14,
   },
   metaRow: {
     flexDirection: 'row',
@@ -546,15 +538,10 @@ const styles = StyleSheet.create({
   dotSep: {
     fontSize: 12,
   },
-  cardActions: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-  },
-  iconBtn: {
+  moreBtn: {
     width: 34,
-    height: 34,
-    borderRadius: 10,
+    height: 36,
+    borderRadius: 12,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -572,16 +559,7 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   addTplBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
     gap: 4,
-    paddingHorizontal: 11,
-    paddingVertical: 7,
-    borderRadius: 10,
-  },
-  addTplText: {
-    fontFamily: FONTS.bold,
-    fontSize: 12,
   },
   emptyCard: {
     borderRadius: RADII.card,

@@ -6,12 +6,22 @@ import {
   ScrollView,
   StyleSheet,
   Text,
+  useWindowDimensions,
   View,
 } from 'react-native';
 import Svg, { Circle } from 'react-native-svg';
 import { Calendar as CalendarIcon, Plus } from 'lucide-react-native';
 import { useKora } from '../store/useKoraStore';
-import { FONTS, getGlassCardStyle, RADII, ThemePalette } from '../theme/tokens';
+import {
+  BADGE_XS,
+  BADGE_XS_TEXT,
+  FONTS,
+  getGlassCardStyle,
+  getOutlinedBrandStyle,
+  RADII,
+  ThemePalette,
+  WEB_EASE_TRANSITION,
+} from '../theme/tokens';
 import { getDict, getTimeOfDayLabel } from '../i18n/translations';
 import {
   formatShortDate,
@@ -21,7 +31,16 @@ import {
   parseDateKey,
 } from '../utils/dates';
 import { Habit, HabitLog, TimeOfDay } from '../types/habit';
-import { getHabitLockedUntil, getHabitSlots, getSlotValue, getUnassignedProgress, HabitSlot, parseHHMM } from '../utils/schedule';
+import {
+  getHabitLockedUntil,
+  getHabitSlots,
+  getSlotPeriod,
+  getSlotValue,
+  getUnassignedProgress,
+  HabitSlot,
+  normalizeHHMM,
+  parseHHMM,
+} from '../utils/schedule';
 import { CalendarHeader } from '../components/CalendarHeader';
 import { TimelineHabitRow } from '../components/TimelineHabitRow';
 import { MiniFlame } from '../components/KoraLogo';
@@ -33,15 +52,20 @@ interface TodayScreenProps {
   onOpenHabitsLibrary?: () => void;
 }
 
-function getSlotPeriod(time: string): TimeOfDay {
-  return time < '12:00' ? 'Morning' : time < '18:00' ? 'Afternoon' : 'Evening';
-}
+const PERIOD_ORDER: Record<TimeOfDay, number> = {
+  Anytime: 0,
+  Morning: 1,
+  Afternoon: 2,
+  Evening: 3,
+};
 
 const AnimatedProgressRing: React.FC<{
   pct: number;
+  completed: number;
+  total: number;
   theme: ThemePalette;
-}> = ({ pct, theme }) => {
-  const radius = 30;
+}> = ({ pct, completed, total, theme }) => {
+  const radius = 33;
   const circumference = 2 * Math.PI * radius;
 
   const animVal = useRef(new Animated.Value(0)).current;
@@ -87,32 +111,37 @@ const AnimatedProgressRing: React.FC<{
     <Animated.View
       style={[styles.ringWrap, { transform: [{ scale: scaleAnim }] }]}
     >
-      <Svg width={76} height={76} viewBox="0 0 76 76">
+      <Svg width={80} height={80} viewBox="0 0 80 80">
         <Circle
-          cx={38}
-          cy={38}
+          cx={40}
+          cy={40}
           r={radius}
           fill="none"
           stroke={theme.surfaceSubtle}
-          strokeWidth={6.5}
+          strokeWidth={6}
         />
         <Circle
-          cx={38}
-          cy={38}
+          cx={40}
+          cy={40}
           r={radius}
           fill="none"
           stroke={displayPct === 100 ? theme.mint : theme.brand}
-          strokeWidth={6.5}
+          strokeWidth={6}
           strokeLinecap="round"
           strokeDasharray={`${circumference}`}
           strokeDashoffset={dashOffset}
           rotation={-90}
-          origin="38, 38"
+          origin="40, 40"
         />
       </Svg>
-      <Text style={[styles.ringPct, { color: theme.textPrimary }]}>
-        {displayPct}%
-      </Text>
+      <View style={styles.ringCenter}>
+        <Text style={[styles.ringCount, { color: theme.textPrimary }]}>
+          {completed}/{total}
+        </Text>
+        <Text style={[styles.ringPctSub, { color: theme.textSecondary }]}>
+          {displayPct}%
+        </Text>
+      </View>
     </Animated.View>
   );
 };
@@ -120,8 +149,9 @@ const AnimatedProgressRing: React.FC<{
 const AnimatedPeriodRow: React.FC<{
   label: string;
   filled: boolean;
+  compact: boolean;
   theme: ThemePalette;
-}> = ({ label, filled, theme }) => {
+}> = ({ label, filled, compact, theme }) => {
   const fillAnim = useRef(new Animated.Value(filled ? 100 : 0)).current;
 
   useEffect(() => {
@@ -134,9 +164,18 @@ const AnimatedPeriodRow: React.FC<{
   }, [filled, fillAnim]);
 
   return (
-    <View style={styles.periodRow}>
-      <View style={[styles.nowDashedTrack, { borderColor: theme.lineMuted }]} />
-      <View style={styles.periodMintTrack} pointerEvents="none">
+    <View style={[styles.periodRow, compact && styles.compactTimelineIndent]}>
+      <View
+        style={[
+          styles.nowDashedTrack,
+          compact && styles.compactTrackLeft,
+          { borderColor: theme.lineMuted },
+        ]}
+      />
+      <View
+        style={[styles.periodMintTrack, compact && styles.compactTrackLeft]}
+        pointerEvents="none"
+      >
         <Animated.View
           style={[
             styles.periodMintFill,
@@ -184,6 +223,7 @@ export const TodayScreen: React.FC<TodayScreenProps> = ({
   const lang = state.settings.language;
   const dict = getDict(lang);
   const glassCard = getGlassCardStyle(theme);
+  const compact = useWindowDimensions().width < 380;
   const selectedDate = parseDateKey(selectedDateKey);
   const isToday = selectedDateKey === getTodayKey();
   const isFuture = isFutureDate(selectedDateKey);
@@ -192,17 +232,6 @@ export const TodayScreen: React.FC<TodayScreenProps> = ({
   const stats = getDayStats(selectedDateKey);
   const streak = getOverallStreak();
   const scheduled = getScheduledHabitsForDate(selectedDateKey);
-
-  // Animated overview progress line inside the top summary card
-  const overviewBarAnim = useRef(new Animated.Value(0)).current;
-  useEffect(() => {
-    Animated.timing(overviewBarAnim, {
-      toValue: isFuture ? 0 : stats.pct,
-      duration: 560,
-      easing: Easing.out(Easing.cubic),
-      useNativeDriver: false,
-    }).start();
-  }, [stats.pct, isFuture, overviewBarAnim]);
 
   const ordered = scheduled.flatMap<{
     habit: Habit;
@@ -215,7 +244,14 @@ export const TodayScreen: React.FC<TodayScreenProps> = ({
     const log = isFuture ? { value: 0, skipped: false } : getLog(selectedDateKey, habit.id);
     const slots = log.skipped ? [] : getHabitSlots(habit);
     if (!slots.length) {
-      return [{ habit, log, period: habit.timeOfDay, time: habit.time || '08:00' }];
+      return [
+        {
+          habit,
+          log,
+          period: habit.timeOfDay,
+          time: normalizeHHMM(habit.time) ?? (habit.time || '08:00'),
+        },
+      ];
     }
     const unassigned = getUnassignedProgress(log, slots) > 0;
     return slots.map((slot) => ({
@@ -227,7 +263,7 @@ export const TodayScreen: React.FC<TodayScreenProps> = ({
       unassigned,
     }));
   }).sort((a, b) =>
-    Number(a.period !== 'Anytime') - Number(b.period !== 'Anytime') ||
+    PERIOD_ORDER[a.period] - PERIOD_ORDER[b.period] ||
     parseHHMM(a.time, 480) - parseHHMM(b.time, 480)
   );
 
@@ -235,21 +271,16 @@ export const TodayScreen: React.FC<TodayScreenProps> = ({
   let nowMarkerInserted = false;
   let firstPendingFound = false;
 
-  const headerBadgeText = isToday
-    ? dict.todayBadge
-    : isFuture
-    ? dict.upcomingBadge
-    : dict.historyBadge;
-
+  const userName = state.profile.name;
   const headerHeadline = isFuture
     ? dict.habitsPlanned(scheduled.length)
     : scheduled.length === 0
     ? isPast
       ? dict.noHabitsPastTitle
-      : dict.readyToStart
+      : dict.readyToStart(userName)
     : stats.pct === 100
-    ? dict.allDone
-    : dict.completedOf(stats.completed, stats.activeTotal);
+    ? dict.allDone(userName)
+    : dict.completedOf(stats.completed, stats.activeTotal, userName);
 
   return (
     <ScrollView
@@ -267,32 +298,9 @@ export const TodayScreen: React.FC<TodayScreenProps> = ({
       >
         <View style={styles.summaryTopRow}>
           <View style={styles.summaryLeft}>
-            <View style={styles.badgeRow}>
-              <View
-                style={[
-                  styles.badgePill,
-                  {
-                    backgroundColor:
-                      isFuture || isPast ? theme.surfaceSubtle : theme.brandLight,
-                  },
-                ]}
-              >
-                <Text
-                  style={[
-                    styles.badgeText,
-                    {
-                      color:
-                        isFuture || isPast ? theme.textSecondary : theme.brand,
-                    },
-                  ]}
-                >
-                  {headerBadgeText}
-                </Text>
-              </View>
-              <Text style={[styles.dateLabel, { color: theme.textSecondary }]}>
-                {dateLabel}
-              </Text>
-            </View>
+            <Text style={[styles.dateLabel, { color: isToday ? theme.brand : theme.textSecondary }]}>
+              {isToday ? `${dict.todayBadge} · ${dateLabel}` : dateLabel}
+            </Text>
 
             <Text style={[styles.headline, { color: theme.textPrimary }]}>
               {headerHeadline}
@@ -339,32 +347,14 @@ export const TodayScreen: React.FC<TodayScreenProps> = ({
               />
             </View>
           ) : (
-            <AnimatedProgressRing pct={stats.pct} theme={theme} />
+            <AnimatedProgressRing
+              pct={stats.pct}
+              completed={stats.completed}
+              total={stats.activeTotal}
+              theme={theme}
+            />
           )}
         </View>
-
-        {/* Smooth Overview Progress Line */}
-        {!isFuture && scheduled.length > 0 && (
-          <View
-            style={[
-              styles.overviewTrack,
-              { backgroundColor: theme.surfaceSubtle },
-            ]}
-          >
-            <Animated.View
-              style={[
-                styles.overviewFill,
-                {
-                  backgroundColor: stats.pct === 100 ? theme.mint : theme.brand,
-                  width: overviewBarAnim.interpolate({
-                    inputRange: [0, 100],
-                    outputRange: ['0%', '100%'],
-                  }),
-                },
-              ]}
-            />
-          </View>
-        )}
       </View>
 
       {/* Navigable Calendar Strip + Expandable Month */}
@@ -392,10 +382,9 @@ export const TodayScreen: React.FC<TodayScreenProps> = ({
                 onPress={() => setSelectedDateKey(getTodayKey())}
                 style={({ pressed }) => [
                   styles.emptySecondaryBtn,
-                  {
-                    backgroundColor: theme.brandLight,
-                    opacity: pressed ? 0.78 : 1,
-                  },
+                  WEB_EASE_TRANSITION,
+                  getOutlinedBrandStyle(theme),
+                  { opacity: pressed ? 0.78 : 1 },
                 ]}
               >
                 <Text style={[styles.emptySecondaryText, { color: theme.brand }]}>
@@ -467,24 +456,38 @@ export const TodayScreen: React.FC<TodayScreenProps> = ({
             return (
               <React.Fragment key={`${habit.id}:${slot?.time ?? 'daily'}`}>
                 {showNowBefore && (
-                  <View style={styles.nowRow}>
+                  <View style={[styles.nowRow, compact && styles.compactTimelineIndent]}>
+                    <Text
+                      style={[
+                        styles.nowTimeLabel,
+                        compact && styles.compactTimeLabel,
+                        { color: theme.amber },
+                      ]}
+                    >
+                      {nowStr}
+                    </Text>
                     <View
                       style={[
                         styles.nowDashedTrack,
+                        compact && styles.compactTrackLeft,
                         { borderColor: theme.lineMuted },
                       ]}
                     />
                     <View
-                      style={[styles.nowDot, { backgroundColor: theme.amber }]}
+                      style={[
+                        styles.nowDot,
+                        compact && styles.compactNowDot,
+                        { backgroundColor: theme.amber },
+                      ]}
                     />
                     <View
                       style={[
-                        styles.nowBadge,
+                        BADGE_XS,
                         { backgroundColor: theme.amberSoft },
                       ]}
                     >
-                      <Text style={[styles.nowText, { color: theme.amber }]}>
-                        {nowStr} · {dict.nowLabel}
+                      <Text style={[BADGE_XS_TEXT, styles.nowText, { color: theme.amber }]}>
+                        {dict.nowLabel}
                       </Text>
                     </View>
                     <View
@@ -497,6 +500,7 @@ export const TodayScreen: React.FC<TodayScreenProps> = ({
                   <AnimatedPeriodRow
                     label={getTimeOfDayLabel(lang, period).toUpperCase()}
                     filled={isDone}
+                    compact={compact}
                     theme={theme}
                   />
                 )}
@@ -530,16 +534,35 @@ export const TodayScreen: React.FC<TodayScreenProps> = ({
           })}
 
           {isToday && !nowMarkerInserted && (
-            <View style={styles.nowRow}>
-              <View
-                style={[styles.nowDashedTrack, { borderColor: theme.lineMuted }]}
-              />
-              <View style={[styles.nowDot, { backgroundColor: theme.amber }]} />
-              <View
-                style={[styles.nowBadge, { backgroundColor: theme.amberSoft }]}
+            <View style={[styles.nowRow, compact && styles.compactTimelineIndent]}>
+              <Text
+                style={[
+                  styles.nowTimeLabel,
+                  compact && styles.compactTimeLabel,
+                  { color: theme.amber },
+                ]}
               >
-                <Text style={[styles.nowText, { color: theme.amber }]}>
-                  {nowStr} · {dict.nowLabel}
+                {nowStr}
+              </Text>
+              <View
+                style={[
+                  styles.nowDashedTrack,
+                  compact && styles.compactTrackLeft,
+                  { borderColor: theme.lineMuted },
+                ]}
+              />
+              <View
+                style={[
+                  styles.nowDot,
+                  compact && styles.compactNowDot,
+                  { backgroundColor: theme.amber },
+                ]}
+              />
+              <View
+                style={[BADGE_XS, { backgroundColor: theme.amberSoft }]}
+              >
+                <Text style={[BADGE_XS_TEXT, styles.nowText, { color: theme.amber }]}>
+                  {dict.nowLabel}
                 </Text>
               </View>
               <View
@@ -550,14 +573,19 @@ export const TodayScreen: React.FC<TodayScreenProps> = ({
 
           {/* Add habit slot at bottom of timeline (shown on Today & Future) */}
           {!isPast && (
-            <View style={styles.addSlotRow}>
+            <View style={[styles.addSlotRow, compact && styles.compactTimelineIndent]}>
               <View
-                style={[styles.addSlotTrack, { borderColor: theme.lineMuted }]}
+                style={[
+                  styles.addSlotTrack,
+                  compact && styles.compactTrackLeft,
+                  { borderColor: theme.lineMuted },
+                ]}
               />
               <Pressable
                 onPress={onOpenCreateHabit}
                 style={[
                   styles.addSlotNode,
+                  compact && styles.compactAddSlotNode,
                   { backgroundColor: theme.textPrimary },
                 ]}
               >
@@ -589,29 +617,19 @@ export const TodayScreen: React.FC<TodayScreenProps> = ({
 
 const styles = StyleSheet.create({
   scrollContent: {
-    paddingHorizontal: 20,
+    paddingHorizontal: 16,
     paddingBottom: 120,
-    gap: 20,
+    gap: 16,
   },
   summaryCard: {
     borderRadius: RADII.card,
-    padding: 20,
-    gap: 14,
+    padding: 16,
   },
   summaryTopRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    gap: 14,
-  },
-  overviewTrack: {
-    height: 5,
-    borderRadius: 999,
-    overflow: 'hidden',
-  },
-  overviewFill: {
-    height: '100%',
-    borderRadius: 999,
+    gap: 12,
   },
   cardShadow: {
     shadowColor: '#1C1917',
@@ -628,15 +646,6 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-  },
-  badgePill: {
-    paddingHorizontal: 10,
-    paddingVertical: 3,
-    borderRadius: 999,
-  },
-  badgeText: {
-    fontFamily: FONTS.bold,
-    fontSize: 11,
   },
   dateLabel: {
     fontFamily: FONTS.medium,
@@ -674,15 +683,26 @@ const styles = StyleSheet.create({
     fontSize: 12,
   },
   ringWrap: {
-    width: 76,
-    height: 76,
+    width: 80,
+    height: 80,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  ringPct: {
+  ringCenter: {
     position: 'absolute',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  ringCount: {
     fontFamily: FONTS.bold,
     fontSize: 15,
+    lineHeight: 18,
+    fontVariant: ['tabular-nums'],
+  },
+  ringPctSub: {
+    fontFamily: FONTS.semiBold,
+    fontSize: 10.5,
+    lineHeight: 13,
     fontVariant: ['tabular-nums'],
   },
   upcomingCircle: {
@@ -710,17 +730,23 @@ const styles = StyleSheet.create({
   },
   periodRow: {
     position: 'relative',
-    paddingLeft: 36,
+    paddingLeft: 84,
     paddingTop: 8,
     paddingBottom: 6,
   },
+  compactTimelineIndent: {
+    paddingLeft: 76,
+  },
   periodMintTrack: {
     position: 'absolute',
-    left: 13,
+    left: 59,
     top: 0,
     bottom: 0,
     width: 2,
     overflow: 'hidden',
+  },
+  compactTrackLeft: {
+    left: 53,
   },
   periodMintFill: {
     width: 2,
@@ -733,15 +759,28 @@ const styles = StyleSheet.create({
   },
   nowRow: {
     position: 'relative',
-    paddingLeft: 36,
+    paddingLeft: 84,
     paddingVertical: 6,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
   },
+  nowTimeLabel: {
+    position: 'absolute',
+    left: 0,
+    width: 38,
+    textAlign: 'right',
+    fontFamily: FONTS.bold,
+    fontSize: 11,
+    fontVariant: ['tabular-nums'],
+  },
+  compactTimeLabel: {
+    width: 34,
+    fontSize: 10.5,
+  },
   nowDashedTrack: {
     position: 'absolute',
-    left: 13,
+    left: 59,
     top: 0,
     bottom: 0,
     width: 2,
@@ -750,19 +789,15 @@ const styles = StyleSheet.create({
   },
   nowDot: {
     position: 'absolute',
-    left: 9,
+    left: 55,
     width: 10,
     height: 10,
     borderRadius: 5,
   },
-  nowBadge: {
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 6,
+  compactNowDot: {
+    left: 49,
   },
   nowText: {
-    fontFamily: FONTS.bold,
-    fontSize: 11,
     fontVariant: ['tabular-nums'],
   },
   nowLine: {
@@ -771,12 +806,12 @@ const styles = StyleSheet.create({
   },
   addSlotRow: {
     position: 'relative',
-    paddingLeft: 36,
+    paddingLeft: 84,
     paddingTop: 4,
   },
   addSlotTrack: {
     position: 'absolute',
-    left: 13,
+    left: 59,
     top: 0,
     height: 24,
     width: 2,
@@ -785,13 +820,16 @@ const styles = StyleSheet.create({
   },
   addSlotNode: {
     position: 'absolute',
-    left: 4,
+    left: 50,
     top: 14,
     width: 20,
     height: 20,
     borderRadius: 10,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  compactAddSlotNode: {
+    left: 44,
   },
   addSlotBtn: {
     width: '100%',

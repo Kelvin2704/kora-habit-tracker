@@ -384,9 +384,9 @@ export const InsightsScreen: React.FC<InsightsScreenProps> = ({
 
 const styles = StyleSheet.create({
   scrollContent: {
-    paddingHorizontal: 20,
+    paddingHorizontal: 16,
     paddingBottom: 120,
-    gap: 18,
+    gap: 16,
   },
   header: {
     paddingTop: 4,

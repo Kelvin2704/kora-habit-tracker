@@ -7,19 +7,22 @@ import React, {
   useRef,
   useState,
 } from 'react';
-import { AppState as NativeAppState } from 'react-native';
+import { AppState as NativeAppState, Platform, Share, useColorScheme } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import {
+  AccountPromptTrigger,
   AppNotification,
   AppState,
   CelebrationEvent,
   DayStats,
   FocusGoal,
+  GUEST_HABIT_LIMIT,
   Habit,
   HabitLog,
   HabitTemplate,
   Language,
   NotificationKind,
+  ThemeMode,
   UserProfile,
 } from '../types/habit';
 import { createInitialAppState, templateToHabit } from '../data/templates';
@@ -48,6 +51,27 @@ import {
   sendSystemNotification,
   UpcomingReminder,
 } from '../utils/schedule';
+import { buildHabitsCalendarIcs } from '../utils/calendarExport';
+import { supabase } from '../lib/supabase';
+import {
+  deleteHabitFromCloud,
+  pushHabitToCloud,
+  pushLogToCloud,
+  pushProfileSettingsToCloud,
+  signInWithEmailPassword,
+  signInWithGoogleOAuth,
+  signOutSupabase,
+  signUpWithEmailPassword,
+  syncLocalToCloud,
+} from '../lib/cloudSync';
+import {
+  disableWebPushForBrowser,
+  enableWebPushForBrowser,
+  getWebPushStatus,
+  sendBackgroundPushTest,
+  syncWebPushSchedule,
+  WebPushStateStatus,
+} from '../lib/webPush';
 
 export interface OnboardingPayload {
   name: string;
@@ -65,6 +89,12 @@ interface KoraContextValue {
   archivedHabits: Habit[];
   unreadNotifications: number;
   nextReminder: UpcomingReminder | null;
+  isGuestMode: boolean;
+  guestHabitLimit: number;
+  canCreateMoreHabits: boolean;
+  accountPromptTrigger: AccountPromptTrigger | null;
+  requestAccountPrompt: (trigger: AccountPromptTrigger, force?: boolean) => void;
+  dismissAccountPrompt: (cooldownDays?: number) => void;
   selectedDateKey: string;
   nowTime: string;
   setSelectedDateKey: (dateKey: string) => void;
@@ -98,6 +128,7 @@ interface KoraContextValue {
   markAllNotificationsRead: () => void;
   clearNotifications: () => void;
   toggleTheme: () => void;
+  setThemeMode: (mode: ThemeMode) => void;
   toggleLiquidGlass: () => void;
   toggleNotifications: () => void;
   triggerTestReminder: () => void;
@@ -106,7 +137,21 @@ interface KoraContextValue {
   setReminderTime: (time: string) => void;
   exportBackupJson: () => string;
   importBackupJson: (raw: string) => boolean;
+  exportCalendarIcs: () => void;
   clearAllData: () => void;
+  isSyncingCloud: boolean;
+  webPushStatus: WebPushStateStatus;
+  syncNowWithCloud: () => Promise<void>;
+  signInGoogle: () => Promise<{ error?: string }>;
+  signInEmail: (email: string, password: string) => Promise<{ error?: string }>;
+  signUpEmail: (
+    email: string,
+    password: string
+  ) => Promise<{ needsConfirmation?: boolean; error?: string }>;
+  signOutAccount: () => Promise<void>;
+  enableBackgroundPush: () => Promise<void>;
+  disableBackgroundPush: () => Promise<void>;
+  testBackgroundPush: () => Promise<void>;
 }
 
 const KoraContext = createContext<KoraContextValue | null>(null);
@@ -208,13 +253,50 @@ function makeNotif(
   };
 }
 
+function mergeFiredReminderKeys(
+  existing: Record<string, string[]> | undefined,
+  dateKey: string,
+  newKeys: string[]
+): Record<string, string[]> {
+  const merged = new Set([...(existing?.[dateKey] ?? []), ...newKeys]);
+  const next: Record<string, string[]> = { ...(existing ?? {}), [dateKey]: [...merged] };
+  return Object.fromEntries(
+    Object.entries(next)
+      .sort(([a], [b]) => b.localeCompare(a))
+      .slice(0, 3)
+  );
+}
+
+function collectPastSlotKeys(habits: Habit[], nowHHMM: string): string[] {
+  const keys: string[] = [];
+  habits.forEach((habit) => {
+    getHabitReminderTimes(habit).forEach((slot) => {
+      if (slot < nowHHMM) {
+        keys.push(`${habit.id}:${slot}`);
+      }
+    });
+  });
+  return keys;
+}
+
 export const KoraProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [state, setState] = useState<AppState>(() => createInitialAppState());
+  const systemScheme = useColorScheme();
   const [hydrated, setHydrated] = useState(false);
   const [selectedDateKey, setSelectedDateKey] = useState<string>(() => getTodayKey());
   const [nowTime, setNowTime] = useState(getNowTimeStr);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [celebration, setCelebration] = useState<CelebrationEvent | null>(null);
+  const [accountPromptTrigger, setAccountPromptTrigger] =
+    useState<AccountPromptTrigger | null>(null);
+  const [cloudUser, setCloudUser] = useState<{
+    id: string;
+    email?: string;
+    displayName?: string;
+  } | null>(null);
+  const [isSyncingCloud, setIsSyncingCloud] = useState(false);
+  const [webPushStatus, setWebPushStatus] = useState<WebPushStateStatus>('unsupported');
+  const lastSyncedUserIdRef = useRef<string | null>(null);
   const [quickCompletion, setQuickCompletion] = useState<{
     dateKey: string;
     habitId: string;
@@ -284,6 +366,58 @@ export const KoraProvider: React.FC<{ children: React.ReactNode }> = ({ children
     return () => clearTimeout(timer);
   }, [quickCompletion, isStreakCelebration]);
 
+  const isGuestMode = !state.guestAccount?.isSignedIn;
+  const guestHabitLimit = GUEST_HABIT_LIMIT;
+
+  const isPromptInCooldown = useCallback(
+    (guestAccount: AppState['guestAccount']): boolean => {
+      const until = guestAccount?.promptDismissedUntil;
+      return Boolean(until && getTodayKey() < until);
+    },
+    []
+  );
+
+  const requestAccountPrompt = useCallback(
+    (trigger: AccountPromptTrigger, force = false) => {
+      const cur = stateRef.current;
+      if (cur.guestAccount?.isSignedIn) return;
+      if (!force) {
+        if (isPromptInCooldown(cur.guestAccount)) return;
+        if (cur.guestAccount?.seenTriggers?.includes(trigger)) return;
+      }
+      const nextSeen = cur.guestAccount?.seenTriggers?.includes(trigger)
+        ? cur.guestAccount.seenTriggers
+        : [...(cur.guestAccount?.seenTriggers ?? []), trigger];
+      if (!force) {
+        persist({
+          ...cur,
+          guestAccount: {
+            ...(cur.guestAccount ?? {}),
+            seenTriggers: nextSeen,
+          },
+        });
+      }
+      setAccountPromptTrigger(trigger);
+    },
+    [isPromptInCooldown, persist]
+  );
+
+  const dismissAccountPrompt = useCallback(
+    (cooldownDays = 4) => {
+      const cur = stateRef.current;
+      const untilKey = toDateKey(addDays(new Date(), cooldownDays));
+      setAccountPromptTrigger(null);
+      persist({
+        ...cur,
+        guestAccount: {
+          ...(cur.guestAccount ?? {}),
+          promptDismissedUntil: untilKey,
+        },
+      });
+    },
+    [persist]
+  );
+
   const triggerHaptic = useCallback(
     (kind: 'light' | 'success' | 'heavy') => {
       if (!state.settings.hapticsEnabled) return;
@@ -302,6 +436,15 @@ export const KoraProvider: React.FC<{ children: React.ReactNode }> = ({ children
     () => state.habits.filter((h) => !h.archived),
     [state.habits]
   );
+  const canCreateMoreHabits = !isGuestMode || activeHabits.length < GUEST_HABIT_LIMIT;
+
+  useEffect(() => {
+    if (!hydrated || !state.profile.onboardingCompleted || !isGuestMode) return;
+    if (celebration) return;
+    if (computeOverallStreak(state) >= 3) {
+      requestAccountPrompt('milestone_3_days');
+    }
+  }, [hydrated, state, isGuestMode, celebration, requestAccountPrompt]);
 
   const archivedHabits = useMemo(
     () => state.habits.filter((h) => Boolean(h.archived)),
@@ -408,6 +551,7 @@ export const KoraProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
       let updatedState = nextState;
 
+      const userName = nextState.profile.name;
       if (reachedFullDay || extendedStreak) {
         triggerHaptic('success');
         const streakVal = Math.max(1, newStreak);
@@ -420,13 +564,13 @@ export const KoraProvider: React.FC<{ children: React.ReactNode }> = ({ children
         const notif = reachedFullDay
           ? makeNotif(
               'milestone',
-              dict.notifFullDayTitle,
-              dict.notifFullDayBody(streakVal)
+              dict.notifFullDayTitle(userName),
+              dict.notifFullDayBody(streakVal, userName)
             )
           : makeNotif(
               'streak',
-              dict.notifStreakTitle(streakVal),
-              dict.notifStreakBody(habit.name)
+              dict.notifStreakTitle(streakVal, userName),
+              dict.notifStreakBody(habit.name, userName)
             );
         updatedState = {
           ...nextState,
@@ -508,8 +652,11 @@ export const KoraProvider: React.FC<{ children: React.ReactNode }> = ({ children
         triggerHaptic('light');
       }
       persist(nextState);
+      if (cloudUser?.id) {
+        pushLogToCloud(cloudUser.id, selectedDateKey, habitId, updatedLog);
+      }
     },
-    [state, selectedDateKey, persist, maybeCelebrateAndNotify, showToast, triggerHaptic]
+    [state, selectedDateKey, cloudUser?.id, persist, maybeCelebrateAndNotify, showToast, triggerHaptic]
   );
 
   const quickCompletionHabit =
@@ -592,8 +739,16 @@ export const KoraProvider: React.FC<{ children: React.ReactNode }> = ({ children
         triggerHaptic('light');
       }
       persist(nextState);
+      if (cloudUser?.id) {
+        pushLogToCloud(
+          cloudUser.id,
+          selectedDateKey,
+          habitId,
+          nextLogs[selectedDateKey][habitId]
+        );
+      }
     },
-    [state, selectedDateKey, persist, maybeCelebrateAndNotify, showToast, triggerHaptic]
+    [state, selectedDateKey, cloudUser?.id, persist, maybeCelebrateAndNotify, showToast, triggerHaptic]
   );
 
   const changeHabitSlot = useCallback(
@@ -612,15 +767,16 @@ export const KoraProvider: React.FC<{ children: React.ReactNode }> = ({ children
       const current = dayLogs[habitId] ?? { value: 0, skipped: false };
       const updated = applyHabitSlotAction(current, slots, time, action);
       if (updated === current) return;
+      const nextLogs = {
+        ...state.logs,
+        [selectedDateKey]: {
+          ...dayLogs,
+          [habitId]: { ...updated, updatedAt: new Date().toISOString() },
+        },
+      };
       let nextState = {
         ...state,
-        logs: {
-          ...state.logs,
-          [selectedDateKey]: {
-            ...dayLogs,
-            [habitId]: { ...updated, updatedAt: new Date().toISOString() },
-          },
-        },
+        logs: nextLogs,
       };
       const goal = updated.slotGoal ?? habit.target;
       if (current.value < goal && isHabitLogComplete(habit, updated)) {
@@ -634,8 +790,16 @@ export const KoraProvider: React.FC<{ children: React.ReactNode }> = ({ children
         triggerHaptic('light');
       }
       persist(nextState);
+      if (cloudUser?.id) {
+        pushLogToCloud(
+          cloudUser.id,
+          selectedDateKey,
+          habitId,
+          nextLogs[selectedDateKey][habitId]
+        );
+      }
     },
-    [selectedDateKey, state, persist, maybeCelebrateAndNotify, triggerHaptic, showToast]
+    [selectedDateKey, state, cloudUser?.id, persist, maybeCelebrateAndNotify, triggerHaptic, showToast]
   );
 
   const toggleSkipHabit = useCallback(
@@ -665,52 +829,126 @@ export const KoraProvider: React.FC<{ children: React.ReactNode }> = ({ children
           },
         },
       };
+      const targetHabitName = state.habits.find((h) => h.id === habitId)?.name ?? '';
       persist({ ...state, logs: nextLogs });
       triggerHaptic('light');
-      showToast(nextSkip ? dict.toastRest : dict.toastRestOff);
+      showToast(
+        nextSkip
+          ? dict.toastRest(targetHabitName, state.profile.name)
+          : dict.toastRestOff(targetHabitName, state.profile.name)
+      );
+      if (cloudUser?.id) {
+        pushLogToCloud(cloudUser.id, selectedDateKey, habitId, nextLogs[selectedDateKey][habitId]);
+      }
     },
-    [state, selectedDateKey, persist, showToast, triggerHaptic]
+    [state, selectedDateKey, cloudUser?.id, persist, showToast, triggerHaptic]
   );
 
   const upsertHabit = useCallback(
     (input: Omit<Habit, 'id'> & { id?: string }) => {
       const dict = getDict(state.settings.language);
+      const todayKey = getTodayKey();
+      const nowStr = getNowTimeStr();
+      const currentActiveCount = state.habits.filter((h) => !h.archived).length;
+      if (!input.id && isGuestMode && currentActiveCount >= GUEST_HABIT_LIMIT) {
+        requestAccountPrompt('limit_5_habits', true);
+        return;
+      }
       let nextHabits: Habit[];
+      let targetHabit: Habit;
+      let existingVisibility: Habit['visibility'];
       if (input.id) {
+        const existing = state.habits.find((h) => h.id === input.id);
+        existingVisibility = existing?.visibility ?? 'private';
+        targetHabit = existing
+          ? {
+              ...existing,
+              ...input,
+              id: input.id,
+              syncStatus:
+                existing.syncStatus === 'synced' ? 'pending' : existing.syncStatus ?? 'local',
+            }
+          : { ...input, id: input.id, syncStatus: 'local' };
         nextHabits = state.habits.map((h) =>
-          h.id === input.id ? { ...h, ...input, id: input.id } : h
+          h.id === input.id ? targetHabit : h
         );
         showToast(dict.toastUpdated);
       } else {
-        const created: Habit = {
+        targetHabit = {
           ...input,
           id: `h_${Date.now()}_${Math.random().toString(36).slice(2, 5)}`,
-          createdAt: getTodayKey(),
+          createdAt: todayKey,
           archived: false,
+          visibility: input.visibility ?? 'private',
+          syncStatus: cloudUser?.id
+            ? 'synced'
+            : input.visibility === 'community'
+            ? 'pending'
+            : 'local',
         };
-        nextHabits = [...state.habits, created];
-        showToast(dict.toastCreated);
+        nextHabits = [...state.habits, targetHabit];
+        showToast(dict.toastCreated(targetHabit.name, state.profile.name));
       }
-      persist({ ...state, habits: nextHabits });
+      const pastKeys = collectPastSlotKeys([targetHabit], nowStr);
+      const firedReminderKeys =
+        pastKeys.length > 0
+          ? mergeFiredReminderKeys(state.firedReminderKeys, todayKey, pastKeys)
+          : state.firedReminderKeys;
+      persist({ ...state, habits: nextHabits, firedReminderKeys });
       triggerHaptic('light');
+      if (cloudUser?.id) {
+        pushHabitToCloud(cloudUser.id, { ...targetHabit, syncStatus: 'synced' });
+      }
+
+      const nextActiveCount = nextHabits.filter((h) => !h.archived).length;
+      const switchedToCommunity =
+        targetHabit.visibility === 'community' && existingVisibility !== 'community';
+      if (isGuestMode) {
+        if (switchedToCommunity) {
+          requestAccountPrompt('community');
+        } else if (!input.id && nextActiveCount >= 3) {
+          requestAccountPrompt('milestone_3_habits');
+        }
+      }
     },
-    [state, persist, showToast, triggerHaptic]
+    [state, isGuestMode, persist, showToast, triggerHaptic, requestAccountPrompt]
   );
 
   const addHabitFromTemplate = useCallback(
     (tpl: HabitTemplate) => {
       const dict = getDict(state.settings.language);
+      const currentActiveCount = state.habits.filter((h) => !h.archived).length;
+      if (isGuestMode && currentActiveCount >= GUEST_HABIT_LIMIT) {
+        requestAccountPrompt('limit_5_habits', true);
+        return;
+      }
+      const todayKey = getTodayKey();
       const created = templateToHabit(tpl, state.settings.language);
-      persist({ ...state, habits: [...state.habits, created] });
+      const pastKeys = collectPastSlotKeys([created], getNowTimeStr());
+      const firedReminderKeys =
+        pastKeys.length > 0
+          ? mergeFiredReminderKeys(state.firedReminderKeys, todayKey, pastKeys)
+          : state.firedReminderKeys;
+      const nextHabits = [...state.habits, created];
+      persist({ ...state, habits: nextHabits, firedReminderKeys });
       triggerHaptic('light');
-      showToast(dict.toastCreated);
+      showToast(dict.toastCreated(created.name, state.profile.name));
+      if (cloudUser?.id) {
+        pushHabitToCloud(cloudUser.id, { ...created, syncStatus: 'synced' });
+      }
+
+      if (isGuestMode && nextHabits.filter((h) => !h.archived).length >= 3) {
+        requestAccountPrompt('milestone_3_habits');
+      }
     },
-    [state, persist, showToast, triggerHaptic]
+    [state, isGuestMode, persist, showToast, triggerHaptic, requestAccountPrompt]
   );
 
   const archiveHabit = useCallback(
     (habitId: string) => {
       const dict = getDict(state.settings.language);
+      const targetHabit = state.habits.find((h) => h.id === habitId);
+      const targetHabitName = targetHabit?.name ?? '';
       persist({
         ...state,
         habits: state.habits.map((h) =>
@@ -718,14 +956,24 @@ export const KoraProvider: React.FC<{ children: React.ReactNode }> = ({ children
         ),
       });
       triggerHaptic('light');
-      showToast(dict.toastArchived);
+      showToast(dict.toastArchived(targetHabitName, state.profile.name));
+      if (cloudUser?.id && targetHabit) {
+        pushHabitToCloud(cloudUser.id, { ...targetHabit, archived: true, syncStatus: 'synced' });
+      }
     },
-    [state, persist, showToast, triggerHaptic]
+    [state, cloudUser?.id, persist, showToast, triggerHaptic]
   );
 
   const restoreHabit = useCallback(
     (habitId: string) => {
       const dict = getDict(state.settings.language);
+      const currentActiveCount = state.habits.filter((h) => !h.archived).length;
+      if (isGuestMode && currentActiveCount >= GUEST_HABIT_LIMIT) {
+        requestAccountPrompt('limit_5_habits', true);
+        return;
+      }
+      const targetHabit = state.habits.find((h) => h.id === habitId);
+      const targetHabitName = targetHabit?.name ?? '';
       persist({
         ...state,
         habits: state.habits.map((h) =>
@@ -733,19 +981,26 @@ export const KoraProvider: React.FC<{ children: React.ReactNode }> = ({ children
         ),
       });
       triggerHaptic('light');
-      showToast(dict.toastRestored);
+      showToast(dict.toastRestored(targetHabitName, state.profile.name));
+      if (cloudUser?.id && targetHabit) {
+        pushHabitToCloud(cloudUser.id, { ...targetHabit, archived: false, syncStatus: 'synced' });
+      }
     },
-    [state, persist, showToast, triggerHaptic]
+    [state, isGuestMode, cloudUser?.id, persist, showToast, triggerHaptic, requestAccountPrompt]
   );
 
   const deleteHabit = useCallback(
     (habitId: string) => {
       const dict = getDict(state.settings.language);
+      const targetHabitName = state.habits.find((h) => h.id === habitId)?.name ?? '';
       persist({ ...state, habits: state.habits.filter((h) => h.id !== habitId) });
       triggerHaptic('light');
-      showToast(dict.toastDeleted);
+      showToast(dict.toastDeleted(targetHabitName, state.profile.name));
+      if (cloudUser?.id) {
+        deleteHabitFromCloud(cloudUser.id, habitId);
+      }
     },
-    [state, persist, showToast, triggerHaptic]
+    [state, cloudUser?.id, persist, showToast, triggerHaptic]
   );
 
   const completeOnboarding = useCallback(
@@ -770,6 +1025,13 @@ export const KoraProvider: React.FC<{ children: React.ReactNode }> = ({ children
         dict.notifReminderSetBody(payload.reminderTime || '08:00')
       );
 
+      const todayKey = getTodayKey();
+      const pastKeys = collectPastSlotKeys(newHabits, getNowTimeStr());
+      const firedReminderKeys =
+        pastKeys.length > 0
+          ? mergeFiredReminderKeys(state.firedReminderKeys, todayKey, pastKeys)
+          : state.firedReminderKeys;
+
       const nextState: AppState = {
         ...state,
         profile: {
@@ -777,10 +1039,11 @@ export const KoraProvider: React.FC<{ children: React.ReactNode }> = ({ children
           name: trimmedName,
           focusGoal: payload.focusGoal,
           onboardingCompleted: true,
-          createdAt: state.profile.createdAt || getTodayKey(),
+          createdAt: state.profile.createdAt || todayKey,
         },
         habits: [...state.habits, ...newHabits],
         notifications: [welcomeNotif, reminderNotif, ...state.notifications].slice(0, 30),
+        firedReminderKeys,
         settings: {
           ...state.settings,
           language: payload.language,
@@ -804,7 +1067,7 @@ export const KoraProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const updateProfile = useCallback(
     (partial: Partial<Pick<UserProfile, 'name' | 'focusGoal'>>) => {
       const dict = getDict(state.settings.language);
-      persist({
+      const nextState: AppState = {
         ...state,
         profile: {
           ...state.profile,
@@ -812,11 +1075,15 @@ export const KoraProvider: React.FC<{ children: React.ReactNode }> = ({ children
           name:
             partial.name !== undefined ? partial.name.trim() : state.profile.name,
         },
-      });
+      };
+      persist(nextState);
       triggerHaptic('light');
       showToast(dict.toastProfileSaved);
+      if (cloudUser?.id) {
+        pushProfileSettingsToCloud(cloudUser.id, nextState);
+      }
     },
-    [state, persist, showToast, triggerHaptic]
+    [state, cloudUser?.id, persist, showToast, triggerHaptic]
   );
 
   const markNotificationRead = useCallback(
@@ -844,10 +1111,28 @@ export const KoraProvider: React.FC<{ children: React.ReactNode }> = ({ children
     triggerHaptic('light');
   }, [state, persist, triggerHaptic]);
 
+  const setThemeMode = useCallback(
+    (themeMode: ThemeMode) => {
+      const darkMode =
+        themeMode === 'dark' ? true : themeMode === 'light' ? false : systemScheme === 'dark';
+      persist({
+        ...state,
+        settings: { ...state.settings, themeMode, darkMode },
+      });
+      triggerHaptic('light');
+    },
+    [state, systemScheme, persist, triggerHaptic]
+  );
+
   const toggleTheme = useCallback(() => {
+    const nextDark = !state.settings.darkMode;
     persist({
       ...state,
-      settings: { ...state.settings, darkMode: !state.settings.darkMode },
+      settings: {
+        ...state.settings,
+        themeMode: nextDark ? 'dark' : 'light',
+        darkMode: nextDark,
+      },
     });
     triggerHaptic('light');
   }, [state, persist, triggerHaptic]);
@@ -889,9 +1174,9 @@ export const KoraProvider: React.FC<{ children: React.ReactNode }> = ({ children
       todayScheduled,
       state.logs,
       todayKey,
-      getNowTimeStr()
+      nowTime
     );
-  }, [state.habits, state.logs, state.profile.createdAt]);
+  }, [state.habits, state.logs, state.profile.createdAt, nowTime]);
 
   const triggerTestReminder = useCallback(() => {
     const dict = getDict(state.settings.language);
@@ -900,18 +1185,19 @@ export const KoraProvider: React.FC<{ children: React.ReactNode }> = ({ children
     const sample = nextReminder;
     const targetHabit = sample?.habit ?? activeHabits[0];
     const slotLabel = sample?.time ?? nowStr;
+    const userName = state.profile.name;
 
     const title = targetHabit
-      ? dict.notifDueTitle(targetHabit.name)
-      : dict.notifReminderSetTitle;
+      ? dict.notifTestTitle(targetHabit.name, userName)
+      : dict.notifTestEmptyTitle(userName);
     const detail = targetHabit
       ? targetHabit.type === 'counter'
         ? `${getLog(todayKey, targetHabit.id).value}/${targetHabit.target} ${targetHabit.unit}`
         : `${targetHabit.duration} ${dict.minUnit}`
       : '';
     const body = targetHabit
-      ? dict.notifDueBody(slotLabel, detail)
-      : dict.notifReminderSetBody(state.settings.reminderTime);
+      ? dict.notifTestBody(slotLabel, detail, userName)
+      : dict.notifTestEmptyBody(state.settings.reminderTime, userName);
 
     const notif = makeNotif('reminder', title, body);
     persist({
@@ -920,9 +1206,7 @@ export const KoraProvider: React.FC<{ children: React.ReactNode }> = ({ children
     });
     sendSystemNotification(title, body);
     triggerHaptic('heavy');
-    showToast(
-      targetHabit ? dict.toastDueReminder(targetHabit.name, slotLabel) : title
-    );
+    showToast(dict.toastTestReminder(targetHabit?.name ?? '', userName));
   }, [
     state,
     nextReminder,
@@ -933,7 +1217,7 @@ export const KoraProvider: React.FC<{ children: React.ReactNode }> = ({ children
     showToast,
   ]);
 
-  // Live Foreground Reminder Scheduler (checks every 15s when reminders are ON)
+  // Live Foreground Reminder Scheduler + Missed Reminder Catch-up
   useEffect(() => {
     if (!hydrated || !state.profile.onboardingCompleted) return;
     if (!state.settings.notificationsEnabled) return;
@@ -944,13 +1228,16 @@ export const KoraProvider: React.FC<{ children: React.ReactNode }> = ({ children
       const todayKey = getTodayKey();
       const nowStr = getNowTimeStr();
       const dict = getDict(cur.settings.language);
+      const persistedFired = new Set(cur.firedReminderKeys?.[todayKey] ?? []);
 
       const scheduledToday = cur.habits.filter((h) =>
         isHabitActiveOnDate(h, todayKey, cur.profile.createdAt)
       );
 
       const dueNotifs: AppNotification[] = [];
-      let toastMsg: string | null = null;
+      const newFiredSlotKeys: string[] = [];
+      const missedItems: Array<{ name: string; slot: string }> = [];
+      let dueToastMsg: string | null = null;
 
       scheduledToday.forEach((h) => {
         const log = cur.logs[todayKey]?.[h.id] ?? { value: 0, skipped: false };
@@ -963,34 +1250,60 @@ export const KoraProvider: React.FC<{ children: React.ReactNode }> = ({ children
             .map((item) => item.time)
         );
         slots.forEach((slot) => {
-          if (slot !== nowStr || completedSlots.has(slot)) return;
+          if (slot > nowStr || completedSlots.has(slot)) return;
           const fireKey = `${todayKey}:${h.id}:${slot}`;
-          if (firedRemindersRef.current.has(fireKey)) return;
+          const slotKey = `${h.id}:${slot}`;
+          if (firedRemindersRef.current.has(fireKey) || persistedFired.has(slotKey)) return;
           firedRemindersRef.current.add(fireKey);
+          newFiredSlotKeys.push(slotKey);
 
           const detail =
             h.type === 'counter'
               ? `${log.value}/${h.target} ${h.unit}`
               : `${h.duration} ${dict.minUnit}`;
-          const title = dict.notifDueTitle(h.name);
-          const body = dict.notifDueBody(slot, detail);
 
-          dueNotifs.push(makeNotif('reminder', title, body));
-          sendSystemNotification(title, body);
-          if (!toastMsg) {
-            toastMsg = dict.toastDueReminder(h.name, slot);
+          if (slot === nowStr) {
+            const title = dict.notifDueTitle(h.name, cur.profile.name);
+            const body = dict.notifDueBody(slot, detail, cur.profile.name);
+            dueNotifs.push(makeNotif('reminder', title, body));
+            sendSystemNotification(title, body);
+            if (!dueToastMsg) {
+              dueToastMsg = dict.toastDueReminder(h.name, slot, cur.profile.name);
+            }
+          } else {
+            const title = dict.notifMissedTitle(h.name, cur.profile.name);
+            const body = dict.notifMissedBody(slot, detail, cur.profile.name);
+            dueNotifs.push(makeNotif('reminder', title, body));
+            missedItems.push({ name: h.name, slot });
           }
         });
       });
 
-      if (dueNotifs.length > 0) {
+      if (missedItems.length > 0 && !dueToastMsg) {
+        const summary = dict.toastMissedReminders(
+          missedItems.length,
+          missedItems[0].name,
+          missedItems[0].slot
+        );
+        sendSystemNotification('Kora', summary);
+        dueToastMsg = summary;
+      }
+
+      if (dueNotifs.length > 0 || newFiredSlotKeys.length > 0) {
         const updated: AppState = {
           ...cur,
           notifications: [...dueNotifs, ...cur.notifications].slice(0, 30),
+          firedReminderKeys: mergeFiredReminderKeys(
+            cur.firedReminderKeys,
+            todayKey,
+            newFiredSlotKeys
+          ),
         };
         persist(updated);
-        triggerHaptic('heavy');
-        if (toastMsg) showToast(toastMsg);
+        if (dueNotifs.length > 0) {
+          triggerHaptic('heavy');
+          if (dueToastMsg) showToast(dueToastMsg);
+        }
       }
     };
 
@@ -999,6 +1312,7 @@ export const KoraProvider: React.FC<{ children: React.ReactNode }> = ({ children
     return () => clearInterval(id);
   }, [
     hydrated,
+    nowTime,
     state.profile.onboardingCompleted,
     state.settings.notificationsEnabled,
     persist,
@@ -1036,6 +1350,36 @@ export const KoraProvider: React.FC<{ children: React.ReactNode }> = ({ children
     return koraRepository.exportJson(state);
   }, [state]);
 
+  const exportCalendarIcs = useCallback(() => {
+    const dict = getDict(state.settings.language);
+    const { ics, eventCount } = buildHabitsCalendarIcs(
+      state.habits,
+      state.settings.language
+    );
+    if (eventCount === 0) {
+      showToast(dict.toastCalendarEmpty);
+      return;
+    }
+    if (Platform.OS === 'web' && typeof document !== 'undefined') {
+      const blob = new Blob([ics], { type: 'text/calendar;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'kora-reminders.ics';
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast(dict.toastCalendarExported(eventCount));
+    } else {
+      Share.share({
+        title: 'kora-reminders.ics',
+        message: ics,
+      }).catch(() => {});
+    }
+    triggerHaptic('light');
+  }, [state.habits, state.settings.language, showToast, triggerHaptic]);
+
   const importBackupJson = useCallback(
     (raw: string): boolean => {
       const dict = getDict(state.settings.language);
@@ -1055,12 +1399,14 @@ export const KoraProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const clearAllData = useCallback(() => {
     const lang = state.settings.language;
+    const themeMode = state.settings.themeMode ?? 'system';
     const dark = state.settings.darkMode;
     const glass = state.settings.liquidGlass;
     const dict = getDict(lang);
     koraRepository.clear();
     const fresh = createInitialAppState();
     fresh.settings.language = lang;
+    fresh.settings.themeMode = themeMode;
     fresh.settings.darkMode = dark;
     fresh.settings.liquidGlass = glass;
     persist(fresh);
@@ -1069,6 +1415,7 @@ export const KoraProvider: React.FC<{ children: React.ReactNode }> = ({ children
     showToast(dict.toastCleared);
   }, [
     state.settings.language,
+    state.settings.themeMode,
     state.settings.darkMode,
     state.settings.liquidGlass,
     persist,
@@ -1076,9 +1423,228 @@ export const KoraProvider: React.FC<{ children: React.ReactNode }> = ({ children
     triggerHaptic,
   ]);
 
+  // Supabase Auth Session + Seamless Local-to-Cloud Merge
+  const runCloudSyncForSession = useCallback(
+    async (
+      userId: string,
+      email: string | undefined,
+      fallbackName: string | undefined,
+      showSuccessToast: boolean
+    ) => {
+      setIsSyncingCloud(true);
+      try {
+        const res = await syncLocalToCloud(
+          userId,
+          email,
+          stateRef.current,
+          fallbackName
+        );
+        if (res.error) {
+          if (showSuccessToast) showToast(res.error);
+          return;
+        }
+        persist(res.mergedState);
+        setAccountPromptTrigger(null);
+        if (showSuccessToast) {
+          const dict = getDict(res.mergedState.settings.language);
+          showToast(
+            dict.toastCloudSynced(
+              res.syncedHabitCount,
+              res.mergedState.profile.name
+            )
+          );
+        }
+      } finally {
+        setIsSyncingCloud(false);
+      }
+    },
+    [persist, showToast]
+  );
+
+  useEffect(() => {
+    if (!hydrated || !supabase) return;
+    let active = true;
+
+    const handleUser = (
+      user: { id: string; email?: string; user_metadata?: { full_name?: string; name?: string } } | null,
+      explicitSignIn: boolean
+    ) => {
+      if (!active) return;
+      if (!user) {
+        lastSyncedUserIdRef.current = null;
+        setCloudUser(null);
+        return;
+      }
+      const displayName =
+        user.user_metadata?.full_name || user.user_metadata?.name;
+      setCloudUser({ id: user.id, email: user.email, displayName });
+      if (lastSyncedUserIdRef.current !== user.id) {
+        lastSyncedUserIdRef.current = user.id;
+        const wasGuestBefore = !stateRef.current.guestAccount?.isSignedIn;
+        runCloudSyncForSession(
+          user.id,
+          user.email,
+          displayName,
+          explicitSignIn || wasGuestBefore
+        );
+      }
+    };
+
+    supabase.auth.getSession().then(({ data }) => {
+      handleUser(data.session?.user ?? null, false);
+    });
+
+    const { data: sub } = supabase.auth.onAuthStateChange((event, session) => {
+      handleUser(session?.user ?? null, event === 'SIGNED_IN');
+    });
+
+    return () => {
+      active = false;
+      sub.subscription.unsubscribe();
+    };
+  }, [hydrated, runCloudSyncForSession]);
+
+  // Debounced sync of settings/profile while signed in
+  useEffect(() => {
+    if (!hydrated || !cloudUser?.id) return;
+    const timer = setTimeout(() => {
+      pushProfileSettingsToCloud(cloudUser.id, stateRef.current);
+    }, 600);
+    return () => clearTimeout(timer);
+  }, [
+    hydrated,
+    cloudUser?.id,
+    state.settings.themeMode,
+    state.settings.liquidGlass,
+    state.settings.hapticsEnabled,
+    state.settings.reminderTime,
+    state.settings.notificationsEnabled,
+    state.settings.language,
+  ]);
+
+  // Web Push initial status & schedule sync
+  useEffect(() => {
+    if (!hydrated) return;
+    getWebPushStatus().then(setWebPushStatus).catch(() => {});
+  }, [hydrated]);
+
+  useEffect(() => {
+    if (!hydrated || webPushStatus !== 'subscribed') return;
+    const timer = setTimeout(() => {
+      syncWebPushSchedule(stateRef.current);
+    }, 700);
+    return () => clearTimeout(timer);
+  }, [
+    hydrated,
+    webPushStatus,
+    state.habits,
+    state.logs,
+    state.settings.notificationsEnabled,
+    state.settings.language,
+    state.profile.name,
+  ]);
+
+  const syncNowWithCloud = useCallback(async () => {
+    if (!cloudUser?.id) return;
+    await runCloudSyncForSession(
+      cloudUser.id,
+      cloudUser.email,
+      cloudUser.displayName,
+      true
+    );
+  }, [cloudUser, runCloudSyncForSession]);
+
+  const signInGoogle = useCallback(async () => {
+    return await signInWithGoogleOAuth();
+  }, []);
+
+  const signInEmail = useCallback(
+    async (email: string, password: string) => {
+      const res = await signInWithEmailPassword(email, password);
+      if (res.error) return { error: res.error };
+      return {};
+    },
+    []
+  );
+
+  const signUpEmail = useCallback(
+    async (email: string, password: string) => {
+      const res = await signUpWithEmailPassword(
+        email,
+        password,
+        stateRef.current.profile.name
+      );
+      if (res.error) return { error: res.error };
+      return { needsConfirmation: res.needsConfirmation };
+    },
+    []
+  );
+
+  const signOutAccount = useCallback(async () => {
+    const dict = getDict(stateRef.current.settings.language);
+    await signOutSupabase();
+    lastSyncedUserIdRef.current = null;
+    setCloudUser(null);
+    persist({
+      ...stateRef.current,
+      habits: stateRef.current.habits.map((h) => ({ ...h, syncStatus: 'local' })),
+      guestAccount: {
+        ...(stateRef.current.guestAccount ?? {}),
+        isSignedIn: false,
+        userEmail: undefined,
+      },
+    });
+    triggerHaptic('light');
+    showToast(dict.toastCloudSignedOut);
+  }, [persist, showToast, triggerHaptic]);
+
+  const enableBackgroundPush = useCallback(async () => {
+    const dict = getDict(stateRef.current.settings.language);
+    const res = await enableWebPushForBrowser(stateRef.current);
+    setWebPushStatus(res.status);
+    if (res.ok) {
+      triggerHaptic('success');
+      showToast(dict.toastWebPushOn(stateRef.current.profile.name));
+    } else {
+      showToast(
+        res.status === 'denied'
+          ? dict.toastWebPushDenied
+          : res.error || dict.toastWebPushDenied
+      );
+    }
+  }, [showToast, triggerHaptic]);
+
+  const disableBackgroundPush = useCallback(async () => {
+    const dict = getDict(stateRef.current.settings.language);
+    await disableWebPushForBrowser();
+    setWebPushStatus('ready');
+    triggerHaptic('light');
+    showToast(dict.toastWebPushOff);
+  }, [showToast, triggerHaptic]);
+
+  const testBackgroundPush = useCallback(async () => {
+    const dict = getDict(stateRef.current.settings.language);
+    const res = await sendBackgroundPushTest(stateRef.current);
+    const status = await getWebPushStatus();
+    setWebPushStatus(status);
+    if (res.ok) {
+      triggerHaptic('success');
+      showToast(dict.toastWebPushSent);
+    } else {
+      showToast(res.error || dict.toastWebPushDenied);
+    }
+  }, [showToast, triggerHaptic]);
+
+  const effectiveDarkMode = useMemo(() => {
+    const mode = state.settings.themeMode ?? 'system';
+    if (mode === 'dark') return true;
+    if (mode === 'light') return false;
+    return systemScheme === 'dark';
+  }, [state.settings.themeMode, systemScheme]);
+
   const theme = useMemo(
-    () => getThemePalette(state.settings.darkMode, state.settings.liquidGlass),
-    [state.settings.darkMode, state.settings.liquidGlass]
+    () => getThemePalette(effectiveDarkMode, state.settings.liquidGlass),
+    [effectiveDarkMode, state.settings.liquidGlass]
   );
 
   const value = useMemo<KoraContextValue>(
@@ -1090,6 +1656,12 @@ export const KoraProvider: React.FC<{ children: React.ReactNode }> = ({ children
       archivedHabits,
       unreadNotifications,
       nextReminder,
+      isGuestMode,
+      guestHabitLimit,
+      canCreateMoreHabits,
+      accountPromptTrigger,
+      requestAccountPrompt,
+      dismissAccountPrompt,
       selectedDateKey,
       nowTime,
       setSelectedDateKey,
@@ -1123,6 +1695,7 @@ export const KoraProvider: React.FC<{ children: React.ReactNode }> = ({ children
       markAllNotificationsRead,
       clearNotifications,
       toggleTheme,
+      setThemeMode,
       toggleLiquidGlass,
       toggleNotifications,
       triggerTestReminder,
@@ -1131,7 +1704,18 @@ export const KoraProvider: React.FC<{ children: React.ReactNode }> = ({ children
       setReminderTime,
       exportBackupJson,
       importBackupJson,
+      exportCalendarIcs,
       clearAllData,
+      isSyncingCloud,
+      webPushStatus,
+      syncNowWithCloud,
+      signInGoogle,
+      signInEmail,
+      signUpEmail,
+      signOutAccount,
+      enableBackgroundPush,
+      disableBackgroundPush,
+      testBackgroundPush,
     }),
     [
       state,
@@ -1141,6 +1725,12 @@ export const KoraProvider: React.FC<{ children: React.ReactNode }> = ({ children
       archivedHabits,
       unreadNotifications,
       nextReminder,
+      isGuestMode,
+      guestHabitLimit,
+      canCreateMoreHabits,
+      accountPromptTrigger,
+      requestAccountPrompt,
+      dismissAccountPrompt,
       selectedDateKey,
       nowTime,
       toastMessage,
@@ -1173,6 +1763,7 @@ export const KoraProvider: React.FC<{ children: React.ReactNode }> = ({ children
       markAllNotificationsRead,
       clearNotifications,
       toggleTheme,
+      setThemeMode,
       toggleLiquidGlass,
       toggleNotifications,
       triggerTestReminder,
@@ -1181,7 +1772,18 @@ export const KoraProvider: React.FC<{ children: React.ReactNode }> = ({ children
       setReminderTime,
       exportBackupJson,
       importBackupJson,
+      exportCalendarIcs,
       clearAllData,
+      isSyncingCloud,
+      webPushStatus,
+      syncNowWithCloud,
+      signInGoogle,
+      signInEmail,
+      signUpEmail,
+      signOutAccount,
+      enableBackgroundPush,
+      disableBackgroundPush,
+      testBackgroundPush,
     ]
   );
 

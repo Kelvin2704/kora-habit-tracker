@@ -9,7 +9,7 @@ import {
 } from 'react-native';
 import { Award, Bell, CheckCheck, Sparkles, Trash2, X } from 'lucide-react-native';
 import { useKora } from '../store/useKoraStore';
-import { FONTS, RADII } from '../theme/tokens';
+import { FONTS, WEB_EASE_TRANSITION } from '../theme/tokens';
 import { getDict } from '../i18n/translations';
 import { NotificationKind } from '../types/habit';
 import { MiniFlame } from './KoraLogo';
@@ -156,19 +156,28 @@ export const NotificationsModal: React.FC<NotificationsModalProps> = ({
                 </Text>
               </View>
             ) : (
-              state.notifications.map((n) => (
+              state.notifications.map((n, index) => (
                 <Pressable
                   key={n.id}
                   onPress={() => markNotificationRead(n.id)}
-                  style={({ pressed }) => [
-                    styles.item,
-                    {
-                      backgroundColor: n.read
-                        ? 'transparent'
-                        : theme.surfaceSubtle,
-                      opacity: pressed ? 0.8 : 1,
-                    },
-                  ]}
+                  style={(statePress) => {
+                    const hovered = Boolean((statePress as { hovered?: boolean }).hovered);
+                    return [
+                      styles.item,
+                      WEB_EASE_TRANSITION,
+                      {
+                        backgroundColor:
+                          statePress.pressed || hovered
+                            ? theme.surfaceSubtle
+                            : 'transparent',
+                        borderBottomWidth:
+                          index === state.notifications.length - 1
+                            ? 0
+                            : StyleSheet.hairlineWidth,
+                        borderBottomColor: theme.surfaceSubtle,
+                      },
+                    ];
+                  }}
                 >
                   <View
                     style={[
@@ -231,11 +240,11 @@ const styles = StyleSheet.create({
     width: '100%',
     maxWidth: 440,
     maxHeight: '78%',
-    borderTopLeftRadius: 26,
-    borderTopRightRadius: 26,
-    padding: 20,
-    paddingBottom: 28,
-    gap: 14,
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
+    padding: 16,
+    paddingBottom: 24,
+    gap: 12,
   },
   handle: {
     width: 38,
@@ -285,15 +294,16 @@ const styles = StyleSheet.create({
     maxHeight: 380,
   },
   listContent: {
-    gap: 8,
+    gap: 2,
     paddingBottom: 8,
   },
   item: {
     flexDirection: 'row',
     alignItems: 'flex-start',
     gap: 12,
-    padding: 12,
-    borderRadius: 16,
+    paddingHorizontal: 10,
+    paddingVertical: 12,
+    borderRadius: 14,
   },
   itemIcon: {
     width: 36,
@@ -351,7 +361,7 @@ const styles = StyleSheet.create({
     fontFamily: FONTS.regular,
     fontSize: 13,
     textAlign: 'center',
-    paddingHorizontal: 20,
+    paddingHorizontal: 16,
     lineHeight: 19,
   },
 });

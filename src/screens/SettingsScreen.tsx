@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import {
   Modal,
   Platform,
@@ -10,31 +10,41 @@ import {
   View,
 } from 'react-native';
 import {
+  Calendar,
+  ChevronLeft,
   Copy,
   Download,
   RotateCcw,
   Trash2,
   Upload,
-  User,
   X,
 } from 'lucide-react-native';
 import { useKora } from '../store/useKoraStore';
-import { FONTS, getGlassCardStyle, RADII } from '../theme/tokens';
-import { getDict, getFocusGoalLabel } from '../i18n/translations';
+import {
+  BADGE_XS,
+  BADGE_XS_TEXT,
+  FONTS,
+  getGlassCardStyle,
+  getOutlinedBrandStyle,
+  RADII,
+  WEB_EASE_TRANSITION,
+} from '../theme/tokens';
+import { getDict } from '../i18n/translations';
 import { SegmentedControl } from '../components/SegmentedControl';
 import { KoraLogo } from '../components/KoraLogo';
 import { KoraSwitch } from '../components/KoraSwitch';
-import { FocusGoal, Language } from '../types/habit';
+import { Language, ThemeMode } from '../types/habit';
 
-const FOCUS_GOALS: FocusGoal[] = ['health', 'focus', 'mindfulness', 'balance'];
+interface SettingsScreenProps {
+  onBack?: () => void;
+}
 
-export const SettingsScreen: React.FC = () => {
+export const SettingsScreen: React.FC<SettingsScreenProps> = ({ onBack }) => {
   const {
     state,
     theme,
     nextReminder,
-    updateProfile,
-    toggleTheme,
+    setThemeMode,
     toggleLiquidGlass,
     toggleNotifications,
     triggerTestReminder,
@@ -43,28 +53,26 @@ export const SettingsScreen: React.FC = () => {
     setReminderTime,
     exportBackupJson,
     importBackupJson,
+    exportCalendarIcs,
     replayOnboarding,
     clearAllData,
     showToast,
+    webPushStatus,
+    enableBackgroundPush,
+    disableBackgroundPush,
+    testBackgroundPush,
   } = useKora();
 
   const lang = state.settings.language;
   const dict = getDict(lang);
   const glassCard = getGlassCardStyle(theme);
-
-  const [nameDraft, setNameDraft] = useState(state.profile.name);
-  const [goalDraft, setGoalDraft] = useState<FocusGoal>(state.profile.focusGoal);
+  const themeMode: ThemeMode = state.settings.themeMode ?? 'system';
 
   const [backupModalOpen, setBackupModalOpen] = useState(false);
   const [backupTab, setBackupTab] = useState<'export' | 'import'>('export');
   const [exportPayload, setExportPayload] = useState('');
   const [importPayload, setImportPayload] = useState('');
   const [clearModalOpen, setClearModalOpen] = useState(false);
-
-  useEffect(() => {
-    setNameDraft(state.profile.name);
-    setGoalDraft(state.profile.focusGoal);
-  }, [state.profile.name, state.profile.focusGoal]);
 
   const openBackupModal = (initialTab: 'export' | 'import') => {
     setBackupTab(initialTab);
@@ -115,9 +123,54 @@ export const SettingsScreen: React.FC = () => {
     }
   };
 
-  const profileDirty =
-    nameDraft.trim() !== state.profile.name ||
-    goalDraft !== state.profile.focusGoal;
+  const renderDataRow = ({
+    icon,
+    label,
+    sub,
+    actionLabel,
+    actionColor,
+    onPress,
+    titleColor,
+  }: {
+    icon: React.ReactNode;
+    label: string;
+    sub: string;
+    actionLabel: string;
+    actionColor: string;
+    onPress: () => void;
+    titleColor?: string;
+  }) => (
+    <Pressable
+      onPress={onPress}
+      style={(statePress) => {
+        const hovered = Boolean((statePress as { hovered?: boolean }).hovered);
+        return [
+          styles.row,
+          styles.borderlessRow,
+          WEB_EASE_TRANSITION,
+          {
+            backgroundColor:
+              statePress.pressed || hovered ? theme.surfaceSubtle : 'transparent',
+          },
+        ];
+      }}
+    >
+      <View style={styles.dataBtnLeft}>
+        {icon}
+        <View style={{ flex: 1 }}>
+          <Text style={[styles.dataBtnText, { color: titleColor ?? theme.textPrimary }]}>
+            {label}
+          </Text>
+          <Text style={[styles.dataBtnSub, { color: theme.textSecondary }]}>
+            {sub}
+          </Text>
+        </View>
+      </View>
+      <Text style={[styles.dataBtnAction, { color: actionColor }]}>
+        {actionLabel}
+      </Text>
+    </Pressable>
+  );
 
   return (
     <ScrollView
@@ -125,107 +178,27 @@ export const SettingsScreen: React.FC = () => {
       showsVerticalScrollIndicator={false}
     >
       <View style={styles.header}>
+        {onBack && (
+          <Pressable
+            onPress={onBack}
+            style={({ pressed }) => [
+              styles.backBtn,
+              WEB_EASE_TRANSITION,
+              { opacity: pressed ? 0.72 : 1 },
+            ]}
+          >
+            <ChevronLeft size={16} color={theme.brand} strokeWidth={2.4} />
+            <Text style={[styles.backText, { color: theme.brand }]}>
+              {dict.backToAccount}
+            </Text>
+          </Pressable>
+        )}
         <Text style={[styles.title, { color: theme.textPrimary }]}>
           {dict.settingsTitle}
         </Text>
         <Text style={[styles.subtitle, { color: theme.textSecondary }]}>
           {dict.settingsSub}
         </Text>
-      </View>
-
-      {/* Profile Card */}
-      <View
-        style={[
-          styles.card,
-          styles.sectionPad,
-          { backgroundColor: theme.card },
-          !theme.isDark && !theme.isGlass && styles.cardShadow,
-          glassCard,
-        ]}
-      >
-        <View style={styles.profileHeadRow}>
-          <View style={styles.profileHeadLeft}>
-            <View
-              style={[styles.avatarBox, { backgroundColor: theme.brandLight }]}
-            >
-              <User size={18} color={theme.brand} strokeWidth={2.2} />
-            </View>
-            <Text style={[styles.sectionLabel, { color: theme.textSecondary }]}>
-              {dict.profileHeader.toUpperCase()}
-            </Text>
-          </View>
-          {profileDirty && (
-            <Pressable
-              onPress={() =>
-                updateProfile({ name: nameDraft, focusGoal: goalDraft })
-              }
-              style={({ pressed }) => [
-                styles.savePill,
-                { backgroundColor: theme.brand, opacity: pressed ? 0.8 : 1 },
-              ]}
-            >
-              <Text style={styles.savePillText}>{dict.saveProfile}</Text>
-            </Pressable>
-          )}
-        </View>
-
-        <View style={styles.fieldGroup}>
-          <Text style={[styles.fieldLabel, { color: theme.textSecondary }]}>
-            {dict.profileName}
-          </Text>
-          <TextInput
-            value={nameDraft}
-            onChangeText={setNameDraft}
-            placeholder={dict.profileNamePlaceholder}
-            placeholderTextColor={theme.textSecondary}
-            style={[
-              styles.textInput,
-              {
-                backgroundColor: theme.surfaceSubtle,
-                color: theme.textPrimary,
-              },
-            ]}
-          />
-        </View>
-
-        <View style={styles.fieldGroup}>
-          <Text style={[styles.fieldLabel, { color: theme.textSecondary }]}>
-            {dict.profileGoal}
-          </Text>
-          <View style={styles.goalChips}>
-            {FOCUS_GOALS.map((g) => {
-              const active = goalDraft === g;
-              return (
-                <Pressable
-                  key={g}
-                  onPress={() => setGoalDraft(g)}
-                  style={({ pressed }) => [
-                    styles.goalChip,
-                    {
-                      backgroundColor: active
-                        ? theme.isDark
-                          ? theme.card
-                          : '#FFFFFF'
-                        : theme.surfaceSubtle,
-                      borderColor: active ? theme.brand : 'transparent',
-                      borderWidth: 1.5,
-                      opacity: pressed ? 0.75 : 1,
-                    },
-                  ]}
-                >
-                  <Text
-                    style={[
-                      styles.goalChipText,
-                      { color: active ? theme.brand : theme.textSecondary },
-                    ]}
-                  >
-                    {getFocusGoalLabel(lang, g)}
-                  </Text>
-                </Pressable>
-              );
-            })}
-          </View>
-        </View>
       </View>
 
       {/* Preferences Card */}
@@ -263,20 +236,26 @@ export const SettingsScreen: React.FC = () => {
 
         <View style={[styles.divider, { backgroundColor: theme.surfaceSubtle }]} />
 
-        {/* Dark Mode */}
-        <View style={styles.row}>
+        {/* 3-Option Theme Mode: System / Light / Dark */}
+        <View style={styles.themeBlock}>
           <View style={styles.rowText}>
             <Text style={[styles.rowTitle, { color: theme.textPrimary }]}>
-              {dict.darkMode}
+              {dict.themeLabel}
             </Text>
             <Text style={[styles.rowSub, { color: theme.textSecondary }]}>
-              {dict.darkModeSub}
+              {dict.themeSub}
             </Text>
           </View>
-          <KoraSwitch
+          <SegmentedControl<ThemeMode>
+            compact
             theme={theme}
-            value={state.settings.darkMode}
-            onValueChange={toggleTheme}
+            value={themeMode}
+            onChange={setThemeMode}
+            options={[
+              { value: 'system', label: dict.themeSystem },
+              { value: 'light', label: dict.themeLight },
+              { value: 'dark', label: dict.themeDark },
+            ]}
           />
         </View>
 
@@ -336,14 +315,13 @@ export const SettingsScreen: React.FC = () => {
             <Pressable
               onPress={triggerTestReminder}
               style={({ pressed }) => [
-                styles.testReminderBtn,
-                {
-                  backgroundColor: theme.brandLight,
-                  opacity: pressed ? 0.72 : 1,
-                },
+                BADGE_XS,
+                WEB_EASE_TRANSITION,
+                getOutlinedBrandStyle(theme),
+                { opacity: pressed ? 0.72 : 1 },
               ]}
             >
-              <Text style={[styles.testReminderText, { color: theme.brand }]}>
+              <Text style={[BADGE_XS_TEXT, { color: theme.brand }]}>
                 {dict.testReminderBtn}
               </Text>
             </Pressable>
@@ -382,125 +360,181 @@ export const SettingsScreen: React.FC = () => {
             ]}
           />
         </View>
+
+        {/* Background Web Push (when browser is closed) */}
+        {webPushStatus !== 'unsupported' && (
+          <>
+            <View style={[styles.divider, { backgroundColor: theme.surfaceSubtle }]} />
+            <View style={styles.row}>
+              <View style={styles.rowText}>
+                <Text style={[styles.rowTitle, { color: theme.textPrimary }]}>
+                  {dict.webPushTitle}
+                </Text>
+                <Text style={[styles.rowSub, { color: theme.textSecondary }]}>
+                  {webPushStatus === 'subscribed'
+                    ? dict.webPushSubActive
+                    : webPushStatus === 'denied'
+                    ? dict.webPushSubDenied
+                    : dict.webPushSubReady}
+                </Text>
+              </View>
+              <View style={styles.reminderControls}>
+                {webPushStatus === 'subscribed' ? (
+                  <>
+                    <Pressable
+                      onPress={() => {
+                        testBackgroundPush();
+                      }}
+                      style={({ pressed }) => [
+                        BADGE_XS,
+                        WEB_EASE_TRANSITION,
+                        Platform.OS === 'web' && ({ outlineStyle: 'none' } as object),
+                        getOutlinedBrandStyle(theme),
+                        { opacity: pressed ? 0.72 : 1 },
+                      ]}
+                    >
+                      <Text style={[BADGE_XS_TEXT, { color: theme.brand }]}>
+                        {dict.webPushTestBtn}
+                      </Text>
+                    </Pressable>
+                    <Pressable
+                      onPress={() => {
+                        disableBackgroundPush();
+                      }}
+                      style={({ pressed }) => [
+                        BADGE_XS,
+                        WEB_EASE_TRANSITION,
+                        Platform.OS === 'web' && ({ outlineStyle: 'none' } as object),
+                        {
+                          backgroundColor: theme.surfaceSubtle,
+                          opacity: pressed ? 0.72 : 1,
+                        },
+                      ]}
+                    >
+                      <Text style={[BADGE_XS_TEXT, { color: theme.textSecondary }]}>
+                        {dict.webPushDisableBtn}
+                      </Text>
+                    </Pressable>
+                  </>
+                ) : (
+                  <Pressable
+                    onPress={() => {
+                      enableBackgroundPush();
+                    }}
+                    style={({ pressed }) => [
+                      BADGE_XS,
+                      WEB_EASE_TRANSITION,
+                      Platform.OS === 'web' && ({ outlineStyle: 'none' } as object),
+                      getOutlinedBrandStyle(theme),
+                      { opacity: pressed ? 0.72 : 1 },
+                    ]}
+                  >
+                    <Text style={[BADGE_XS_TEXT, { color: theme.brand }]}>
+                      {dict.webPushEnableBtn}
+                    </Text>
+                  </Pressable>
+                )}
+              </View>
+            </View>
+          </>
+        )}
+
+        <View style={[styles.divider, { backgroundColor: theme.surfaceSubtle }]} />
+
+        {/* Export Calendar Reminders (.ics) */}
+        <Pressable
+          onPress={exportCalendarIcs}
+          style={(statePress) => {
+            const hovered = Boolean((statePress as { hovered?: boolean }).hovered);
+            return [
+              styles.row,
+              styles.borderlessRow,
+              WEB_EASE_TRANSITION,
+              {
+                backgroundColor:
+                  statePress.pressed || hovered ? theme.surfaceSubtle : 'transparent',
+              },
+            ];
+          }}
+        >
+          <View style={styles.rowText}>
+            <Text style={[styles.rowTitle, { color: theme.textPrimary }]}>
+              {dict.exportCalendarBtn}
+            </Text>
+            <Text style={[styles.rowSub, { color: theme.textSecondary }]}>
+              {dict.exportCalendarSub}
+            </Text>
+          </View>
+          <View
+            style={[
+              BADGE_XS,
+              getOutlinedBrandStyle(theme),
+              { gap: 5 },
+            ]}
+          >
+            <Calendar size={12} color={theme.brand} strokeWidth={2.2} />
+            <Text style={[BADGE_XS_TEXT, { color: theme.brand }]}>
+              {dict.exportBtn}
+            </Text>
+          </View>
+        </Pressable>
       </View>
 
-      {/* Real Data Management Card */}
+      {/* Borderless Data Management Card */}
       <View
         style={[
           styles.card,
-          styles.sectionPad,
           { backgroundColor: theme.card },
           !theme.isDark && !theme.isGlass && styles.cardShadow,
           glassCard,
         ]}
       >
-        <Text style={[styles.sectionLabel, { color: theme.textSecondary }]}>
+        <Text style={[styles.sectionLabel, styles.dataHeaderLabel, { color: theme.textSecondary }]}>
           {dict.dataHeader.toUpperCase()}
         </Text>
 
-        <Pressable
-          onPress={() => openBackupModal('export')}
-          style={({ pressed }) => [
-            styles.dataBtn,
-            {
-              backgroundColor: theme.surfaceSubtle,
-              opacity: pressed ? 0.75 : 1,
-            },
-          ]}
-        >
-          <View style={styles.dataBtnLeft}>
-            <Download size={16} color={theme.brand} strokeWidth={2.2} />
-            <View style={{ flex: 1 }}>
-              <Text style={[styles.dataBtnText, { color: theme.textPrimary }]}>
-                {dict.exportBackup}
-              </Text>
-              <Text style={[styles.dataBtnSub, { color: theme.textSecondary }]}>
-                {dict.exportBackupSub}
-              </Text>
-            </View>
-          </View>
-          <Text style={[styles.dataBtnAction, { color: theme.brand }]}>
-            {dict.exportBtn}
-          </Text>
-        </Pressable>
+        {renderDataRow({
+          icon: <Download size={16} color={theme.brand} strokeWidth={2.2} />,
+          label: dict.exportBackup,
+          sub: dict.exportBackupSub,
+          actionLabel: dict.exportBtn,
+          actionColor: theme.brand,
+          onPress: () => openBackupModal('export'),
+        })}
 
-        <Pressable
-          onPress={() => openBackupModal('import')}
-          style={({ pressed }) => [
-            styles.dataBtn,
-            {
-              backgroundColor: theme.surfaceSubtle,
-              opacity: pressed ? 0.75 : 1,
-            },
-          ]}
-        >
-          <View style={styles.dataBtnLeft}>
-            <Upload size={16} color={theme.brand} strokeWidth={2.2} />
-            <View style={{ flex: 1 }}>
-              <Text style={[styles.dataBtnText, { color: theme.textPrimary }]}>
-                {dict.importBackup}
-              </Text>
-              <Text style={[styles.dataBtnSub, { color: theme.textSecondary }]}>
-                {dict.importBackupSub}
-              </Text>
-            </View>
-          </View>
-          <Text style={[styles.dataBtnAction, { color: theme.brand }]}>
-            {dict.importBtn}
-          </Text>
-        </Pressable>
+        <View style={[styles.divider, { backgroundColor: theme.surfaceSubtle }]} />
 
-        <Pressable
-          onPress={replayOnboarding}
-          style={({ pressed }) => [
-            styles.dataBtn,
-            {
-              backgroundColor: theme.surfaceSubtle,
-              opacity: pressed ? 0.75 : 1,
-            },
-          ]}
-        >
-          <View style={styles.dataBtnLeft}>
-            <RotateCcw size={16} color={theme.textSecondary} strokeWidth={2} />
-            <View style={{ flex: 1 }}>
-              <Text style={[styles.dataBtnText, { color: theme.textPrimary }]}>
-                {dict.replayOnboarding}
-              </Text>
-              <Text style={[styles.dataBtnSub, { color: theme.textSecondary }]}>
-                {dict.replayOnboardingSub}
-              </Text>
-            </View>
-          </View>
-          <Text style={[styles.dataBtnAction, { color: theme.textSecondary }]}>
-            {dict.openBtn}
-          </Text>
-        </Pressable>
+        {renderDataRow({
+          icon: <Upload size={16} color={theme.brand} strokeWidth={2.2} />,
+          label: dict.importBackup,
+          sub: dict.importBackupSub,
+          actionLabel: dict.importBtn,
+          actionColor: theme.brand,
+          onPress: () => openBackupModal('import'),
+        })}
 
-        <Pressable
-          onPress={() => setClearModalOpen(true)}
-          style={({ pressed }) => [
-            styles.dataBtn,
-            {
-              backgroundColor: theme.surfaceSubtle,
-              opacity: pressed ? 0.75 : 1,
-            },
-          ]}
-        >
-          <View style={styles.dataBtnLeft}>
-            <Trash2 size={16} color={theme.danger} strokeWidth={2} />
-            <View style={{ flex: 1 }}>
-              <Text style={[styles.dataBtnText, { color: theme.danger }]}>
-                {dict.clearAllData}
-              </Text>
-              <Text style={[styles.dataBtnSub, { color: theme.textSecondary }]}>
-                {dict.clearAllDataSub}
-              </Text>
-            </View>
-          </View>
-          <Text style={[styles.dataBtnAction, { color: theme.danger }]}>
-            {dict.clearBtn}
-          </Text>
-        </Pressable>
+        <View style={[styles.divider, { backgroundColor: theme.surfaceSubtle }]} />
+
+        {renderDataRow({
+          icon: <RotateCcw size={16} color={theme.textSecondary} strokeWidth={2} />,
+          label: dict.replayOnboarding,
+          sub: dict.replayOnboardingSub,
+          actionLabel: dict.openBtn,
+          actionColor: theme.textSecondary,
+          onPress: replayOnboarding,
+        })}
+
+        <View style={[styles.divider, { backgroundColor: theme.surfaceSubtle }]} />
+
+        {renderDataRow({
+          icon: <Trash2 size={16} color={theme.danger} strokeWidth={2} />,
+          label: dict.clearAllData,
+          sub: dict.clearAllDataSub,
+          actionLabel: dict.clearBtn,
+          actionColor: theme.danger,
+          titleColor: theme.danger,
+          onPress: () => setClearModalOpen(true),
+        })}
       </View>
 
       {/* About Card */}
@@ -517,7 +551,7 @@ export const SettingsScreen: React.FC = () => {
         <View>
           <Text style={[styles.aboutName, { color: theme.textPrimary }]}>kora</Text>
           <Text style={[styles.aboutSub, { color: theme.textSecondary }]}>
-            {dict.tagline} · v2.0 Offline-First
+            {dict.tagline} · v2.0
           </Text>
         </View>
       </View>
@@ -582,6 +616,7 @@ export const SettingsScreen: React.FC = () => {
                       onPress={handleDownloadJson}
                       style={({ pressed }) => [
                         styles.modalPrimaryBtn,
+                        WEB_EASE_TRANSITION,
                         {
                           backgroundColor: theme.brand,
                           opacity: pressed ? 0.85 : 1,
@@ -598,6 +633,7 @@ export const SettingsScreen: React.FC = () => {
                     onPress={handleCopyJson}
                     style={({ pressed }) => [
                       styles.modalSecondaryBtn,
+                      WEB_EASE_TRANSITION,
                       {
                         backgroundColor: theme.surfaceSubtle,
                         opacity: pressed ? 0.75 : 1,
@@ -636,6 +672,7 @@ export const SettingsScreen: React.FC = () => {
                   onPress={handleImportSubmit}
                   style={({ pressed }) => [
                     styles.modalPrimaryBtn,
+                    WEB_EASE_TRANSITION,
                     {
                       backgroundColor: theme.brand,
                       opacity: pressed ? 0.85 : 1,
@@ -715,12 +752,24 @@ export const SettingsScreen: React.FC = () => {
 
 const styles = StyleSheet.create({
   scrollContent: {
-    paddingHorizontal: 20,
+    paddingHorizontal: 16,
     paddingBottom: 120,
-    gap: 18,
+    gap: 16,
   },
   header: {
     paddingTop: 4,
+    gap: 2,
+  },
+  backBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 2,
+    alignSelf: 'flex-start',
+    marginBottom: 4,
+  },
+  backText: {
+    fontFamily: FONTS.semiBold,
+    fontSize: 13,
   },
   title: {
     fontFamily: FONTS.bold,
@@ -730,15 +779,10 @@ const styles = StyleSheet.create({
   subtitle: {
     fontFamily: FONTS.regular,
     fontSize: 13,
-    marginTop: 2,
   },
   card: {
     borderRadius: RADII.card,
     padding: 8,
-  },
-  sectionPad: {
-    padding: 16,
-    gap: 12,
   },
   cardShadow: {
     shadowColor: '#1C1917',
@@ -747,67 +791,19 @@ const styles = StyleSheet.create({
     shadowRadius: 10,
     elevation: 2,
   },
-  profileHeadRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  profileHeadLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-  },
-  avatarBox: {
-    width: 32,
-    height: 32,
-    borderRadius: 10,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  savePill: {
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 999,
-  },
-  savePillText: {
-    color: '#FFFFFF',
-    fontFamily: FONTS.bold,
-    fontSize: 12,
-  },
-  fieldGroup: {
-    gap: 6,
-  },
-  fieldLabel: {
-    fontFamily: FONTS.semiBold,
-    fontSize: 12,
-  },
-  textInput: {
-    borderRadius: RADII.input,
-    paddingHorizontal: 13,
-    paddingVertical: 11,
-    fontFamily: FONTS.medium,
-    fontSize: 14,
-  },
-  goalChips: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 8,
-  },
-  goalChip: {
-    paddingHorizontal: 11,
-    paddingVertical: 7,
-    borderRadius: 10,
-  },
-  goalChipText: {
-    fontFamily: FONTS.semiBold,
-    fontSize: 12,
-  },
   row: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     padding: 12,
     gap: 12,
+  },
+  borderlessRow: {
+    borderRadius: 14,
+  },
+  themeBlock: {
+    padding: 12,
+    gap: 10,
   },
   rowText: {
     flex: 1,
@@ -833,15 +829,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 8,
   },
-  testReminderBtn: {
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: 9,
-  },
-  testReminderText: {
-    fontFamily: FONTS.bold,
-    fontSize: 11,
-  },
   timeInput: {
     borderRadius: RADII.input,
     paddingHorizontal: 12,
@@ -857,14 +844,10 @@ const styles = StyleSheet.create({
     fontSize: 11,
     letterSpacing: 0.6,
   },
-  dataBtn: {
-    borderRadius: RADII.input,
-    paddingHorizontal: 13,
-    paddingVertical: 12,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 10,
+  dataHeaderLabel: {
+    paddingHorizontal: 12,
+    paddingTop: 10,
+    paddingBottom: 4,
   },
   dataBtnLeft: {
     flex: 1,
@@ -878,7 +861,7 @@ const styles = StyleSheet.create({
   },
   dataBtnSub: {
     fontFamily: FONTS.regular,
-    fontSize: 11,
+    fontSize: 11.5,
     marginTop: 1,
   },
   dataBtnAction: {
@@ -917,10 +900,10 @@ const styles = StyleSheet.create({
   modalSheet: {
     width: '100%',
     maxWidth: 440,
-    borderTopLeftRadius: 26,
-    borderTopRightRadius: 26,
-    padding: 20,
-    paddingBottom: 28,
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
+    padding: 16,
+    paddingBottom: 24,
     gap: 14,
   },
   confirmCard: {

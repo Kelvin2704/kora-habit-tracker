@@ -2,9 +2,10 @@ export type TimeOfDay = 'Anytime' | 'Morning' | 'Afternoon' | 'Evening';
 
 export type GoalType = 'checkin' | 'counter';
 
-export type PastelId = 'teal' | 'sky' | 'amber' | 'emerald' | 'lavender' | 'rose';
+export type PresetPastelId = 'teal' | 'sky' | 'amber' | 'emerald' | 'lavender' | 'rose';
+export type PastelId = PresetPastelId | (string & {});
 
-export type HabitIconName =
+export type HabitIconPreset =
   | 'droplets'
   | 'sparkles'
   | 'zap'
@@ -18,11 +19,34 @@ export type HabitIconName =
   | 'coffee'
   | 'music';
 
+export type HabitIconName = HabitIconPreset | (string & {});
+
 export type Language = 'vi' | 'en';
 
-export type TabKey = 'today' | 'habits' | 'insights' | 'settings';
+export type TabKey = 'today' | 'habits' | 'insights' | 'account';
+
+export type ThemeMode = 'system' | 'light' | 'dark';
 
 export type FocusGoal = 'health' | 'focus' | 'mindfulness' | 'balance';
+
+export type HabitVisibility = 'private' | 'community';
+
+export type HabitSyncStatus = 'local' | 'pending' | 'synced';
+
+export type AccountPromptTrigger =
+  | 'milestone_3_habits'
+  | 'milestone_3_days'
+  | 'limit_5_habits'
+  | 'community';
+
+export const GUEST_HABIT_LIMIT = 5;
+
+export interface GuestAccountState {
+  isSignedIn?: boolean;
+  userEmail?: string;
+  promptDismissedUntil?: string; // YYYY-MM-DD
+  seenTriggers?: AccountPromptTrigger[];
+}
 
 export interface UserProfile {
   name: string;
@@ -53,6 +77,9 @@ export interface Habit {
   activeWindowEnd?: string; // HH:MM
   reminderSlots?: string[]; // e.g. ['08:00', '10:30', ...]
   reminderEnabled?: boolean;
+  visibility?: HabitVisibility;
+  sourceBlueprintId?: string;
+  syncStatus?: HabitSyncStatus;
 }
 
 export interface HabitTemplate {
@@ -101,6 +128,7 @@ export interface AppNotification {
 }
 
 export interface AppSettings {
+  themeMode?: ThemeMode;
   darkMode: boolean;
   liquidGlass: boolean;
   hapticsEnabled: boolean;
@@ -116,6 +144,8 @@ export interface AppState {
   logs: LogsByDate;
   notifications: AppNotification[];
   settings: AppSettings;
+  firedReminderKeys?: Record<string, string[]>;
+  guestAccount?: GuestAccountState;
 }
 
 export interface DayStats {

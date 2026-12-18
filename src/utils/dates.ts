@@ -74,8 +74,11 @@ export function formatRangeLabel(weekStart: Date, lang: Language): string {
 }
 
 export function formatMonthYear(date: Date, lang: Language): string {
-  return date.toLocaleDateString(lang === 'vi' ? 'vi-VN' : 'en-US', {
-    month: 'long',
+  if (lang === 'vi') {
+    return `Tháng ${date.getMonth() + 1}/${date.getFullYear()}`;
+  }
+  return date.toLocaleDateString('en-US', {
+    month: 'short',
     year: 'numeric',
   });
 }

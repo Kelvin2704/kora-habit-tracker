@@ -1,9 +1,9 @@
 import React from 'react';
 import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
-import { Archive, Minus, Moon, Pencil, Trash2 } from 'lucide-react-native';
+import { Minus, Moon, PauseCircle, Pencil, PlayCircle, Trash2 } from 'lucide-react-native';
 import { Habit } from '../types/habit';
 import { useKora } from '../store/useKoraStore';
-import { FONTS, RADII } from '../theme/tokens';
+import { FONTS, RADII, WEB_EASE_TRANSITION } from '../theme/tokens';
 import { getDict } from '../i18n/translations';
 import { isTodayDate } from '../utils/dates';
 import { getHabitLockedUntil, getSlotValue, HabitSlot } from '../utils/schedule';
@@ -13,6 +13,8 @@ interface HabitQuickActionsModalProps {
   slot?: HabitSlot;
   onClose: () => void;
   onEdit: (habitId: string) => void;
+  onRequestDelete: (habit: Habit) => void;
+  onRequestRest: (habit: Habit) => void;
 }
 
 export const HabitQuickActionsModal: React.FC<HabitQuickActionsModalProps> = ({
@@ -20,6 +22,8 @@ export const HabitQuickActionsModal: React.FC<HabitQuickActionsModalProps> = ({
   slot,
   onClose,
   onEdit,
+  onRequestDelete,
+  onRequestRest,
 }) => {
   const {
     state,
@@ -31,13 +35,13 @@ export const HabitQuickActionsModal: React.FC<HabitQuickActionsModalProps> = ({
     incrementHabit,
     changeHabitSlot,
     archiveHabit,
-    deleteHabit,
+    restoreHabit,
   } = useKora();
 
   if (!habit) return null;
 
   const dict = getDict(state.settings.language);
-  const canModifyLog = isTodayDate(selectedDateKey);
+  const canModifyLog = isTodayDate(selectedDateKey) && !habit.archived;
   const log = getLog(selectedDateKey, habit.id);
   const canDecrease = !getHabitLockedUntil(habit, nowTime, slot?.time) && !log.skipped && habit.type === 'counter' &&
     (slot ? slot.target > 1 && getSlotValue(log, slot) > 0 : log.value > 0);
@@ -58,8 +62,12 @@ export const HabitQuickActionsModal: React.FC<HabitQuickActionsModalProps> = ({
             {canModifyLog && (
               <Pressable
                 onPress={() => {
-                  toggleSkipHabit(habit.id);
                   onClose();
+                  if (log.skipped) {
+                    toggleSkipHabit(habit.id);
+                  } else {
+                    onRequestRest(habit);
+                  }
                 }}
                 style={({ pressed }) => [
                   styles.item,
@@ -116,26 +124,40 @@ export const HabitQuickActionsModal: React.FC<HabitQuickActionsModalProps> = ({
 
             <Pressable
               onPress={() => {
-                archiveHabit(habit.id);
+                if (habit.archived) {
+                  restoreHabit(habit.id);
+                } else {
+                  archiveHabit(habit.id);
+                }
                 onClose();
               }}
               style={({ pressed }) => [
                 styles.item,
+                WEB_EASE_TRANSITION,
                 {
                   backgroundColor: pressed ? theme.surfaceSubtle : 'transparent',
                 },
               ]}
             >
-              <Archive size={18} color={theme.textPrimary} strokeWidth={2} />
-              <Text style={[styles.itemText, { color: theme.textPrimary }]}>
-                {dict.archiveHabit}
+              {habit.archived ? (
+                <PlayCircle size={18} color={theme.brand} strokeWidth={2} />
+              ) : (
+                <PauseCircle size={18} color={theme.textPrimary} strokeWidth={2} />
+              )}
+              <Text
+                style={[
+                  styles.itemText,
+                  { color: habit.archived ? theme.brand : theme.textPrimary },
+                ]}
+              >
+                {habit.archived ? dict.restoreHabit : dict.archiveHabit}
               </Text>
             </Pressable>
 
             <Pressable
               onPress={() => {
-                deleteHabit(habit.id);
                 onClose();
+                onRequestDelete(habit);
               }}
               style={({ pressed }) => [
                 styles.item,
@@ -163,10 +185,10 @@ const styles = StyleSheet.create({
     justifyContent: 'flex-end',
   },
   sheet: {
-    borderTopLeftRadius: 26,
-    borderTopRightRadius: 26,
-    padding: 20,
-    paddingBottom: 34,
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
+    padding: 16,
+    paddingBottom: 24,
   },
   handle: {
     width: 38,

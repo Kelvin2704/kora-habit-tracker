@@ -231,6 +231,7 @@ export function createInitialAppState(): AppState {
     logs: {},
     notifications: [],
     settings: {
+      themeMode: 'system',
       darkMode: false,
       liquidGlass: false,
       hapticsEnabled: true,

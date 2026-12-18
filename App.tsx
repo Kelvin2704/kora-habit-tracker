@@ -21,14 +21,12 @@ import {
   Bell,
   Calendar,
   ListChecks,
-  Moon,
   Plus,
-  Settings,
-  Sun,
+  User,
 } from 'lucide-react-native';
 
 import { KoraProvider, useKora } from './src/store/useKoraStore';
-import { FONTS, getGlassCardStyle } from './src/theme/tokens';
+import { FONTS, getGlassCardStyle, WEB_EASE_TRANSITION } from './src/theme/tokens';
 import { getDict } from './src/i18n/translations';
 import { Habit, TabKey } from './src/types/habit';
 import type { HabitSlot } from './src/utils/schedule';
@@ -37,12 +35,15 @@ import { OnboardingStepper } from './src/components/OnboardingStepper';
 import { TodayScreen } from './src/screens/TodayScreen';
 import { HabitsScreen } from './src/screens/HabitsScreen';
 import { InsightsScreen } from './src/screens/InsightsScreen';
+import { AccountScreen } from './src/screens/AccountScreen';
 import { SettingsScreen } from './src/screens/SettingsScreen';
 import { HabitDetailModal } from './src/components/HabitDetailModal';
 import { DayDetailModal } from './src/components/DayDetailModal';
 import { HabitEditorModal } from './src/components/HabitEditorModal';
 import { HabitQuickActionsModal } from './src/components/HabitQuickActionsModal';
+import { CareModalMode, HabitCareModal } from './src/components/HabitCareModal';
 import { NotificationsModal } from './src/components/NotificationsModal';
+import { AccountPromptModal } from './src/components/AccountPromptModal';
 import { CelebrationOverlay } from './src/components/CelebrationOverlay';
 
 const KoraShell: React.FC = () => {
@@ -51,12 +52,13 @@ const KoraShell: React.FC = () => {
     hydrated,
     theme,
     unreadNotifications,
-    toggleTheme,
     setSelectedDateKey,
     toastMessage,
     quickCompletionName,
     undoQuickCompletion,
     celebration,
+    canCreateMoreHabits,
+    requestAccountPrompt,
   } = useKora();
 
   const insets = useSafeAreaInsets();
@@ -64,11 +66,17 @@ const KoraShell: React.FC = () => {
   const glassCard = getGlassCardStyle(theme);
 
   const [tab, setTab] = useState<TabKey>('today');
+  const [accountView, setAccountView] = useState<'profile' | 'settings'>('profile');
   const [detailHabitId, setDetailHabitId] = useState<string | null>(null);
   const [dayDetailKey, setDayDetailKey] = useState<string | null>(null);
   const [editorOpen, setEditorOpen] = useState(false);
   const [editHabitId, setEditHabitId] = useState<string | null>(null);
   const [quickAction, setQuickAction] = useState<{ habit: Habit; slot?: HabitSlot } | null>(null);
+  const [carePrompt, setCarePrompt] = useState<{
+    mode: CareModalMode;
+    habit: Habit;
+    reopenDetailId?: string;
+  } | null>(null);
   const [notifOpen, setNotifOpen] = useState(false);
   const [undoFocused, setUndoFocused] = useState(false);
   const showQuickUndo = quickCompletionName !== null && celebration?.kind !== 'streak';
@@ -91,6 +99,10 @@ const KoraShell: React.FC = () => {
   }
 
   const openCreateModal = () => {
+    if (!canCreateMoreHabits) {
+      requestAccountPrompt('limit_5_habits', true);
+      return;
+    }
     setEditHabitId(null);
     setEditorOpen(true);
   };
@@ -209,31 +221,13 @@ const KoraShell: React.FC = () => {
           </View>
 
           <View style={styles.headerActions}>
-            {/* Quick Add (+) on Header */}
-            <Pressable
-              onPress={openCreateModal}
-              accessibilityLabel={dict.newHabit}
-              style={({ pressed }) => [
-                styles.headerIconBtn,
-                {
-                  backgroundColor: theme.brandLight,
-                  opacity: pressed ? 0.72 : 1,
-                },
-                theme.isGlass && {
-                  borderWidth: 1,
-                  borderColor: theme.glassBorder,
-                },
-              ]}
-            >
-              <Plus size={18} color={theme.brand} strokeWidth={2.5} />
-            </Pressable>
-
             {/* Notification Bell on Header */}
             <Pressable
               onPress={() => setNotifOpen(true)}
               accessibilityLabel={dict.notifTitle}
               style={({ pressed }) => [
                 styles.headerIconBtn,
+                WEB_EASE_TRANSITION,
                 {
                   backgroundColor: theme.card,
                   opacity: pressed ? 0.75 : 1,
@@ -260,24 +254,29 @@ const KoraShell: React.FC = () => {
               )}
             </Pressable>
 
-            {/* Light / Dark Mode Toggle */}
+            {/* User Avatar -> Account Page */}
             <Pressable
-              onPress={toggleTheme}
-              accessibilityLabel={dict.darkMode}
+              onPress={() => {
+                setTab('account');
+                setAccountView('profile');
+              }}
+              accessibilityLabel={dict.navAccount}
               style={({ pressed }) => [
-                styles.headerIconBtn,
+                styles.headerAvatarBtn,
+                WEB_EASE_TRANSITION,
                 {
-                  backgroundColor: theme.card,
-                  opacity: pressed ? 0.75 : 1,
+                  backgroundColor: theme.brandLight,
+                  borderColor: tab === 'account' ? theme.brand : 'transparent',
+                  opacity: pressed ? 0.78 : 1,
                 },
-                !theme.isDark && !theme.isGlass && styles.softShadow,
-                glassCard,
               ]}
             >
-              {theme.isDark ? (
-                <Sun size={17} color={theme.textSecondary} strokeWidth={2} />
+              {state.profile.name.trim() ? (
+                <Text style={[styles.headerAvatarInitial, { color: theme.brand }]}>
+                  {state.profile.name.trim()[0].toUpperCase()}
+                </Text>
               ) : (
-                <Moon size={17} color={theme.textSecondary} strokeWidth={2} />
+                <User size={16} color={theme.brand} strokeWidth={2.2} />
               )}
             </Pressable>
           </View>
@@ -296,7 +295,7 @@ const KoraShell: React.FC = () => {
           {tab === 'habits' && (
             <HabitsScreen
               onOpenHabitDetail={setDetailHabitId}
-              onOpenEditHabit={openEditModal}
+              onOpenQuickActions={(habit) => setQuickAction({ habit })}
               onOpenCreateHabit={openCreateModal}
             />
           )}
@@ -306,7 +305,12 @@ const KoraShell: React.FC = () => {
               onOpenDayDetail={setDayDetailKey}
             />
           )}
-          {tab === 'settings' && <SettingsScreen />}
+          {tab === 'account' &&
+            (accountView === 'settings' ? (
+              <SettingsScreen onBack={() => setAccountView('profile')} />
+            ) : (
+              <AccountScreen onOpenSettings={() => setAccountView('settings')} />
+            ))}
         </View>
 
         {/* Clean 5-Item Floating Glass Footer Navigation */}
@@ -454,16 +458,20 @@ const KoraShell: React.FC = () => {
               </Pressable>
 
               <Pressable
-                onPress={() => setTab('settings')}
+                onPress={() => {
+                  setTab('account');
+                  setAccountView('profile');
+                }}
                 style={({ pressed }) => [
                   styles.navTab,
+                  WEB_EASE_TRANSITION,
                   { opacity: pressed ? 0.7 : 1 },
                 ]}
               >
-                <Settings
+                <User
                   size={19}
-                  color={tab === 'settings' ? theme.brand : theme.textSecondary}
-                  strokeWidth={tab === 'settings' ? 2.3 : 1.9}
+                  color={tab === 'account' ? theme.brand : theme.textSecondary}
+                  strokeWidth={tab === 'account' ? 2.3 : 1.9}
                 />
                 <Text
                   numberOfLines={1}
@@ -471,11 +479,11 @@ const KoraShell: React.FC = () => {
                     styles.navLabel,
                     {
                       color:
-                        tab === 'settings' ? theme.brand : theme.textSecondary,
+                        tab === 'account' ? theme.brand : theme.textSecondary,
                     },
                   ]}
                 >
-                  {dict.navSettings}
+                  {dict.navAccount}
                 </Text>
               </Pressable>
             </View>
@@ -487,6 +495,10 @@ const KoraShell: React.FC = () => {
           habitId={detailHabitId}
           onClose={() => setDetailHabitId(null)}
           onEdit={openEditModal}
+          onRequestRest={(habit) => {
+            setDetailHabitId(null);
+            setCarePrompt({ mode: 'rest', habit, reopenDetailId: habit.id });
+          }}
         />
 
         <DayDetailModal
@@ -509,12 +521,29 @@ const KoraShell: React.FC = () => {
           slot={quickAction?.slot}
           onClose={() => setQuickAction(null)}
           onEdit={openEditModal}
+          onRequestDelete={(habit) => setCarePrompt({ mode: 'delete', habit })}
+          onRequestRest={(habit) => setCarePrompt({ mode: 'rest', habit })}
+        />
+
+        <HabitCareModal
+          visible={!!carePrompt}
+          mode={carePrompt?.mode ?? 'delete'}
+          habit={carePrompt?.habit ?? null}
+          onClose={(didConfirm) => {
+            const reopenId = !didConfirm ? carePrompt?.reopenDetailId : undefined;
+            setCarePrompt(null);
+            if (reopenId) {
+              setDetailHabitId(reopenId);
+            }
+          }}
         />
 
         <NotificationsModal
           visible={notifOpen}
           onClose={() => setNotifOpen(false)}
         />
+
+        <AccountPromptModal />
 
         <CelebrationOverlay />
 
@@ -633,7 +662,7 @@ const styles = StyleSheet.create({
     maxWidth: 440,
   },
   header: {
-    paddingHorizontal: 20,
+    paddingHorizontal: 16,
     paddingTop: 8,
     paddingBottom: 12,
     flexDirection: 'row',
@@ -670,6 +699,18 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     position: 'relative',
+  },
+  headerAvatarBtn: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    borderWidth: 1.5,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  headerAvatarInitial: {
+    fontFamily: FONTS.bold,
+    fontSize: 14,
   },
   bellBadge: {
     position: 'absolute',

@@ -7,14 +7,25 @@ export const I18N = {
     navToday: 'Today',
     navHabits: 'Habits',
     navInsights: 'Insights',
+    navAccount: 'Account',
     navSettings: 'Settings',
     todayBadge: 'Today',
     historyBadge: 'History',
     upcomingBadge: 'Upcoming',
     jumpToday: 'Today',
-    allDone: 'All rhythms complete!',
-    readyToStart: 'Ready for Day 1',
-    completedOf: (c: number, t: number) => `${c} of ${t} completed`,
+    allDone: (name = '') =>
+      name.trim()
+        ? `Way to go, ${name.trim()} — every habit done today!`
+        : 'Nailed it! Full discipline today',
+    readyToStart: (name = '') =>
+      name.trim() ? `Ready when you are, ${name.trim()}` : 'Ready for Day 1',
+    completedOf: (c: number, t: number, name = '') => {
+      const n = name.trim();
+      if (t <= 0) return n ? `Ready when you are, ${n}` : 'Ready for Day 1';
+      if (c <= 0) return n ? `Take your first calm step, ${n}` : 'Kick off your first step';
+      if (c / t < 0.5) return n ? `Nice rhythm, ${n} — keep going` : 'Off to a good start — keep going';
+      return n ? `Almost there, ${n} — finish strong!` : 'Almost there, finish strong!';
+    },
     habitsPlanned: (n: number) => `${n} habits planned`,
     schedulePreview: 'Schedule preview only',
     dayStreak: (s: number) => `${s} day streak`,
@@ -40,8 +51,8 @@ export const I18N = {
     skipRest: 'Skip / Rest Day',
     decrease: 'Decrease Count',
     editHabit: 'Edit Habit',
-    archiveHabit: 'Archive Habit',
-    restoreHabit: 'Restore Habit',
+    archiveHabit: 'Pause Habit',
+    restoreHabit: 'Resume Habit',
     deleteHabit: 'Delete Habit',
     minUnit: 'min',
     streakShort: (s: number) => `${s}d streak`,
@@ -50,7 +61,10 @@ export const I18N = {
     detail30DayRate: 'Consistency',
     detailHistoryTitle: 'Last 30 Days',
     detailNote: 'Personal Note',
-    detailNoNote: 'Keep showing up — small steps compound.',
+    detailNoNote: (name = '') =>
+      name.trim()
+        ? `Even on low-energy days, ${name.trim()}, showing up gently is enough — don't give up.`
+        : 'Show up even on low-energy days — consistency beats intensity.',
     detailMarkDone: 'Mark Complete',
     detailCompleted: 'Completed Today',
     detailPlusOne: '+1 Progress',
@@ -60,21 +74,23 @@ export const I18N = {
     daysLabel: 'days',
     // Habits tab
     habitsTitle: 'My Habits',
-    habitsSub: 'Manage active routines, archive, and starter templates',
+    habitsSub: 'Your routines & quick templates',
+    habitsCountBadge: (n: number, isGuest: boolean, limit: number) =>
+      isGuest ? `${n}/${limit} active` : `${n} active`,
     tabActive: 'Active',
-    tabArchived: 'Archived',
-    noActiveHabits: 'No active habits yet',
-    noActiveHabitsSub: 'Create a custom habit with + or pick a starter below.',
-    noArchivedHabits: 'No archived habits',
-    noArchivedHabitsSub: 'Archived habits keep their history without appearing on Today.',
+    tabArchived: 'Paused',
+    noActiveHabits: 'No habits yet',
+    noActiveHabitsSub: 'Tap + to add one, or pick a quick starter below.',
+    noArchivedHabits: 'No paused habits',
+    noArchivedHabitsSub: 'Paused habits step off Today while keeping every bit of your history safe.',
     templateLibrary: 'Starter Library',
-    templateLibrarySub: 'One-tap templates to add to your real schedule',
+    templateLibrarySub: 'Tap to add to your schedule',
     addTemplate: 'Add',
     addedTemplate: 'Added',
     // Insights
     insightsTitle: 'Insights',
-    insightsSub: 'Real progress tracked from your check-ins',
-    insightsEmpty: 'Complete your first check-in today to see trends here.',
+    insightsSub: 'Your check-ins over time',
+    insightsEmpty: 'Finish your first check-in today to see trends here.',
     currentStreak: 'Current Streak',
     completionRate: 'Completion Rate',
     totalCheckins: 'Total Check-ins',
@@ -91,26 +107,32 @@ export const I18N = {
     openInToday: 'Open in Today View',
     // Notifications
     notifTitle: 'Notifications',
-    notifSub: 'Reminders and streak milestones',
+    notifSub: 'Reminders & streak moments',
     notifMarkAll: 'Mark all read',
     notifClear: 'Clear',
-    notifEmpty: 'You are all caught up',
-    notifEmptySub: 'Streak milestones and daily rhythm reminders will appear here.',
+    notifEmpty: 'All clear here',
+    notifEmptySub: 'Reminders and streak moments will show up here.',
     notifWelcomeTitle: (name: string) =>
-      name ? `Welcome to Kora, ${name}!` : 'Welcome to Kora!',
+      name ? `Welcome, ${name}!` : 'Welcome to Kora!',
     notifWelcomeBody: (count: number) =>
       count > 0
-        ? `You started with ${count} habits. Complete your first check-in today to ignite your streak.`
-        : 'Create your first habit whenever you are ready — small steps compound.',
-    notifReminderSetTitle: 'Daily reminder configured',
+        ? `You picked ${count} habits. Do your first check-in today to spark your streak!`
+        : 'Add your first habit whenever you are ready — one small win starts the chain.',
+    notifReminderSetTitle: 'Daily reminder is on',
     notifReminderSetBody: (time: string) =>
-      `Your daily rhythm check-in reminder is set for ${time}.`,
-    notifFullDayTitle: '100% Daily Rhythm!',
-    notifFullDayBody: (s: number) =>
-      `All scheduled habits completed today. Current streak: ${s} days.`,
-    notifStreakTitle: (s: number) => `${s}-Day Streak Milestone!`,
-    notifStreakBody: (name: string) =>
-      `You completed "${name}" and extended your daily streak.`,
+      `We will nudge you at ${time} each day.`,
+    notifFullDayTitle: (name = '') =>
+      name.trim() ? `100% locked in today, ${name.trim()}!` : '100% locked in today!',
+    notifFullDayBody: (s: number, name = '') =>
+      name.trim()
+        ? `${name.trim()}, you cared for every habit on your list today. ${s}-day streak and counting — rest well tonight!`
+        : `You chose discipline over excuses today. ${s}-day streak and counting!`,
+    notifStreakTitle: (s: number, name = '') =>
+      name.trim() ? `${name.trim()}, ${s} days of showing up!` : `${s} days of showing up!`,
+    notifStreakBody: (habitName: string, userName = '') =>
+      userName.trim()
+        ? `Proud of you, ${userName.trim()} — you completed "${habitName}" today. Keep that calm momentum alive!`
+        : `You pushed through "${habitName}" today. Keep that momentum alive tomorrow!`,
     // Onboarding Stepper
     stepOf: (cur: number, total: number) => `Step ${cur} of ${total}`,
     onbSkip: 'Skip',
@@ -118,10 +140,10 @@ export const I18N = {
     onbNext: 'Continue',
     onbFinish: 'Start My Rhythm',
     onbStep1Title: 'Welcome to Kora',
-    onbStep1Sub: 'Build lasting habits with calm, honest daily tracking.',
+    onbStep1Sub: 'Simple daily steps that actually stick.',
     onbNameLabel: 'What should we call you?',
     onbNamePlaceholder: 'Your name (e.g. Alex)',
-    onbGoalLabel: 'What is your main focus right now?',
+    onbGoalLabel: 'What matters most right now?',
     goalHealth: 'Health & Energy',
     goalHealthSub: 'Water, sleep, movement',
     goalFocus: 'Focus & Work',
@@ -130,50 +152,63 @@ export const I18N = {
     goalMindfulnessSub: 'Meditation, reading, gratitude',
     goalBalance: 'Daily Balance',
     goalBalanceSub: 'A steady mix across the day',
-    onbStep2Title: 'Set your daily rhythm',
-    onbStep2Sub: 'Choose when Kora should nudge you to check in each day.',
+    onbStep2Title: 'Pick your check-in time',
+    onbStep2Sub: 'When should we nudge you each day?',
     onbMorningSlot: 'Early Bird',
     onbStandardSlot: 'Morning Flow',
     onbMiddaySlot: 'Midday Check',
     onbEveningSlot: 'Evening Wrap',
-    onbCustomTime: 'Or customize reminder time (HH:MM)',
-    onbStep3Title: 'Pick your first habits',
-    onbStep3Sub: 'Start small with 1–3 routines, or skip to create from scratch.',
+    onbCustomTime: 'Or set your own time (HH:MM)',
+    onbStep3Title: 'Start with a few habits',
+    onbStep3Sub: 'Pick 1–3 to begin, or skip and add later.',
     onbSelectedCount: (n: number) => `${n} selected`,
-    onbStep4Title: 'Everything is ready',
-    onbStep4Sub: 'Your real tracking starts today — zero fake data, 100% yours.',
+    onbStep4Title: 'All set!',
+    onbStep4Sub: 'Everything stays on your device — jump right in.',
     onbSummaryProfile: 'Profile',
     onbSummaryGoal: 'Primary Focus',
     onbSummaryReminder: 'Daily Reminder',
     onbSummaryHabits: 'Starting Habits',
     onbBlankStart: 'Starting fresh (add habits anytime)',
-    // Settings
+    // Account & Settings
+    accountTitle: 'Account',
+    accountSub: 'Your profile, focus & sync status',
+    accountStatsHabits: 'Habits',
+    accountStatsStreak: 'Streak',
+    accountGuestLabel: 'Guest Mode',
+    accountSettingsBtn: 'App Settings',
+    accountSettingsSub: 'Theme, reminders, language & backup',
+    backToAccount: 'Account',
     settingsTitle: 'Settings',
-    settingsSub: 'Profile, preferences & real data backup',
+    settingsSub: 'Theme, reminders & your data',
     profileHeader: 'Profile',
     profileName: 'Display Name',
     profileNamePlaceholder: 'Enter your name...',
     profileGoal: 'Primary Focus',
     saveProfile: 'Save',
     language: 'Language',
-    languageSub: 'Switch interface language',
+    languageSub: 'App display language',
+    themeLabel: 'Appearance',
+    themeSub: 'Follow device or choose light/dark',
+    themeSystem: 'System',
+    themeLight: 'Light',
+    themeDark: 'Dark',
     darkMode: 'Dark Mode',
     darkModeSub: 'Easier on the eyes at night',
-    liquidGlass: 'Liquid Glass UI',
-    liquidGlassSub: 'Translucent frosted glass surfaces & soft ambient glow',
-    haptics: 'Haptic Feedback',
-    hapticsSub: 'Tactile vibration on check-in',
+    liquidGlass: 'Liquid Glass',
+    liquidGlassSub: 'Soft frosted cards & glow',
+    haptics: 'Haptics',
+    hapticsSub: 'Gentle tap feedback on check-in',
     reminder: 'Daily Reminder',
-    reminderSub: 'Morning rhythm nudge',
-    dataHeader: 'Your Data (Offline-First)',
+    reminderSub: 'Main check-in time',
+    dataHeader: 'Your Data',
     exportBackup: 'Export JSON Backup',
-    exportBackupSub: 'Save all habits & check-in history',
+    exportBackupSub: 'Download habits & check-in history',
     importBackup: 'Import JSON Backup',
-    importBackupSub: 'Restore from a previous backup',
-    replayOnboarding: 'Replay Setup Guide',
-    replayOnboardingSub: 'Re-open the 4-step starter guide',
+    importBackupSub: 'Restore from a backup file',
+    replayOnboarding: 'Replay Intro',
+    replayOnboardingSub: 'Open the starter setup again',
     clearAllData: 'Clear All Data',
-    clearAllDataSub: 'Delete all local habits, logs & profile',
+    clearAllDataSub: 'Erase habits, logs & profile on this device',
     exportBtn: 'Export',
     importBtn: 'Import',
     openBtn: 'Open',
@@ -194,6 +229,15 @@ export const I18N = {
     // Editor
     newHabit: 'New Habit',
     habitNamePlaceholder: 'Habit name...',
+    pickerTitle: 'Color & Icon',
+    pickerTabIcons: 'Icons',
+    pickerTabEmoji: 'Emoji',
+    pickerCustomColor: 'Custom',
+    pickerEmojiLabel: 'Pick or type browser emoji',
+    pickerEmojiPlaceholder: 'Type or paste emoji (Win + .)',
+    pickerEmojiHint: 'Tip: Press Win + . (Windows) or Ctrl+Cmd+Space (Mac) for the system emoji picker.',
+    pickerDoneBtn: 'Save & Close',
+    pickerCloseBtn: 'Close',
     lblGoalType: 'Goal Type',
     simpleCheckin: 'Mark Done',
     counterTarget: 'Count',
@@ -201,6 +245,9 @@ export const I18N = {
     lblUnit: 'Unit',
     lblTime: 'Time (HH:MM)',
     suggestedHabitTimes: 'Suggested times',
+    invalidTimeFormat: 'Use HH:MM format (e.g. 14:30)',
+    timeOutOfPeriod: (period: string, start: string, end: string) =>
+      `${period} time must be between ${start} and ${end}`,
     lblDuration: 'Duration (min)',
     lblTimeOfDay: 'Time of Day',
     lblDistributeEvenly: 'Split evenly across the day',
@@ -216,14 +263,57 @@ export const I18N = {
     lblHabitReminder: 'Remind at scheduled times',
     lblHabitReminderSub: 'Alert when each checkpoint is due',
     notificationsLabel: 'Timed Reminders',
-    notificationsSub: 'Alert when a habit or split slot is due',
-    nextReminderPrefix: 'Next reminder',
-    noUpcomingReminder: 'All reminders done for today',
+    notificationsSub: 'Alert when each habit slot is due',
+    nextReminderPrefix: 'Next',
+    noUpcomingReminder: 'No more reminders today',
     testReminderBtn: 'Test',
-    notifDueTitle: (name: string) => `Time for ${name}`,
-    notifDueBody: (slot: string, detail: string) =>
-      `Scheduled checkpoint at ${slot}${detail ? ` · ${detail}` : ''}.`,
-    toastDueReminder: (name: string, slot: string) => `Due now (${slot}): ${name}`,
+    notifDueTitle: (name: string, userName = '') =>
+      userName.trim() ? `Hey ${userName.trim()}, time for ${name}` : `Gentle nudge: ${name}`,
+    notifDueBody: (slot: string, detail: string, userName = '') =>
+      userName.trim()
+        ? `It's ${slot}${detail ? ` · ${detail}` : ''}. Take a calm moment for yourself, ${userName.trim()} — one small step keeps your rhythm glowing.`
+        : `Scheduled at ${slot}${detail ? ` · ${detail}` : ''}. Take a gentle moment for yourself today — you've got this!`,
+    notifMissedTitle: (name: string, userName = '') =>
+      userName.trim() ? `${userName.trim()}, still time for ${name} today` : `Gentle check-in: ${name}`,
+    notifMissedBody: (slot: string, detail: string, userName = '') =>
+      userName.trim()
+        ? `Passed ${slot}${detail ? ` · ${detail}` : ''} — no pressure at all, ${userName.trim()}. Even a lighter version today counts!`
+        : `Passed ${slot}${detail ? ` · ${detail}` : ''} — no rush, there's still time today for a gentle step!`,
+    notifTestTitle: (habitName: string, userName = '') =>
+      userName.trim()
+        ? `${userName.trim()}, gentle check-in for "${habitName}"`
+        : `Gentle check-in for "${habitName}"`,
+    notifTestBody: (slot: string, detail: string, userName = '') =>
+      userName.trim()
+        ? `This is a test reminder for ${slot}${detail ? ` (${detail})` : ''}. Whenever life gets busy, ${userName.trim()}, I'll gently nudge you to care for yourself.`
+        : `This is a test reminder for ${slot}${detail ? ` (${detail})` : ''}. When your scheduled time arrives, I'll gently remind you right here.`,
+    notifTestEmptyTitle: (userName = '') =>
+      userName.trim() ? `Always here to nudge you, ${userName.trim()}` : 'Always here to remind you kindly',
+    notifTestEmptyBody: (time: string, userName = '') =>
+      userName.trim()
+        ? `Each day at ${time}, I'll check in calmly so you never lose your rhythm, ${userName.trim()}. Add a habit whenever you feel ready!`
+        : `Each day at ${time}, I'll check in calmly so you stay on track. Add your first habit anytime you're ready!`,
+    toastDueReminder: (name: string, slot: string, userName = '') =>
+      userName.trim()
+        ? `${userName.trim()} (${slot}): take a moment for "${name}"`
+        : `Time (${slot}): take a moment for "${name}"`,
+    toastTestReminder: (habitName = '', userName = '') =>
+      habitName
+        ? userName.trim()
+          ? `Sent a caring test reminder for "${habitName}", ${userName.trim()} — check the bell!`
+          : `Sent a test reminder for "${habitName}" — check the bell!`
+        : userName.trim()
+        ? `Sent a test check-in to your notifications, ${userName.trim()}!`
+        : 'Sent a test check-in to your notifications!',
+    toastMissedReminders: (count: number, firstName: string, firstSlot: string) =>
+      count === 1
+        ? `Catch-up (${firstSlot}): ${firstName}`
+        : `You have ${count} due reminders from earlier today`,
+    exportCalendarBtn: 'Calendar (.ics)',
+    exportCalendarSub: 'Add reminders to Google or Apple Calendar',
+    toastCalendarExported: (count: number) =>
+      `Exported ${count} reminder${count > 1 ? 's' : ''} to kora-reminders.ics`,
+    toastCalendarEmpty: 'No active timed habit reminders to export',
     toastNotifOn: 'Timed reminders enabled',
     toastNotifOff: 'Timed reminders paused',
     lblFrequency: 'Frequency',
@@ -231,15 +321,148 @@ export const I18N = {
     daysPerWk: (n: number) => `${n} days/wk`,
     lblNote: 'Note / Why',
     notePlaceholder: 'Optional personal reminder...',
+    lblNoteCommunity: 'Tip or why this habit works',
+    noteCommunityPlaceholder: 'Tip or reason this habit works for you...',
+    lblVisibility: 'Visibility',
+    visibilityPrivate: 'Private',
+    visibilityCommunity: 'Share to Community',
+    visibilityPrivateSub: 'Only visible to you on this device.',
+    visibilityCommunitySub: 'Ready to publish as a Community Blueprint & Micro-Pod.',
+    guestBadge: (count: number, limit: number) => `Guest Mode · ${count}/${limit} habits`,
+    guestSyncCta: 'Cloud Sync',
+    promptMilestoneHabitsTitle: 'Great momentum — 3 habits set!',
+    promptMilestoneHabitsBody: 'Sign in in 1 tap to back up your habits and progress to the cloud.',
+    promptMilestoneDaysTitle: '3-day streak unlocked!',
+    promptMilestoneDaysBody: 'Protect your streak across devices and back up your progress.',
+    promptLimitTitle: 'Guest limit reached (5 habits)',
+    promptLimitBody: 'You can create up to 5 active habits in Guest Mode. Sign in for free to unlock unlimited habits and cloud backup.',
+    promptLimitTip: 'Or tap "Not now" and pause an older habit in the Habits tab.',
+    promptCommunityTitle: 'Ready to share with the community',
+    promptCommunityBody: 'Sign in to publish this habit as a Blueprint and join calm 3–5 person Micro-Pods.',
+    promptLocalStats: (habits: number, streak: number) =>
+      `Saved locally: ${habits} habits · ${streak}-day streak`,
+    promptPrimaryCta: 'Continue with Google',
+    promptNotNow: 'Not now',
+    authOrEmailToggle: 'Or sign in / create account with Email',
+    authSignInTab: 'Sign In',
+    authSignUpTab: 'Create Account',
+    authEmailPlaceholder: 'Email address...',
+    authPasswordPlaceholder: 'Password (min 6 chars)...',
+    authSubmitSignIn: 'Sign In & Sync',
+    authSubmitSignUp: 'Create Account & Sync',
+    authCheckEmailNotice: (email: string) =>
+      `Sent a confirmation link to ${email}. Confirm your inbox, then sign in to sync!`,
+    cloudSyncedBadge: (email: string) => `Cloud Synced · ${email}`,
+    cloudSyncNowBtn: 'Sync Now',
+    cloudSyncingBtn: 'Syncing...',
+    cloudSignOutBtn: 'Sign Out',
+    toastCloudSynced: (count: number, userName = '') =>
+      userName.trim()
+        ? `Backed up ${count} habits & your progress safely to the cloud, ${userName.trim()}!`
+        : `Successfully synced ${count} habits and progress to the cloud!`,
+    toastCloudSignedOut: 'Signed out — local data stays safe on this device',
+    webPushTitle: 'Background Web Push',
+    webPushSubActive: 'Active — reminds you on time even when the tab is closed',
+    webPushSubReady: 'Turn on to receive timed reminders even when you close Kora',
+    webPushSubDenied: 'Blocked by browser — allow notifications in site settings',
+    webPushEnableBtn: 'Enable Push',
+    webPushDisableBtn: 'Turn Off',
+    webPushTestBtn: 'Test Push',
+    toastWebPushOn: (userName = '') =>
+      userName.trim()
+        ? `Background reminders enabled for ${userName.trim()}!`
+        : 'Background reminders enabled!',
+    toastWebPushOff: 'Background reminders turned off',
+    toastWebPushSent: 'Sent background Web Push — check your device notification!',
+    toastWebPushDenied: 'Please allow notification permission in your browser settings',
+    toastSyncPhase2: 'Syncing with Supabase...',
     saveHabit: 'Save Habit',
-    // Celebrations & Toasts
-    cheers: ['Well done!', 'Nice rhythm!', 'Momentum locked!', 'Small step completed!'],
-    streakBadgeFull: '100% DAILY RHYTHM',
-    streakBadgeExt: 'STREAK EXTENDED',
-    streakHeadline: (s: number) => `${s}-Day Streak!`,
-    streakSubFull: 'Every habit for today is complete. Small steps are compounding into lasting rhythm.',
-    streakSubExt: (name: string) => `Great finish on "${name}"! You just locked in and extended your daily streak.`,
-    streakCta: 'Keep Going!',
+    // Celebrations, Caring Prompts & Toasts
+    cheers: (name = '') => {
+      const n = name.trim();
+      return n
+        ? [
+            `Way to go, ${n}! Discipline wins again!`,
+            `One step stronger today, ${n}!`,
+            `You kept your promise to yourself, ${n}!`,
+            `Quiet consistency looks great on you, ${n}!`,
+          ]
+        : [
+            'Discipline wins again!',
+            'One step stronger!',
+            'Keeping the promise!',
+            'Momentum beats excuses!',
+          ];
+    },
+    streakBadgeFull: 'DISCIPLINE UNLOCKED',
+    streakBadgeExt: 'STREAK KEPT ALIVE',
+    streakHeadline: (s: number, name = '') =>
+      name.trim() ? `${name.trim()}, ${s}-Day Streak!` : `${s}-Day Streak!`,
+    streakSubFull: (name = '') =>
+      name.trim()
+        ? `You showed up for every single habit today, ${name.trim()}. Be proud of how well you took care of yourself — see you tomorrow!`
+        : 'You showed up for every single habit today. That is how real change gets built — keep showing up tomorrow!',
+    streakSubExt: (habitName: string, userName = '') =>
+      userName.trim()
+        ? `${userName.trim()}, you completed "${habitName}" today! Every small moment you invest in yourself matters.`
+        : `You conquered "${habitName}" today! Every rep builds the discipline that keeps your streak alive.`,
+    streakCta: 'Keep Going Strong!',
+    deleteConfirmTitle: (habitName: string, userName = '') =>
+      userName.trim()
+        ? `${userName.trim()}, really let go of "${habitName}"?`
+        : `Really delete "${habitName}"?`,
+    deleteConfirmWithStreak: (streak: number, userName = '') =>
+      userName.trim()
+        ? `You've cared for a ${streak}-day streak here, ${userName.trim()}. Deleting erases every milestone you've built. Could we just pause it for a while instead?`
+        : `You've built a ${streak}-day streak here. Deleting erases every milestone permanently. Want to just pause it instead?`,
+    deleteConfirmNoStreak: (userName = '') =>
+      userName.trim()
+        ? `Every habit starts small, ${userName.trim()}. Even on tough weeks, pausing or scaling down keeps your rhythm alive without losing what you started.`
+        : 'Every habit starts small. If this season is busy, pausing keeps your history safe instead of erasing it.',
+    deleteKeepBtn: 'Keep it, I will continue',
+    deletePauseInsteadBtn: 'Just pause it for now',
+    deleteConfirmFinalBtn: 'Delete permanently',
+    restCheckinTitle: (userName = '') =>
+      userName.trim()
+        ? `Taking a breather today, ${userName.trim()}?`
+        : 'Need a gentle rest day today?',
+    restCheckinSub: 'Rest is part of staying consistent for the long run. How are you feeling today?',
+    restReasons: [
+      {
+        id: 'tired',
+        label: 'Feeling tired',
+        reply: (habitName: string, userName = '') =>
+          userName.trim()
+            ? `Listen to your body, ${userName.trim()}. Get some rest — your streak for "${habitName}" stays safely protected until tomorrow.`
+            : `Listen to your body and recharge. Your "${habitName}" streak stays safe until tomorrow.`,
+      },
+      {
+        id: 'busy',
+        label: 'Packed schedule',
+        reply: (habitName: string, userName = '') =>
+          userName.trim()
+            ? `Busy days happen to everyone, ${userName.trim()}. Taking a rest day protects "${habitName}" without any guilt.`
+            : `Busy days happen. Taking a rest day protects "${habitName}" without guilt.`,
+      },
+      {
+        id: 'recharge',
+        label: 'Planned recovery',
+        reply: (habitName: string, userName = '') =>
+          userName.trim()
+            ? `Smart pacing, ${userName.trim()}! Rest well today and come back refreshed for "${habitName}".`
+            : `Smart pacing! Rest well today and come back refreshed for "${habitName}".`,
+      },
+      {
+        id: 'mood',
+        label: 'Low energy / mood',
+        reply: (habitName: string, userName = '') =>
+          userName.trim()
+            ? `Be gentle with yourself today, ${userName.trim()}. "${habitName}" will wait calmly for you tomorrow.`
+            : `Be gentle with yourself today. "${habitName}" will wait calmly for you tomorrow.`,
+      },
+    ],
+    restConfirmBtn: 'Take Rest Day (Keep Streak)',
+    restPushThroughBtn: 'Actually, I will try a little',
     quickCompletion: (name: string) => `Completed: ${name}`,
     undoCompletion: 'Undo',
     completeHabitLabel: (name: string) => `Complete ${name}`,
@@ -249,13 +472,31 @@ export const I18N = {
     habitOptionsLabel: (name: string) => `Options for ${name}`,
     habitNotDue: 'Not due yet',
     habitOpensAt: (time: string) => `Available at ${time}`,
-    toastRest: 'Marked as Rest Day — streak protected',
-    toastRestOff: 'Rest Day removed',
-    toastDeleted: 'Habit deleted',
-    toastArchived: 'Habit archived',
-    toastRestored: 'Habit restored',
+    toastRest: (habitName = '', userName = '') =>
+      userName.trim()
+        ? `Rest well, ${userName.trim()} — "${habitName}" streak is safe`
+        : 'Marked as Rest Day — streak protected',
+    toastRestOff: (habitName = '', userName = '') =>
+      userName.trim()
+        ? `Welcome back, ${userName.trim()}! "${habitName}" is active today`
+        : 'Rest Day removed',
+    toastDeleted: (habitName = '', userName = '') =>
+      userName.trim()
+        ? `Removed "${habitName}", ${userName.trim()}. Wishing you steady rhythms ahead`
+        : 'Habit deleted',
+    toastArchived: (habitName = '', userName = '') =>
+      userName.trim()
+        ? `${userName.trim()}, "${habitName}" is paused — your history is kept safe`
+        : 'Habit paused — history kept safe',
+    toastRestored: (habitName = '', userName = '') =>
+      userName.trim()
+        ? `Welcome back to "${habitName}", ${userName.trim()}!`
+        : 'Habit resumed',
     toastUpdated: 'Habit updated',
-    toastCreated: 'Habit created',
+    toastCreated: (habitName = '', userName = '') =>
+      userName.trim()
+        ? `Added "${habitName}" — rooting for you, ${userName.trim()}!`
+        : 'Habit created',
     toastProfileSaved: 'Profile updated',
     toastBackupExported: 'Backup downloaded',
     toastBackupCopied: 'Backup JSON copied',
@@ -271,14 +512,27 @@ export const I18N = {
     navToday: 'Hôm nay',
     navHabits: 'Thói quen',
     navInsights: 'Thống kê',
+    navAccount: 'Tài khoản',
     navSettings: 'Cài đặt',
     todayBadge: 'Hôm nay',
     historyBadge: 'Lịch sử',
     upcomingBadge: 'Sắp tới',
     jumpToday: 'Về hôm nay',
-    allDone: 'Hoàn thành trọn vẹn!',
-    readyToStart: 'Sẵn sàng Ngày đầu tiên',
-    completedOf: (c: number, t: number) => `Đã xong ${c}/${t} thói quen`,
+    allDone: (name = '') =>
+      name.trim()
+        ? `Tuyệt vời lắm ${name.trim()}! Trọn vẹn hôm nay rồi`
+        : 'Quá đỉnh! Trọn vẹn hôm nay rồi',
+    readyToStart: (name = '') =>
+      name.trim()
+        ? `${name.trim()} đã sẵn sàng cho hôm nay chưa?`
+        : 'Sẵn sàng bắt đầu',
+    completedOf: (c: number, t: number, name = '') => {
+      const n = name.trim();
+      if (t <= 0) return n ? `${n} đã sẵn sàng bắt đầu chưa?` : 'Sẵn sàng bắt đầu';
+      if (c <= 0) return n ? `${n} ơi, mình bắt đầu bước đầu tiên nhé` : 'Bắt đầu bước đầu tiên nào';
+      if (c / t < 0.5) return n ? `Đang vào nhịp rồi ${n}, cứ từ từ tiếp tục nhé` : 'Đang vào nhịp rồi, tiếp tục nhé';
+      return n ? `Sắp chạm đích rồi ${n} ơi! Cố thêm chút nữa nha` : 'Sắp chạm đích rồi! Cố thêm chút nữa';
+    },
     habitsPlanned: (n: number) => `${n} thói quen dự kiến`,
     schedulePreview: 'Chế độ xem trước lịch trình',
     dayStreak: (s: number) => `Chuỗi ${s} ngày`,
@@ -304,8 +558,8 @@ export const I18N = {
     skipRest: 'Nghỉ hôm nay (giữ chuỗi)',
     decrease: 'Giảm số lượng',
     editHabit: 'Chỉnh sửa',
-    archiveHabit: 'Lưu trữ thói quen',
-    restoreHabit: 'Khôi phục thói quen',
+    archiveHabit: 'Tạm dừng thói quen',
+    restoreHabit: 'Tiếp tục tập lại',
     deleteHabit: 'Xóa thói quen',
     minUnit: 'phút',
     streakShort: (s: number) => `${s} ngày`,
@@ -314,7 +568,10 @@ export const I18N = {
     detail30DayRate: 'Độ đều đặn',
     detailHistoryTitle: 'Lịch sử 30 ngày',
     detailNote: 'Ghi chú / Động lực',
-    detailNoNote: 'Kiên trì từng bước nhỏ mỗi ngày sẽ tạo nên khác biệt lớn.',
+    detailNoNote: (name = '') =>
+      name.trim()
+        ? `Ngày mệt ${name.trim()} chỉ cần làm nhẹ đi một chút thôi, miễn là đừng bỏ cuộc nhé.`
+        : 'Ngày mệt chỉ cần làm ít đi một chút, miễn là đừng bỏ cuộc nhé.',
     detailMarkDone: 'Đánh dấu hoàn thành',
     detailCompleted: 'Đã hoàn thành hôm nay',
     detailPlusOne: '+1 Tiến độ',
@@ -324,21 +581,23 @@ export const I18N = {
     daysLabel: 'ngày',
     // Habits tab
     habitsTitle: 'Thói quen',
-    habitsSub: 'Quản lý danh sách đang theo dõi, lưu trữ và mẫu gợi ý',
-    tabActive: 'Đang theo dõi',
-    tabArchived: 'Đã lưu trữ',
-    noActiveHabits: 'Bạn chưa có thói quen nào',
-    noActiveHabitsSub: 'Nhấn + để tạo mới hoặc chọn nhanh từ thư viện gợi ý bên dưới.',
-    noArchivedHabits: 'Chưa có mục lưu trữ',
-    noArchivedHabitsSub: 'Thói quen lưu trữ sẽ giữ lại lịch sử nhưng không hiện ở Hôm nay.',
-    templateLibrary: 'Thư viện gợi ý',
-    templateLibrarySub: 'Chạm để thêm ngay vào lịch trình thực tế của bạn',
+    habitsSub: 'Những việc bạn đang duy trì mỗi ngày',
+    habitsCountBadge: (n: number, isGuest: boolean, limit: number) =>
+      isGuest ? `${n}/${limit} đang tập` : `${n} thói quen`,
+    tabActive: 'Đang tập',
+    tabArchived: 'Tạm dừng',
+    noActiveHabits: 'Chưa có thói quen nào',
+    noActiveHabitsSub: 'Bấm + để tự tạo hoặc chọn nhanh mẫu bên dưới nhé.',
+    noArchivedHabits: 'Chưa có thói quen tạm dừng',
+    noArchivedHabitsSub: 'Khi bận rộn, bạn có thể tạm dừng ở đây để ẩn khỏi Hôm nay mà vẫn giữ trọn lịch sử tập luyện.',
+    templateLibrary: 'Gợi ý nhanh',
+    templateLibrarySub: 'Chạm để thêm vào lịch của bạn',
     addTemplate: 'Thêm',
     addedTemplate: 'Đã thêm',
     // Insights
     insightsTitle: 'Thống kê',
-    insightsSub: 'Tiến độ thực tế từ các lần check-in của bạn',
-    insightsEmpty: 'Hãy hoàn thành check-in đầu tiên hôm nay để bắt đầu ghi nhận dữ liệu.',
+    insightsSub: 'Nhìn lại chặng đường bạn đã đi qua',
+    insightsEmpty: 'Check-in một thói quen hôm nay để bắt đầu xem biểu đồ nhé.',
     currentStreak: 'Chuỗi hiện tại',
     completionRate: 'Tỷ lệ hoàn thành',
     totalCheckins: 'Tổng lượt check-in',
@@ -355,37 +614,43 @@ export const I18N = {
     openInToday: 'Mở ngày này trong Hôm nay',
     // Notifications
     notifTitle: 'Thông báo',
-    notifSub: 'Nhắc nhở nhịp sống và cột mốc chuỗi ngày',
-    notifMarkAll: 'Đọc tất cả',
+    notifSub: 'Nhắc giờ & cột mốc của bạn',
+    notifMarkAll: 'Đọc hết',
     notifClear: 'Xóa hết',
     notifEmpty: 'Chưa có thông báo mới',
-    notifEmptySub: 'Nhắc nhở hằng ngày và các cột mốc hoàn thành sẽ xuất hiện tại đây.',
+    notifEmptySub: 'Khi tới giờ nhắc hoặc giữ chuỗi dài, tin mới sẽ hiện ở đây.',
     notifWelcomeTitle: (name: string) =>
-      name ? `Chào mừng ${name} đến với Kora!` : 'Chào mừng bạn đến với Kora!',
+      name ? `Chào ${name}!` : 'Chào mừng đến Kora!',
     notifWelcomeBody: (count: number) =>
       count > 0
-        ? `Bạn đã thiết lập ${count} thói quen đầu tiên. Hãy check-in hôm nay để khởi động chuỗi ngày nhé.`
-        : 'Bạn đã sẵn sàng! Tạo thói quen đầu tiên bất cứ lúc nào để bắt đầu nhịp sống mới.',
-    notifReminderSetTitle: 'Đã bật nhắc nhở hằng ngày',
+        ? `Bạn đã chọn ${count} thói quen. Thử check-in ngay hôm nay để mở khóa ngày đầu tiên nhé!`
+        : 'Tạo thói quen đầu tiên bất cứ lúc nào — chỉ cần bắt đầu nhỏ thôi.',
+    notifReminderSetTitle: 'Đã bật nhắc hằng ngày',
     notifReminderSetBody: (time: string) =>
-      `Kora sẽ nhắc bạn kiểm tra nhịp sống lúc ${time} mỗi ngày.`,
-    notifFullDayTitle: 'Hoàn thành 100% hôm nay!',
-    notifFullDayBody: (s: number) =>
-      `Bạn đã hoàn tất toàn bộ thói quen trong ngày. Chuỗi hiện tại: ${s} ngày.`,
-    notifStreakTitle: (s: number) => `Cột mốc chuỗi ${s} ngày!`,
-    notifStreakBody: (name: string) =>
-      `Bạn vừa hoàn thành "${name}" và tiếp tục giữ vững chuỗi ngày.`,
+      `Mình sẽ nhắc bạn vào lúc ${time} mỗi ngày nhé.`,
+    notifFullDayTitle: (name = '') =>
+      name.trim() ? `${name.trim()} thắng bản thân 100% hôm nay!` : 'Thắng bản thân 100% hôm nay!',
+    notifFullDayBody: (s: number, name = '') =>
+      name.trim()
+        ? `Hôm nay ${name.trim()} đã giữ trọn lời hứa với chính mình. Chuỗi kỷ luật ${s} ngày — nhớ nghỉ ngơi sớm mai giữ tiếp nhé!`
+        : `Hôm nay bạn đã không chiều theo sự trì hoãn. Chuỗi kỷ luật: ${s} ngày — mai giữ tiếp nhé!`,
+    notifStreakTitle: (s: number, name = '') =>
+      name.trim() ? `${name.trim()} giữ vững ${s} ngày liên tiếp!` : `Giữ vững ${s} ngày liên tiếp!`,
+    notifStreakBody: (habitName: string, userName = '') =>
+      userName.trim()
+        ? `Rất đáng khen ${userName.trim()} ơi — bạn vừa hoàn thành "${habitName}" hôm nay. Chính sự đều đặn này đang thay đổi bạn mỗi ngày!`
+        : `Bạn đã vượt qua "${habitName}" hôm nay. Chính sự đều đặn này sẽ thay đổi bạn!`,
     // Onboarding Stepper
     stepOf: (cur: number, total: number) => `Bước ${cur} / ${total}`,
     onbSkip: 'Bỏ qua',
     onbBack: 'Quay lại',
     onbNext: 'Tiếp tục',
     onbFinish: 'Bắt đầu ngay',
-    onbStep1Title: 'Chào mừng đến với Kora',
-    onbStep1Sub: 'Xây dựng thói quen bền vững qua từng bước nhỏ mỗi ngày.',
-    onbNameLabel: 'Kora nên gọi bạn là gì?',
+    onbStep1Title: 'Chào bạn đến với Kora',
+    onbStep1Sub: 'Bắt đầu nhẹ nhàng, giữ kỷ luật từng ngày.',
+    onbNameLabel: 'Mình gọi bạn là gì cho thân quen?',
     onbNamePlaceholder: 'Tên của bạn (VD: Minh, Linh...)',
-    onbGoalLabel: 'Mục tiêu ưu tiên hiện tại của bạn là gì?',
+    onbGoalLabel: 'Lúc này bạn muốn tập trung vào điều gì?',
     goalHealth: 'Sức khỏe & Năng lượng',
     goalHealthSub: 'Uống nước, vận động, ngủ đủ',
     goalFocus: 'Tập trung & Công việc',
@@ -394,50 +659,63 @@ export const I18N = {
     goalMindfulnessSub: 'Thiền, đọc sách, biết ơn',
     goalBalance: 'Cân bằng toàn diện',
     goalBalanceSub: 'Nhịp sống đều đặn cả ngày',
-    onbStep2Title: 'Thiết lập nhịp sống hằng ngày',
-    onbStep2Sub: 'Chọn khung giờ Kora nhắc bạn check-in mỗi ngày.',
+    onbStep2Title: 'Chọn giờ nhắc mỗi ngày',
+    onbStep2Sub: 'Khung giờ nào tiện nhất để nhắc bạn check-in?',
     onbMorningSlot: 'Dậy sớm',
     onbStandardSlot: 'Đầu buổi sáng',
     onbMiddaySlot: 'Giữa ngày',
     onbEveningSlot: 'Tổng kết tối',
-    onbCustomTime: 'Hoặc tùy chỉnh giờ nhắc (HH:MM)',
-    onbStep3Title: 'Chọn thói quen đầu tiên',
-    onbStep3Sub: 'Bắt đầu nhẹ nhàng với 1–3 thói quen, hoặc để trống để tự tạo sau.',
+    onbCustomTime: 'Hoặc tự nhập giờ bạn muốn (HH:MM)',
+    onbStep3Title: 'Chọn vài thói quen mở đầu',
+    onbStep3Sub: 'Chỉ cần 1–3 việc nhỏ để làm quen, hoặc bỏ qua tạo sau.',
     onbSelectedCount: (n: number) => `Đã chọn ${n}`,
-    onbStep4Title: 'Mọi thứ đã sẵn sàng',
-    onbStep4Sub: 'Dữ liệu thực của bạn bắt đầu từ hôm nay — hoàn toàn sạch và lưu trên thiết bị.',
+    onbStep4Title: 'Sẵn sàng rồi!',
+    onbStep4Sub: 'Mọi thứ được lưu gọn ngay trên máy của bạn.',
     onbSummaryProfile: 'Hồ sơ',
     onbSummaryGoal: 'Trọng tâm',
     onbSummaryReminder: 'Giờ nhắc nhở',
     onbSummaryHabits: 'Thói quen khởi đầu',
-    onbBlankStart: 'Bắt đầu trống (tự tạo thói quen sau)',
-    // Settings
+    onbBlankStart: 'Bắt đầu trống (tự thêm sau)',
+    // Account & Settings
+    accountTitle: 'Tài khoản',
+    accountSub: 'Hồ sơ cá nhân & đồng bộ của bạn',
+    accountStatsHabits: 'Đang tập',
+    accountStatsStreak: 'Chuỗi ngày',
+    accountGuestLabel: 'Chế độ Khách',
+    accountSettingsBtn: 'Cài đặt ứng dụng',
+    accountSettingsSub: 'Giao diện, nhắc nhở, ngôn ngữ & sao lưu',
+    backToAccount: 'Tài khoản',
     settingsTitle: 'Cài đặt',
-    settingsSub: 'Hồ sơ cá nhân, tùy chỉnh & sao lưu dữ liệu thật',
+    settingsSub: 'Tùy chỉnh giao diện, nhắc nhở & dữ liệu',
     profileHeader: 'Hồ sơ cá nhân',
     profileName: 'Tên hiển thị',
     profileNamePlaceholder: 'Nhập tên của bạn...',
     profileGoal: 'Trọng tâm hiện tại',
     saveProfile: 'Lưu',
     language: 'Ngôn ngữ',
-    languageSub: 'Chuyển đổi Tiếng Việt / English',
-    darkMode: 'Chế độ tối (Dark Mode)',
-    darkModeSub: 'Dịu mắt hơn vào ban đêm',
-    liquidGlass: 'Giao diện Liquid Glass',
-    liquidGlassSub: 'Hiệu ứng kính mờ trong suốt & ánh nền dịu mắt',
-    haptics: 'Rung phản hồi (Haptics)',
-    hapticsSub: 'Rung nhẹ khi check-in thói quen',
-    reminder: 'Nhắc nhở hằng ngày',
-    reminderSub: 'Khung giờ nhắc nhịp sống',
-    dataHeader: 'Dữ liệu của bạn (Offline-First)',
-    exportBackup: 'Sao lưu dữ liệu (JSON)',
-    exportBackupSub: 'Xuất toàn bộ thói quen & lịch sử check-in',
-    importBackup: 'Khôi phục từ bản sao lưu',
-    importBackupSub: 'Nhập lại file/chuỗi JSON đã sao lưu',
-    replayOnboarding: 'Xem lại hướng dẫn ban đầu',
-    replayOnboardingSub: 'Mở lại 4 bước thiết lập cho người mới',
+    languageSub: 'Chọn ngôn ngữ hiển thị',
+    themeLabel: 'Giao diện',
+    themeSub: 'Theo thiết bị hoặc tự chọn Sáng / Tối',
+    themeSystem: 'Hệ thống',
+    themeLight: 'Sáng',
+    themeDark: 'Tối',
+    darkMode: 'Chế độ tối',
+    darkModeSub: 'Dịu mắt hơn vào buổi tối',
+    liquidGlass: 'Liquid Glass',
+    liquidGlassSub: 'Hiệu ứng kính mờ nhẹ nhàng',
+    haptics: 'Rung phản hồi',
+    hapticsSub: 'Rung nhẹ mỗi lần tick hoàn thành',
+    reminder: 'Giờ nhắc chính',
+    reminderSub: 'Nhắc check-in nhịp sống trong ngày',
+    dataHeader: 'Dữ liệu của bạn',
+    exportBackup: 'Sao lưu JSON',
+    exportBackupSub: 'Tải về file chứa thói quen & lịch sử',
+    importBackup: 'Khôi phục JSON',
+    importBackupSub: 'Nạp lại từ file đã sao lưu',
+    replayOnboarding: 'Xem lại hướng dẫn đầu',
+    replayOnboardingSub: 'Mở lại 4 bước thiết lập ban đầu',
     clearAllData: 'Xóa toàn bộ dữ liệu',
-    clearAllDataSub: 'Xóa sạch thói quen, lịch sử & hồ sơ trên máy',
+    clearAllDataSub: 'Xóa sạch thói quen & hồ sơ trên máy này',
     exportBtn: 'Xuất',
     importBtn: 'Nhập',
     openBtn: 'Mở',
@@ -458,6 +736,15 @@ export const I18N = {
     // Editor
     newHabit: 'Thói quen mới',
     habitNamePlaceholder: 'Tên thói quen...',
+    pickerTitle: 'Màu sắc & Biểu tượng',
+    pickerTabIcons: 'Biểu tượng',
+    pickerTabEmoji: 'Emoji',
+    pickerCustomColor: 'Tự chọn',
+    pickerEmojiLabel: 'Chọn hoặc nhập emoji từ trình duyệt',
+    pickerEmojiPlaceholder: 'Nhập / dán emoji (Win + .)',
+    pickerEmojiHint: 'Mẹo: Nhấn Win + . (Windows) hoặc ⌃⌘Space (Mac) để mở bảng emoji trình duyệt.',
+    pickerDoneBtn: 'Lưu & Đóng',
+    pickerCloseBtn: 'Đóng',
     lblGoalType: 'Hình thức theo dõi',
     simpleCheckin: 'Đánh dấu',
     counterTarget: 'Đếm số lượng',
@@ -465,6 +752,9 @@ export const I18N = {
     lblUnit: 'Đơn vị',
     lblTime: 'Giờ (HH:MM)',
     suggestedHabitTimes: 'Giờ gợi ý',
+    invalidTimeFormat: 'Nhập đúng định dạng HH:MM (vd 14:30)',
+    timeOutOfPeriod: (period: string, start: string, end: string) =>
+      `${period} chỉ nhận khung giờ từ ${start} đến ${end}`,
     lblDuration: 'Thời lượng (phút)',
     lblTimeOfDay: 'Buổi trong ngày',
     lblDistributeEvenly: 'Chia đều trong ngày',
@@ -479,15 +769,58 @@ export const I18N = {
     unassignedSlotProgress: (value: number) => `Tiến độ đã ghi chưa gán giờ: ${value}`,
     lblHabitReminder: 'Nhắc nhở đúng giờ',
     lblHabitReminderSub: 'Thông báo khi tới khung giờ thực hiện',
-    notificationsLabel: 'Nhắc nhở theo khung giờ',
-    notificationsSub: 'Tự động báo khi đến giờ thực hiện thói quen',
-    nextReminderPrefix: 'Nhắc tiếp theo',
-    noUpcomingReminder: 'Hôm nay không còn mốc nhắc nào',
+    notificationsLabel: 'Nhắc theo khung giờ',
+    notificationsSub: 'Nhắc khi đến đúng giờ của từng thói quen',
+    nextReminderPrefix: 'Sắp tới',
+    noUpcomingReminder: 'Hôm nay hết mốc nhắc rồi',
     testReminderBtn: 'Thử nhắc',
-    notifDueTitle: (name: string) => `Đến giờ: ${name}`,
-    notifDueBody: (slot: string, detail: string) =>
-      `Mốc thực hiện lúc ${slot}${detail ? ` · ${detail}` : ''}.`,
-    toastDueReminder: (name: string, slot: string) => `Đến giờ (${slot}): ${name}`,
+    notifDueTitle: (name: string, userName = '') =>
+      userName.trim() ? `${userName.trim()} ơi, tới giờ "${name}" rồi nè` : `Nhắc nhẹ: đến giờ "${name}" rồi`,
+    notifDueBody: (slot: string, detail: string, userName = '') =>
+      userName.trim()
+        ? `Mốc ${slot}${detail ? ` · ${detail}` : ''} đã tới. ${userName.trim()} dành vài phút chăm chút cho bản thân nhé — Kora luôn cổ vũ bạn!`
+        : `Mốc ${slot}${detail ? ` · ${detail}` : ''} đã tới. Dành vài phút cho bản thân nhé — Kora luôn tin bạn làm được!`,
+    notifMissedTitle: (name: string, userName = '') =>
+      userName.trim() ? `${userName.trim()} ơi, vẫn còn kịp "${name}" hôm nay` : `Nhắc dịu: vẫn còn kịp "${name}"`,
+    notifMissedBody: (slot: string, detail: string, userName = '') =>
+      userName.trim()
+        ? `Đã qua mốc ${slot}${detail ? ` · ${detail}` : ''} một chút rồi, không sao hết ${userName.trim()} nhé — hôm nay làm nhẹ một chút thôi cũng rất đáng quý!`
+        : `Đã qua mốc ${slot}${detail ? ` · ${detail}` : ''} một chút, nhưng hôm nay vẫn còn kịp — làm một bước nhỏ thôi cũng rất đáng quý nhé!`,
+    notifTestTitle: (habitName: string, userName = '') =>
+      userName.trim()
+        ? `${userName.trim()} ơi, nhớ "${habitName}" nhé`
+        : `Nhắc nhẹ: đừng quên "${habitName}" nhé`,
+    notifTestBody: (slot: string, detail: string, userName = '') =>
+      userName.trim()
+        ? `Đây là lời nhắc thử cho mốc ${slot}${detail ? ` (${detail})` : ''}. Dù ngày hôm nay có bận rộn thế nào, ${userName.trim()} nhớ dành chút thời gian thương lấy bản thân nhé!`
+        : `Đây là lời nhắc thử cho mốc ${slot}${detail ? ` (${detail})` : ''}. Tới giờ Kora sẽ ghé nhắc bạn thật nhẹ nhàng để giữ trọn nhịp sống mỗi ngày nhé!`,
+    notifTestEmptyTitle: (userName = '') =>
+      userName.trim() ? `Kora luôn ở đây nhắc ${userName.trim()} đúng giờ` : 'Kora luôn ở đây nhắc bạn đúng giờ',
+    notifTestEmptyBody: (time: string, userName = '') =>
+      userName.trim()
+        ? `Mỗi ngày lúc ${time}, mình sẽ nhẹ nhàng ghé nhắc ${userName.trim()} giữ nhịp nhé. Khi nào sẵn sàng cứ thêm một thói quen nhỏ nha!`
+        : `Mỗi ngày lúc ${time}, mình sẽ nhẹ nhàng ghé nhắc bạn giữ nhịp sống. Khi nào sẵn sàng cứ thêm thói quen đầu tiên nhé!`,
+    toastDueReminder: (name: string, slot: string, userName = '') =>
+      userName.trim()
+        ? `${userName.trim()} ơi (${slot}): dành chút thời gian cho "${name}" nhé!`
+        : `Đến giờ (${slot}): dành chút thời gian cho "${name}" nhé!`,
+    toastTestReminder: (habitName = '', userName = '') =>
+      habitName
+        ? userName.trim()
+          ? `${userName.trim()} ơi, Kora vừa gửi lời nhắc thử cho "${habitName}" ở chuông thông báo nhé!`
+          : `Kora vừa gửi lời nhắc thử cho "${habitName}" — xem ở chuông thông báo nhé!`
+        : userName.trim()
+        ? `${userName.trim()} ơi, Kora vừa gửi lời nhắc thử vào chuông thông báo rồi đó!`
+        : 'Kora vừa gửi lời nhắc thử vào chuông thông báo rồi đó!',
+    toastMissedReminders: (count: number, firstName: string, firstSlot: string) =>
+      count === 1
+        ? `Nhắc bù (${firstSlot}): ${firstName}`
+        : `Có ${count} việc đã qua giờ nhắc hôm nay — vẫn kịp làm nhé!`,
+    exportCalendarBtn: 'Xuất Lịch (.ics)',
+    exportCalendarSub: 'Đưa sang Google / Apple Calendar để báo chuông kể cả khi đóng web',
+    toastCalendarExported: (count: number) =>
+      `Đã tải ${count} lịch nhắc vào file kora-reminders.ics`,
+    toastCalendarEmpty: 'Chưa có thói quen nào đang bật nhắc nhở để xuất lịch',
     toastNotifOn: 'Đã bật nhắc nhở theo khung giờ',
     toastNotifOff: 'Đã tạm tắt nhắc nhở',
     lblFrequency: 'Tần suất lặp lại',
@@ -495,15 +828,148 @@ export const I18N = {
     daysPerWk: (n: number) => `${n} ngày/tuần`,
     lblNote: 'Ghi chú / Lý do',
     notePlaceholder: 'Ghi chú động lực (tùy chọn)...',
+    lblNoteCommunity: 'Mẹo hoặc lý do hiệu quả',
+    noteCommunityPlaceholder: 'Mẹo hoặc lý do thói quen này hiệu quả với bạn...',
+    lblVisibility: 'Chế độ hiển thị',
+    visibilityPrivate: 'Riêng tư',
+    visibilityCommunity: 'Chia sẻ cộng đồng',
+    visibilityPrivateSub: 'Chỉ hiển thị riêng cho bạn trên thiết bị này.',
+    visibilityCommunitySub: 'Sẵn sàng đăng thành Blueprint & lập Micro-Pod khi đồng bộ Cloud.',
+    guestBadge: (count: number, limit: number) => `Chế độ Khách · ${count}/${limit} thói quen`,
+    guestSyncCta: 'Sao lưu Cloud',
+    promptMilestoneHabitsTitle: 'Khởi đầu tuyệt vời với 3 thói quen!',
+    promptMilestoneHabitsBody: 'Tạo tài khoản 1 chạm để sao lưu thói quen và lịch sử check-in lên đám mây.',
+    promptMilestoneDaysTitle: 'Chúc mừng chuỗi 3 ngày liên tiếp!',
+    promptMilestoneDaysBody: 'Đồng bộ tài khoản để giữ an toàn chuỗi ngày và không mất dữ liệu khi đổi máy.',
+    promptLimitTitle: 'Đã đạt giới hạn 5 thói quen (Khách)',
+    promptLimitBody: 'Chế độ Khách hỗ trợ tối đa 5 thói quen đang hoạt động. Đăng nhập miễn phí để mở khóa không giới hạn & sao lưu Cloud.',
+    promptLimitTip: 'Bạn cũng có thể bấm "Để sau" và tạm dừng bớt thói quen cũ ở tab Thói quen.',
+    promptCommunityTitle: 'Sẵn sàng chia sẻ lên cộng đồng',
+    promptCommunityBody: 'Đăng nhập để xuất bản thói quen này thành Blueprint và tham gia nhóm Micro-Pod 3–5 người.',
+    promptLocalStats: (habits: number, streak: number) =>
+      `Đang lưu trên máy: ${habits} thói quen · Chuỗi ${streak} ngày`,
+    promptPrimaryCta: 'Đăng nhập bằng Google',
+    promptNotNow: 'Để sau',
+    authOrEmailToggle: 'Hoặc dùng Email & mật khẩu',
+    authSignInTab: 'Đăng nhập',
+    authSignUpTab: 'Tạo tài khoản',
+    authEmailPlaceholder: 'Địa chỉ email...',
+    authPasswordPlaceholder: 'Mật khẩu (tối thiểu 6 ký tự)...',
+    authSubmitSignIn: 'Đăng nhập & Đồng bộ',
+    authSubmitSignUp: 'Tạo tài khoản & Đồng bộ',
+    authCheckEmailNotice: (email: string) =>
+      `Mình vừa gửi link xác nhận tới ${email}. Bạn xác nhận xong là đồng bộ Cloud được ngay nhé!`,
+    cloudSyncedBadge: (email: string) => `Đã đồng bộ Cloud · ${email}`,
+    cloudSyncNowBtn: 'Đồng bộ ngay',
+    cloudSyncingBtn: 'Đang đồng bộ...',
+    cloudSignOutBtn: 'Đăng xuất',
+    toastCloudSynced: (count: number, userName = '') =>
+      userName.trim()
+        ? `${userName.trim()} ơi, đã sao lưu ${count} thói quen & toàn bộ tiến độ lên Cloud an toàn rồi!`
+        : `Đã đồng bộ thành công ${count} thói quen và lịch sử lên Cloud!`,
+    toastCloudSignedOut: 'Đã đăng xuất — dữ liệu trên máy vẫn được giữ nguyên vẹn',
+    webPushTitle: 'Thông báo nền khi đóng web',
+    webPushSubActive: 'Đang bật — vẫn nhắc bạn đúng giờ kể cả khi đóng trình duyệt',
+    webPushSubReady: 'Bật để Kora nhắc đúng giờ kể cả khi bạn đã tắt tab web',
+    webPushSubDenied: 'Trình duyệt đang chặn — hãy mở quyền Thông báo ở thanh địa chỉ',
+    webPushEnableBtn: 'Bật nhắc nền',
+    webPushDisableBtn: 'Tắt',
+    webPushTestBtn: 'Thử đẩy nền',
+    toastWebPushOn: (userName = '') =>
+      userName.trim()
+        ? `Đã bật thông báo nền cho ${userName.trim()} — đóng web vẫn nhắc đúng giờ nha!`
+        : 'Đã bật thông báo nền — đóng web vẫn nhắc đúng giờ!',
+    toastWebPushOff: 'Đã tắt thông báo nền trên trình duyệt này',
+    toastWebPushSent: 'Đã gửi Web Push nền — kiểm tra thông báo trên máy bạn nhé!',
+    toastWebPushDenied: 'Bạn hãy cấp quyền Thông báo cho trang web trên trình duyệt nhé',
+    toastSyncPhase2: 'Đang kết nối Supabase...',
     saveHabit: 'Lưu thói quen',
-    // Celebrations & Toasts
-    cheers: ['Tuyệt vời!', 'Làm tốt lắm!', 'Giữ vững nhịp nhé!', 'Một bước tiến mới!'],
-    streakBadgeFull: 'HOÀN THÀNH 100% HÔM NAY',
-    streakBadgeExt: 'CHUỖI NGÀY ĐƯỢC NỐI DÀI',
-    streakHeadline: (s: number) => `${s} ngày liên tiếp!`,
-    streakSubFull: 'Bạn đã hoàn tất trọn vẹn nhịp sống hôm nay. Từng bước nhỏ đang tạo nên thói quen bền vững.',
-    streakSubExt: (name: string) => `Tuyệt vời với "${name}"! Bạn vừa giữ vững phong độ và nối dài chuỗi của mình.`,
-    streakCta: 'Tuyệt vời, tiếp tục!',
+    // Celebrations, Caring Prompts & Toasts
+    cheers: (name = '') => {
+      const n = name.trim();
+      return n
+        ? [
+            `Quá đỉnh ${n} ơi, giữ nhịp tuyệt vời!`,
+            `${n} vừa giữ trọn thêm một lời hứa với chính mình!`,
+            `Thấy tự hào chưa ${n}, kỷ luật đang lớn dần rồi đó!`,
+            `Mỗi bước nhỏ hôm nay đều đáng quý lắm, ${n} nha!`,
+          ]
+        : [
+            'Chiến thắng bản thân rồi!',
+            'Giữ kỷ luật quá đỉnh!',
+            'Thêm một lần giữ lời hứa!',
+            'Nhịp điệu đang thắng sự lười biếng!',
+          ];
+    },
+    streakBadgeFull: 'KỶ LUẬT TUYỆT ĐỐI',
+    streakBadgeExt: 'GIỮ VỮNG CHUỖI NGÀY',
+    streakHeadline: (s: number, name = '') =>
+      name.trim() ? `${name.trim()} ơi, ${s} ngày liên tiếp!` : `${s} ngày liên tiếp!`,
+    streakSubFull: (name = '') =>
+      name.trim()
+        ? `Hôm nay ${name.trim()} đã chăm chút trọn vẹn cho tất cả thói quen của mình. Thư giãn thật tốt để mai giữ tiếp nhịp đẹp này nhé!`
+        : 'Hôm nay bạn đã giữ trọn lời hứa với chính mình. Ngày mai tiếp tục giữ vững phong độ này nhé!',
+    streakSubExt: (habitName: string, userName = '') =>
+      userName.trim()
+        ? `${userName.trim()} vừa hoàn thành "${habitName}" hôm nay rồi đó! Mỗi lần không bỏ cuộc là một lần bạn thương lấy phiên bản tốt hơn của mình.`
+        : `Bạn vừa vượt qua "${habitName}"! Mỗi lần không bỏ cuộc là một lần kỷ luật của bạn mạnh thêm.`,
+    streakCta: 'Tiếp tục giữ lửa nhé!',
+    deleteConfirmTitle: (habitName: string, userName = '') =>
+      userName.trim()
+        ? `${userName.trim()} ơi, bạn nỡ bỏ "${habitName}" thật sao?`
+        : `Bạn thật sự muốn xóa "${habitName}" sao?`,
+    deleteConfirmWithStreak: (streak: number, userName = '') =>
+      userName.trim()
+        ? `${userName.trim()} đã kiên trì giữ được chuỗi ${streak} ngày với thói quen này rồi đó — công sức mỗi ngày đều rất đáng quý. Nếu xóa hẳn, mọi dấu ấn sẽ biến mất hoàn toàn. Hay là mình tạm dừng một thời gian thôi chứ đừng xóa nhé?`
+        : `Bạn đã kiên trì giữ chuỗi ${streak} ngày với thói quen này rồi. Nếu xóa hẳn, toàn bộ lịch sử cố gắng sẽ mất sạch. Hay mình tạm dừng một thời gian thôi nhé?`,
+    deleteConfirmNoStreak: (userName = '') =>
+      userName.trim()
+        ? `Mỗi thói quen bạn tạo ra đều là một mong muốn tốt đẹp cho bản thân, ${userName.trim()} ạ. Nếu dạo này hơi bận hoặc quá tải, bạn cứ tạm dừng hoặc giảm mục tiêu nhẹ lại thôi, đừng bỏ hẳn nhé!`
+        : 'Mỗi thói quen bạn chọn đều là một lời hứa nhỏ cho bản thân. Nếu dạo này hơi bận, mình chỉ cần tạm dừng lại thôi chứ đừng xóa hẳn nhé!',
+    deleteKeepBtn: 'Giữ lại, mình tập tiếp',
+    deletePauseInsteadBtn: 'Chỉ tạm dừng thôi',
+    deleteConfirmFinalBtn: 'Vẫn muốn xóa hẳn',
+    restCheckinTitle: (userName = '') =>
+      userName.trim()
+        ? `${userName.trim()} ơi, hôm nay mình nghỉ một nhịp nha?`
+        : 'Hôm nay bạn muốn nghỉ một nhịp nha?',
+    restCheckinSub: 'Nghỉ ngơi đúng lúc cũng là cách để đi đường dài bền bỉ hơn. Hôm nay bạn thế nào rồi?',
+    restReasons: [
+      {
+        id: 'tired',
+        label: 'Hơi mệt / Cần hồi sức',
+        reply: (habitName: string, userName = '') =>
+          userName.trim()
+            ? `Cơ thể đang cần được vỗ về đấy ${userName.trim()} ạ. Cứ yên tâm nghỉ ngơi nhé — chuỗi của "${habitName}" vẫn được giữ nguyên vẹn chờ bạn mai khỏe lại.`
+            : `Cứ lắng nghe cơ thể và nghỉ ngơi cho lại sức nhé. Chuỗi của "${habitName}" vẫn được bảo toàn nguyên vẹn đến ngày mai.`,
+      },
+      {
+        id: 'busy',
+        label: 'Hôm nay lịch khá bận',
+        reply: (habitName: string, userName = '') =>
+          userName.trim()
+            ? `Có những ngày công việc cuốn đi thật nhanh, đừng tự trách mình nhé ${userName.trim()}. Kora giữ trọn chuỗi "${habitName}" hôm nay để mai bạn tiếp tục nhẹ nhàng.`
+            : `Ngày bận rộn ai cũng có lúc gặp phải. Kora giữ trọn chuỗi "${habitName}" hôm nay để mai bạn quay lại nhẹ nhàng hơn.`,
+      },
+      {
+        id: 'recharge',
+        label: 'Nghỉ chủ động nạp pin',
+        reply: (habitName: string, userName = '') =>
+          userName.trim()
+            ? `Biết dừng đúng lúc mới đi đường dài được đó ${userName.trim()}! Hôm nay cứ nạp lại năng lượng, mai gặp lại cùng "${habitName}" nhé.`
+            : `Biết nghỉ chủ động là rất thông minh! Hôm nay cứ nạp pin thoải mái cho "${habitName}" nhé.`,
+      },
+      {
+        id: 'mood',
+        label: 'Tâm trạng chưa ổn lắm',
+        reply: (habitName: string, userName = '') =>
+          userName.trim()
+            ? `Thương bạn một cái nhé ${userName.trim()}. Ngày hơi chùng xuống chỉ cần dịu dàng với chính mình thôi — "${habitName}" vẫn ở đây chờ bạn mai tươi tắn hơn.`
+            : `Những ngày tâm trạng chùng xuống hãy thật dịu dàng với bản thân. "${habitName}" vẫn ở đây chờ bạn ngày mai.`,
+      },
+    ],
+    restConfirmBtn: 'Nghỉ hôm nay (giữ chuỗi)',
+    restPushThroughBtn: 'Thôi, mình ráng làm chút',
     quickCompletion: (name: string) => `Đã hoàn thành: ${name}`,
     undoCompletion: 'Hoàn tác',
     completeHabitLabel: (name: string) => `Hoàn thành ${name}`,
@@ -513,13 +979,31 @@ export const I18N = {
     habitOptionsLabel: (name: string) => `Tùy chọn cho ${name}`,
     habitNotDue: 'Chưa đến giờ',
     habitOpensAt: (time: string) => `Có thể ghi nhận từ ${time}`,
-    toastRest: 'Đã đặt Ngày nghỉ — chuỗi vẫn được bảo toàn',
-    toastRestOff: 'Đã hủy Ngày nghỉ',
-    toastDeleted: 'Đã xóa thói quen',
-    toastArchived: 'Đã lưu trữ thói quen',
-    toastRestored: 'Đã khôi phục thói quen',
+    toastRest: (habitName = '', userName = '') =>
+      userName.trim()
+        ? `${userName.trim()} nghỉ ngơi nhé — chuỗi "${habitName}" vẫn được bảo toàn`
+        : 'Đã đặt Ngày nghỉ — chuỗi vẫn được bảo toàn',
+    toastRestOff: (habitName = '', userName = '') =>
+      userName.trim()
+        ? `Tuyệt vời ${userName.trim()}, mình tiếp tục "${habitName}" hôm nay nhé!`
+        : 'Đã hủy Ngày nghỉ',
+    toastDeleted: (habitName = '', userName = '') =>
+      userName.trim()
+        ? `Đã xóa "${habitName}". Khi nào sẵn sàng ${userName.trim()} cứ tạo lại nhé!`
+        : 'Đã xóa thói quen',
+    toastArchived: (habitName = '', userName = '') =>
+      userName.trim()
+        ? `${userName.trim()} ơi, "${habitName}" đã chuyển sang Tạm dừng — lịch sử vẫn nguyên vẹn`
+        : 'Đã tạm dừng thói quen — lịch sử vẫn nguyên vẹn',
+    toastRestored: (habitName = '', userName = '') =>
+      userName.trim()
+        ? `Chào mừng ${userName.trim()} quay lại tập "${habitName}"!`
+        : 'Đã đưa thói quen trở lại Đang tập',
     toastUpdated: 'Đã cập nhật thói quen',
-    toastCreated: 'Đã tạo thói quen mới',
+    toastCreated: (habitName = '', userName = '') =>
+      userName.trim()
+        ? `Đã thêm "${habitName}" — cùng ${userName.trim()} giữ nhịp mới nhé!`
+        : 'Đã tạo thói quen mới',
     toastProfileSaved: 'Đã cập nhật hồ sơ',
     toastBackupExported: 'Đã tải bản sao lưu JSON',
     toastBackupCopied: 'Đã sao chép JSON sao lưu',

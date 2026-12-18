@@ -13,7 +13,7 @@ import { Check } from 'lucide-react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useKora } from '../store/useKoraStore';
-import { FONTS, getPastel, RADII } from '../theme/tokens';
+import { BADGE_XS, BADGE_XS_TEXT, FONTS, getPastel, RADII } from '../theme/tokens';
 import { getDict } from '../i18n/translations';
 import { addDays, getToday, toDateKey } from '../utils/dates';
 import { HabitIcon } from './HabitIcon';
@@ -112,6 +112,7 @@ export const CelebrationOverlay: React.FC = () => {
         Animated.timing(bannerAnim, {
           toValue: 0,
           duration: 240,
+          easing: Easing.out(Easing.cubic),
           useNativeDriver: true,
         }).start(() => dismissCelebration());
       }, 2400);
@@ -134,8 +135,8 @@ export const CelebrationOverlay: React.FC = () => {
   if (celebration.kind === 'habit' && celebration.habit) {
     const habit = celebration.habit;
     const pastel = getPastel(habit.color, true);
-    const cheer =
-      dict.cheers[triggerRef.current % dict.cheers.length];
+    const cheerList = dict.cheers(state.profile.name);
+    const cheer = cheerList[triggerRef.current % cheerList.length];
 
     const translateY = bannerAnim.interpolate({
       inputRange: [0, 1],
@@ -190,12 +191,13 @@ export const CelebrationOverlay: React.FC = () => {
             </View>
             <View
               style={[
+                BADGE_XS,
                 styles.bannerStreakPill,
                 { backgroundColor: 'rgba(245, 158, 11, 0.18)' },
               ]}
             >
-              <MiniFlame size={13} color="#FBBF24" />
-              <Text style={[styles.bannerStreakText, { color: '#FBBF24' }]}>
+              <MiniFlame size={12} color="#FBBF24" />
+              <Text style={[BADGE_XS_TEXT, styles.bannerStreakText, { color: '#FBBF24' }]}>
                 {celebration.habitStreak ?? 1}d
               </Text>
             </View>
@@ -233,11 +235,12 @@ export const CelebrationOverlay: React.FC = () => {
           <Pressable onPress={(e) => e.stopPropagation()} style={styles.overlayInner}>
             <View
               style={[
+                BADGE_XS,
                 styles.overlayBadge,
                 { backgroundColor: theme.amberSoft },
               ]}
             >
-              <Text style={[styles.overlayBadgeText, { color: theme.amber }]}>
+              <Text style={[BADGE_XS_TEXT, styles.overlayBadgeText, { color: theme.amber }]}>
                 {isFullDay ? dict.streakBadgeFull : dict.streakBadgeExt}
               </Text>
             </View>
@@ -245,12 +248,12 @@ export const CelebrationOverlay: React.FC = () => {
             <RoaringFlame size={90} />
 
             <Text style={[styles.overlayHeadline, { color: theme.textPrimary }]}>
-              {dict.streakHeadline(streakCount)}
+              {dict.streakHeadline(streakCount, state.profile.name)}
             </Text>
             <Text style={[styles.overlaySub, { color: theme.textSecondary }]}>
               {isFullDay
-                ? dict.streakSubFull
-                : dict.streakSubExt(celebration.habitName ?? '')}
+                ? dict.streakSubFull(state.profile.name)
+                : dict.streakSubExt(celebration.habitName ?? '', state.profile.name)}
             </Text>
 
             {/* 7-day Streak Strip */}
@@ -356,16 +359,9 @@ const styles = StyleSheet.create({
     fontSize: 14,
   },
   bannerStreakPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
     gap: 4,
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: 999,
   },
   bannerStreakText: {
-    fontFamily: FONTS.bold,
-    fontSize: 12,
     fontVariant: ['tabular-nums'],
   },
   overlayBackdrop: {
@@ -390,15 +386,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   overlayBadge: {
-    paddingHorizontal: 12,
-    paddingVertical: 5,
-    borderRadius: 999,
     marginBottom: 10,
   },
   overlayBadgeText: {
-    fontFamily: FONTS.bold,
-    fontSize: 11,
-    letterSpacing: 0.6,
+    letterSpacing: 0.5,
   },
   overlayHeadline: {
     fontFamily: FONTS.extraBold,

@@ -1,4 +1,5 @@
 import React from 'react';
+import { Text } from 'react-native';
 import {
   BookOpen,
   Coffee,
@@ -13,9 +14,9 @@ import {
   Sun,
   Zap,
 } from 'lucide-react-native';
-import { HabitIconName } from '../types/habit';
+import { HabitIconName, HabitIconPreset } from '../types/habit';
 
-export const HABIT_ICON_LIST: HabitIconName[] = [
+export const HABIT_ICON_LIST: HabitIconPreset[] = [
   'droplets',
   'sparkles',
   'zap',
@@ -29,6 +30,31 @@ export const HABIT_ICON_LIST: HabitIconName[] = [
   'coffee',
   'music',
 ];
+
+export const HABIT_EMOJI_SUGGESTIONS: string[] = [
+  '💧',
+  '🧘',
+  '🏃',
+  '📚',
+  '💪',
+  '☀️',
+  '🌙',
+  '🎯',
+  '🍎',
+  '✍️',
+  '🌿',
+  '☕',
+  '🎧',
+  '💤',
+  '🧠',
+  '✨',
+];
+
+const PRESET_ICON_SET = new Set<string>(HABIT_ICON_LIST);
+
+export function isPresetHabitIcon(name: string): name is HabitIconPreset {
+  return PRESET_ICON_SET.has(name);
+}
 
 interface HabitIconProps {
   name: HabitIconName;
@@ -70,6 +96,20 @@ export const HabitIcon: React.FC<HabitIconProps> = ({
     case 'music':
       return <Music {...props} />;
     default:
+      if (name && name.trim()) {
+        return (
+          <Text
+            allowFontScaling={false}
+            style={{
+              fontSize: Math.round(size * 0.96),
+              lineHeight: Math.round(size * 1.18),
+              textAlign: 'center',
+            }}
+          >
+            {name.trim()}
+          </Text>
+        );
+      }
       return <Sparkles {...props} />;
   }
 };

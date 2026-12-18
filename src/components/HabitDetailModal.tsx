@@ -2,8 +2,9 @@ import React from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Pencil, X } from 'lucide-react-native';
 import { LinearGradient } from 'expo-linear-gradient';
+import { Habit } from '../types/habit';
 import { useKora } from '../store/useKoraStore';
-import { FONTS, getGlassCardStyle, getPastel, RADII } from '../theme/tokens';
+import { FONTS, getGlassCardStyle, getOutlinedBrandStyle, getPastel, RADII } from '../theme/tokens';
 import { getDict, getTimeOfDayLabel } from '../i18n/translations';
 import {
   addDays,
@@ -21,12 +22,14 @@ interface HabitDetailModalProps {
   habitId: string | null;
   onClose: () => void;
   onEdit: (habitId: string) => void;
+  onRequestRest: (habit: Habit) => void;
 }
 
 export const HabitDetailModal: React.FC<HabitDetailModalProps> = ({
   habitId,
   onClose,
   onEdit,
+  onRequestRest,
 }) => {
   const {
     state,
@@ -249,7 +252,7 @@ export const HabitDetailModal: React.FC<HabitDetailModalProps> = ({
                 {dict.detailNote.toUpperCase()}
               </Text>
               <Text style={[styles.noteText, { color: theme.textPrimary }]}>
-                {habit.note || dict.detailNoNote}
+                {habit.note || dict.detailNoNote(state.profile.name)}
               </Text>
             </View>
 
@@ -279,7 +282,7 @@ export const HabitDetailModal: React.FC<HabitDetailModalProps> = ({
                     onClose();
                     onEdit(habit.id);
                   }}
-                  style={[styles.editPillBtn, { backgroundColor: theme.brandLight }]}
+                  style={[styles.editPillBtn, getOutlinedBrandStyle(theme)]}
                 >
                   <Pencil size={15} color={theme.brand} strokeWidth={2.2} />
                   <Text style={[styles.editPillText, { color: theme.brand }]}>
@@ -319,7 +322,13 @@ export const HabitDetailModal: React.FC<HabitDetailModalProps> = ({
                 </Pressable>}
 
                 <Pressable
-                  onPress={() => toggleSkipHabit(habit.id)}
+                  onPress={() => {
+                    if (isSkipped) {
+                      toggleSkipHabit(habit.id);
+                    } else {
+                      onRequestRest(habit);
+                    }
+                  }}
                   style={[
                     styles.secondaryBtn,
                     { backgroundColor: theme.surfaceSubtle },
@@ -366,10 +375,10 @@ const styles = StyleSheet.create({
   sheet: {
     width: '100%',
     maxWidth: 440,
-    borderTopLeftRadius: 28,
-    borderTopRightRadius: 28,
-    padding: 24,
-    paddingBottom: 34,
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
+    padding: 16,
+    paddingBottom: 24,
     maxHeight: '88%',
   },
   handle: {

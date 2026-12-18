@@ -41,6 +41,31 @@ function normalizeState(raw: Partial<AppState> | null | undefined): AppState {
       )
     : [];
 
+  const firedReminderKeys: Record<string, string[]> = {};
+  if (raw.firedReminderKeys && typeof raw.firedReminderKeys === 'object') {
+    Object.entries(raw.firedReminderKeys)
+      .sort(([a], [b]) => b.localeCompare(a))
+      .slice(0, 3)
+      .forEach(([dateKey, keys]) => {
+        if (Array.isArray(keys)) {
+          firedReminderKeys[dateKey] = keys.filter((k) => typeof k === 'string');
+        }
+      });
+  }
+
+  const validTriggers = new Set([
+    'milestone_3_habits',
+    'milestone_3_days',
+    'limit_5_habits',
+    'community',
+  ]);
+  const seenTriggers = Array.isArray(raw.guestAccount?.seenTriggers)
+    ? raw.guestAccount.seenTriggers.filter(
+        (t): t is NonNullable<AppState['guestAccount']>['seenTriggers'] extends Array<infer U> | undefined ? U : never =>
+          typeof t === 'string' && validTriggers.has(t)
+      )
+    : [];
+
   return {
     version: APP_STATE_VERSION,
     profile: {
@@ -52,7 +77,30 @@ function normalizeState(raw: Partial<AppState> | null | undefined): AppState {
     habits,
     logs,
     notifications,
+    firedReminderKeys,
+    guestAccount: {
+      isSignedIn: Boolean(raw.guestAccount?.isSignedIn),
+      userEmail:
+        typeof raw.guestAccount?.userEmail === 'string'
+          ? raw.guestAccount.userEmail
+          : undefined,
+      promptDismissedUntil:
+        typeof raw.guestAccount?.promptDismissedUntil === 'string'
+          ? raw.guestAccount.promptDismissedUntil
+          : undefined,
+      seenTriggers,
+    },
     settings: {
+      themeMode:
+        raw.settings?.themeMode === 'light' ||
+        raw.settings?.themeMode === 'dark' ||
+        raw.settings?.themeMode === 'system'
+          ? raw.settings.themeMode
+          : typeof raw.settings?.darkMode === 'boolean'
+          ? raw.settings.darkMode
+            ? 'dark'
+            : 'light'
+          : 'system',
       darkMode: raw.settings?.darkMode ?? false,
       liquidGlass: raw.settings?.liquidGlass ?? false,
       hapticsEnabled: raw.settings?.hapticsEnabled ?? true,

@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useRef } from 'react';
 import {
   Animated,
   Easing,
@@ -11,7 +11,16 @@ import {
 } from 'react-native';
 import { Check, Lock, Moon, MoreVertical, Plus } from 'lucide-react-native';
 import { Habit, HabitLog, Language } from '../types/habit';
-import { FONTS, getGlassCardStyle, getPastel, RADII, ThemePalette } from '../theme/tokens';
+import {
+  BADGE_XS,
+  BADGE_XS_TEXT,
+  FONTS,
+  getGlassCardStyle,
+  getPastel,
+  RADII,
+  ThemePalette,
+  WEB_EASE_TRANSITION,
+} from '../theme/tokens';
 import { getDict } from '../i18n/translations';
 import type { HabitSlot } from '../utils/schedule';
 import { HabitIcon } from './HabitIcon';
@@ -45,7 +54,6 @@ export const TimelineHabitRow: React.FC<TimelineHabitRowProps> = ({
   slotHasUnassignedProgress,
   isDone,
   isSkipped,
-  isNextUp,
   isFuture,
   isPast,
   streak,
@@ -62,7 +70,6 @@ export const TimelineHabitRow: React.FC<TimelineHabitRowProps> = ({
   const isReadOnly = isFuture || isPast;
   const compact = useWindowDimensions().width < 380;
   const nodeFill = theme.isDark ? '#0F766E' : theme.brand;
-  const [focusedAction, setFocusedAction] = useState<'node' | 'increment' | 'menu' | null>(null);
   const target = slot?.target ?? habit.target;
   const isCounter = habit.type === 'counter' && (!slot || target > 1);
   const waitUntil = isSkipped ? null : lockedUntil;
@@ -76,7 +83,6 @@ export const TimelineHabitRow: React.FC<TimelineHabitRowProps> = ({
       ? 100
       : 0;
 
-  // Vertical progress line draws top-to-bottom (0 -> 100%)
   const lineAnim = useRef(new Animated.Value(isDone ? 100 : 0)).current;
   const nodeScale = useRef(new Animated.Value(1)).current;
   const barAnim = useRef(new Animated.Value(pct)).current;
@@ -85,7 +91,7 @@ export const TimelineHabitRow: React.FC<TimelineHabitRowProps> = ({
   useEffect(() => {
     Animated.timing(lineAnim, {
       toValue: isDone ? 100 : 0,
-      duration: 460,
+      duration: 380,
       easing: Easing.out(Easing.cubic),
       useNativeDriver: false,
     }).start();
@@ -105,173 +111,114 @@ export const TimelineHabitRow: React.FC<TimelineHabitRowProps> = ({
   useEffect(() => {
     Animated.timing(barAnim, {
       toValue: pct,
-      duration: 420,
+      duration: 380,
       easing: Easing.out(Easing.cubic),
       useNativeDriver: false,
     }).start();
   }, [pct, barAnim]);
 
-  const timeSub = slot
-    ? `${slot.time}${habit.type === 'counter' ? ` · ${target} ${habit.unit}` : ''}`
+  const railTimeLabel = slot
+    ? slot.time
     : habit.timeOfDay === 'Anytime'
-      ? habit.type === 'counter'
-        ? `${habit.target} ${habit.unit}`
-        : dict.Anytime
-      : `${habit.time || '08:00'} · ${habit.duration || 15} ${dict.minUnit}`;
+    ? dict.Anytime
+    : habit.time || '08:00';
 
-  const renderNode = () => {
+  const isAnytimeUnslotted = !slot && habit.timeOfDay === 'Anytime';
+
+  const cardMeta = slot
+    ? habit.type === 'counter'
+      ? `${target} ${habit.unit}`
+      : `${habit.duration || 15} ${dict.minUnit}`
+    : habit.type === 'counter'
+    ? `${habit.target} ${habit.unit}`
+    : `${habit.duration || 15} ${dict.minUnit}`;
+
+  const renderIconNode = () => {
+    const badgeBorderColor = theme.isGlass
+      ? theme.isDark
+        ? '#0B161B'
+        : '#EEF4F1'
+      : theme.bg;
+    const baseMaskBg = theme.isDark ? '#161C24' : '#FFFFFF';
+
+    let overlayBg = 'transparent';
+    let iconColor = pastel.fg;
+    let iconOpacity = 1;
+    let useShadow = !theme.isDark;
+    let statusBadge: React.ReactNode = null;
+
     if (isFuture) {
-      return (
+      overlayBg = theme.isDark ? '#161C24' : '#EDE7DE';
+      iconColor = theme.textSecondary;
+      iconOpacity = 0.7;
+      useShadow = false;
+    } else if (isDone) {
+      // Keep the habit's own richer pastel tint when completed (check indicator lives on the right)
+      overlayBg = pastel.bgStrong;
+      iconColor = pastel.fg;
+      iconOpacity = 1;
+      useShadow = false;
+    } else if (isSkipped) {
+      overlayBg = theme.isDark ? '#161C24' : '#EDE7DE';
+      iconColor = theme.textSecondary;
+      useShadow = false;
+      statusBadge = (
         <View
           style={[
-            styles.futureNode,
-            { backgroundColor: theme.bg, borderColor: theme.lineMuted },
+            styles.nodeStatusBadge,
+            { backgroundColor: theme.amber, borderColor: badgeBorderColor },
           ]}
-        />
-      );
-    }
-
-    if (isPast) {
-      // Strictly non-interactive history node
-      if (isDone) {
-        return (
-          <View style={styles.nodeWrapper}>
-            <View style={[styles.doneNode, { backgroundColor: nodeFill }]}>
-              <Check size={13} color="#FFFFFF" strokeWidth={3} />
-            </View>
-          </View>
-        );
-      }
-      if (isSkipped) {
-        return (
-          <View style={styles.nodeWrapper}>
-            <View
-              style={[
-                styles.pendingNode,
-                {
-                  backgroundColor: theme.card,
-                  borderColor: theme.textSecondary,
-                  borderStyle: 'dashed',
-                },
-              ]}
-            >
-              <Moon size={11} color={theme.textSecondary} strokeWidth={2.2} />
-            </View>
-          </View>
-        );
-      }
-      return (
-        <View style={styles.nodeWrapper}>
-          <View
-            style={[
-              styles.pendingNode,
-              {
-                backgroundColor: theme.bg,
-                borderColor: theme.lineMuted,
-                borderWidth: 2,
-              },
-            ]}
-          />
+        >
+          <Moon size={8} color="#FFFFFF" strokeWidth={2.5} />
         </View>
       );
-    }
-
-    if (isTimeLocked && !isDone) {
-      return (
-        <View style={styles.nodeWrapper}>
-          <View style={[styles.pendingNode, { backgroundColor: theme.card, borderColor: theme.lineMuted }]}>
-            <Lock size={11} color={theme.textSecondary} strokeWidth={2} />
-          </View>
-        </View>
-      );
-    }
-
-    // Today — interactive nodes
-    const nodePressStyle = ({ pressed }: { pressed: boolean }) => [
-      styles.nodeTarget,
-      {
-        borderColor: focusedAction === 'node' ? theme.brand : 'transparent',
-        backgroundColor: pressed ? theme.brandLight : 'transparent',
-      },
-    ];
-    const nodeFocusProps = {
-      onFocus: () => setFocusedAction('node'),
-      onBlur: () => setFocusedAction(null),
-    };
-    if (isDone) {
-      const doneMark = (
-        <Animated.View
+    } else if (isPast) {
+      overlayBg = theme.isDark ? '#161C24' : '#EDE7DE';
+      iconColor = theme.textSecondary;
+      useShadow = false;
+    } else if (isTimeLocked) {
+      overlayBg = theme.isDark ? '#161C24' : '#EDE7DE';
+      iconColor = theme.textSecondary;
+      useShadow = false;
+      statusBadge = (
+        <View
           style={[
-            styles.doneNode,
-            { backgroundColor: nodeFill, transform: [{ scale: nodeScale }] },
+            styles.nodeStatusBadge,
+            { backgroundColor: theme.textSecondary, borderColor: badgeBorderColor },
           ]}
         >
-          <Check size={13} color="#FFFFFF" strokeWidth={3} />
-        </Animated.View>
-      );
-      return isCounter || isTimeLocked ? (
-        <View style={styles.nodeWrapper}>{doneMark}</View>
-      ) : (
-        <Pressable
-          {...nodeFocusProps}
-          accessibilityRole="checkbox"
-          accessibilityLabel={actionName}
-          accessibilityHint={dict.uncheckHabitLabel(actionName)}
-          accessibilityState={{ checked: true }}
-          onPress={onToggleCheckin}
-          style={nodePressStyle}
-        >
-          {doneMark}
-        </Pressable>
+          <Lock size={8} color="#FFFFFF" strokeWidth={2.5} />
+        </View>
       );
     }
-    if (isSkipped) {
-      return (
-        <Pressable
-          {...nodeFocusProps}
-          accessibilityRole="button"
-          accessibilityLabel={dict.resumeHabitLabel(habit.name)}
-          onPress={onToggleSkip}
-          style={nodePressStyle}
+
+    return (
+      <View style={[styles.iconNodeWrap, compact && styles.compactIconNodeWrap]}>
+        <View
+          style={[
+            styles.iconNodeCircle,
+            compact && styles.compactIconNodeCircle,
+            useShadow && styles.iconNodeShadow,
+            { backgroundColor: baseMaskBg },
+          ]}
         >
           <View
             style={[
-              styles.pendingNode,
-              {
-                backgroundColor: theme.card,
-                borderColor: theme.textSecondary,
-                borderStyle: 'dashed',
-              },
+              styles.iconNodeCircle,
+              compact && styles.compactIconNodeCircle,
+              WEB_EASE_TRANSITION,
+              { backgroundColor: overlayBg, opacity: iconOpacity },
             ]}
           >
-            <Moon size={11} color={theme.textSecondary} strokeWidth={2.2} />
+            <HabitIcon name={habit.icon} size={compact ? 16 : 17} color={iconColor} />
           </View>
-        </Pressable>
-      );
-    }
-    return (
-      <Pressable
-        {...nodeFocusProps}
-        accessibilityRole={isCounter ? 'button' : 'checkbox'}
-        accessibilityLabel={isCounter ? dict.completeHabitLabel(actionName) : actionName}
-        accessibilityState={isCounter ? undefined : { checked: false }}
-        onPress={onToggleCheckin}
-        style={nodePressStyle}
-      >
-        <View
-          style={[
-            styles.pendingNode,
-            {
-              backgroundColor: theme.card,
-              borderColor: isNextUp ? theme.brand : theme.textSecondary,
-            },
-          ]}
-        />
-      </Pressable>
+        </View>
+        {statusBadge}
+      </View>
     );
   };
 
-  const renderRightControl = () => {
+  const renderRightAction = () => {
     if (isFuture) {
       if (isCounter && !slot) {
         return (
@@ -286,8 +233,8 @@ export const TimelineHabitRow: React.FC<TimelineHabitRowProps> = ({
     if (isPast) {
       if (isSkipped) {
         return (
-          <View style={[styles.restPill, { backgroundColor: theme.surfaceSubtle }]}>
-            <Text style={[styles.restPillText, { color: theme.textSecondary }]}>
+          <View style={[BADGE_XS, { backgroundColor: theme.surfaceSubtle }]}>
+            <Text style={[BADGE_XS_TEXT, { color: theme.textSecondary }]}>
               {dict.restDay}
             </Text>
           </View>
@@ -298,14 +245,23 @@ export const TimelineHabitRow: React.FC<TimelineHabitRowProps> = ({
           <Text
             style={[
               styles.counterDoneText,
-              { color: isDone ? theme.mint : theme.textSecondary },
+              { color: isDone ? pastel.fg : theme.textSecondary },
             ]}
           >
             {log.value}/{target}
           </Text>
         );
       }
-      if (!isDone && !(slot && slotHasUnassignedProgress)) {
+      if (isDone) {
+        return (
+          <View style={styles.actionTarget}>
+            <View style={[styles.checkCircleDone, { backgroundColor: nodeFill }]}>
+              <Check size={13} color="#FFFFFF" strokeWidth={3} />
+            </View>
+          </View>
+        );
+      }
+      if (!(slot && slotHasUnassignedProgress)) {
         return (
           <Text style={[styles.missedText, { color: theme.textSecondary }]}>
             {dict.dayMissed}
@@ -315,90 +271,167 @@ export const TimelineHabitRow: React.FC<TimelineHabitRowProps> = ({
       return null;
     }
 
-    // Today — interactive controls
+    // Today — minimalist right-side controls
     if (isSkipped) {
       return (
-        <View style={[styles.restPill, { backgroundColor: theme.surfaceSubtle }]}>
-          <Text style={[styles.restPillText, { color: theme.textSecondary }]}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={dict.resumeHabitLabel(habit.name)}
+          onPress={(e) => {
+            e.stopPropagation();
+            onToggleSkip();
+          }}
+          style={({ pressed }) => [
+            BADGE_XS,
+            WEB_EASE_TRANSITION,
+            Platform.OS === 'web' && ({ outlineStyle: 'none' } as object),
+            { backgroundColor: theme.amberSoft, opacity: pressed ? 0.78 : 1 },
+          ]}
+        >
+          <Text style={[BADGE_XS_TEXT, { color: theme.amber }]}>
             {dict.restDay}
           </Text>
-        </View>
+        </Pressable>
       );
     }
 
     if (waitUntil && !isDone) {
       return (
-        <Text
+        <View
           accessibilityLabel={`${dict.habitNotDue}. ${dict.habitOpensAt(waitUntil)}`}
-          style={[
-            styles.waitingBadge,
-            { backgroundColor: theme.surfaceSubtle, color: theme.textPrimary },
-          ]}
+          style={[BADGE_XS, { backgroundColor: theme.surfaceSubtle }]}
         >
-          {dict.habitNotDue}
-        </Text>
+          <Text style={[BADGE_XS_TEXT, { color: theme.textSecondary }]}>
+            {dict.habitNotDue}
+          </Text>
+        </View>
       );
     }
 
-    if (!isCounter) return null;
-
-    return (
-      <View
-        style={[
-          styles.counterControl,
-          isDone && styles.counterBadge,
-          { backgroundColor: isDone ? theme.brandLight : theme.surfaceSubtle },
-        ]}
-      >
-        {isDone && <Check size={13} color={theme.brand} strokeWidth={2.5} />}
-        <Text
-          accessibilityLiveRegion="polite"
-          style={[styles.counterText, { color: isDone ? theme.brand : theme.textPrimary }]}
-        >
-          {log.value}/{target}
-        </Text>
-        {!isDone && (
+    if (isCounter) {
+      if (isDone) {
+        return (
+          <View style={[BADGE_XS, styles.counterBadge, { backgroundColor: pastel.bg }]}>
+            <Check size={11.5} color={pastel.fg} strokeWidth={2.6} />
+            <Text style={[BADGE_XS_TEXT, { color: pastel.fg }]}>
+              {log.value}/{target}
+            </Text>
+          </View>
+        );
+      }
+      return (
+        <View style={styles.counterMinimalRow}>
+          <Text
+            accessibilityLiveRegion="polite"
+            style={[styles.counterText, { color: theme.textSecondary }]}
+          >
+            {log.value}/{target}
+          </Text>
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={dict.incrementHabitLabel(actionName)}
-            onFocus={() => setFocusedAction('increment')}
-            onBlur={() => setFocusedAction(null)}
             onPress={(event) => {
               event.stopPropagation();
-              if (log.value + 1 >= target) setFocusedAction(null);
               onIncrement();
             }}
-            style={styles.incrementTarget}
+            style={({ pressed }) => [
+              styles.actionTarget,
+              WEB_EASE_TRANSITION,
+              Platform.OS === 'web' && ({ outlineStyle: 'none' } as object),
+              { opacity: pressed ? 0.72 : 1 },
+            ]}
           >
-            {({ pressed }) => (
-              <View style={[
-                styles.incrementButton,
+            <View
+              style={[
+                styles.incrementCircle,
                 {
-                  borderColor: focusedAction === 'increment' ? theme.brand : 'transparent',
-                  backgroundColor: pressed ? theme.surfaceHover : theme.brandLight,
+                  backgroundColor: theme.surfaceSubtle,
                 },
-              ]}>
-                <Plus size={16} color={theme.brand} strokeWidth={2.5} />
-              </View>
-            )}
+              ]}
+            >
+              <Plus size={14} color={theme.brand} strokeWidth={2.4} />
+            </View>
           </Pressable>
+        </View>
+      );
+    }
+
+    // Minimalist check-in circle on right
+    return (
+      <Pressable
+        accessibilityRole="checkbox"
+        accessibilityLabel={actionName}
+        accessibilityHint={isDone ? dict.uncheckHabitLabel(actionName) : dict.completeHabitLabel(actionName)}
+        accessibilityState={{ checked: isDone }}
+        onPress={(e) => {
+          e.stopPropagation();
+          onToggleCheckin();
+        }}
+        style={({ pressed }) => [
+          styles.actionTarget,
+          WEB_EASE_TRANSITION,
+          Platform.OS === 'web' && ({ outlineStyle: 'none' } as object),
+          { opacity: pressed ? 0.72 : 1 },
+        ]}
+      >
+        {isDone ? (
+          <Animated.View
+            style={[
+              styles.checkCircleDone,
+              { backgroundColor: nodeFill, transform: [{ scale: nodeScale }] },
+            ]}
+          >
+            <Check size={13} color="#FFFFFF" strokeWidth={3} />
+          </Animated.View>
+        ) : (
+          <View
+            style={[
+              styles.checkCirclePending,
+              {
+                borderColor: theme.isDark ? '#4B5563' : '#D4CCC0',
+              },
+            ]}
+          />
         )}
-      </View>
+      </Pressable>
     );
   };
 
   const webCardTransition =
-    Platform.OS === 'web'
-      ? ({ transition: 'transform 180ms ease, opacity 220ms ease' } as object)
-      : undefined;
+    Platform.OS === 'web' ? WEB_EASE_TRANSITION : undefined;
 
   return (
-    <View style={styles.rowContainer}>
-      {/* Dashed vertical track */}
-      <View style={[styles.dashedTrack, { borderColor: theme.lineMuted }]} />
+    <View style={[styles.rowContainer, compact && styles.compactRowContainer]}>
+      {/* Left-aligned Time Label */}
+      <Text
+        numberOfLines={1}
+        style={[
+          styles.timeCol,
+          compact && styles.compactTimeCol,
+          isAnytimeUnslotted && styles.timeColAnytime,
+          {
+            color: isDone ? theme.textSecondary : theme.textPrimary,
+            opacity: isDone || isAnytimeUnslotted ? 0.72 : 1,
+          },
+        ]}
+      >
+        {railTimeLabel}
+      </Text>
 
-      {/* Animated Mint vertical progress line flowing top -> bottom */}
-      <View style={styles.mintTrackContainer} pointerEvents="none">
+      {/* Dashed vertical track */}
+      <View
+        style={[
+          styles.dashedTrack,
+          compact && styles.compactTrackLeft,
+          { borderColor: theme.lineMuted },
+        ]}
+      />
+
+      {/* Animated vertical progress line flowing top -> bottom */}
+      <View
+        style={[styles.mintTrackContainer, compact && styles.compactTrackLeft]}
+        pointerEvents="none"
+      >
         <Animated.View
           style={[
             styles.mintTrackFill,
@@ -413,7 +446,8 @@ export const TimelineHabitRow: React.FC<TimelineHabitRowProps> = ({
         />
       </View>
 
-      {renderNode()}
+      {/* Pastel Habit Icon Node on the Time Rail */}
+      {renderIconNode()}
 
       <Pressable
         onPress={onPressCard}
@@ -421,6 +455,7 @@ export const TimelineHabitRow: React.FC<TimelineHabitRowProps> = ({
           styles.card,
           compact && styles.compactCard,
           webCardTransition,
+          Platform.OS === 'web' && ({ outlineStyle: 'none' } as object),
           {
             backgroundColor: theme.card,
             opacity: isSkipped ? 0.6 : isPast && !isDone ? 0.85 : pressed ? 0.94 : 1,
@@ -431,35 +466,30 @@ export const TimelineHabitRow: React.FC<TimelineHabitRowProps> = ({
         ]}
       >
         <View style={styles.cardMain}>
-          <View style={[styles.leftGroup, compact && styles.compactLeftGroup]}>
-            <View style={[styles.iconBox, compact && styles.compactIconBox, { backgroundColor: pastel.bg }]}>
-              <HabitIcon name={habit.icon} size={19} color={pastel.fg} />
-            </View>
-            <View style={styles.titleBlock}>
-              <Text
-                numberOfLines={1}
-                style={[
-                  styles.habitTitle,
-                  { color: theme.textPrimary, opacity: isDone ? 0.68 : 1 },
-                ]}
-              >
-                {habit.name}
+          <View style={styles.titleBlock}>
+            <Text
+              numberOfLines={1}
+              style={[
+                styles.habitTitle,
+                { color: theme.textPrimary, opacity: isDone ? 0.68 : 1 },
+              ]}
+            >
+              {habit.name}
+            </Text>
+            <View style={styles.metaRow}>
+              <Text numberOfLines={1} style={[styles.metaText, { color: theme.textSecondary }]}>
+                {cardMeta}
               </Text>
-              <View style={styles.metaRow}>
-                <Text numberOfLines={1} style={[styles.metaText, { color: theme.textSecondary }]}>
-                  {timeSub}
+              {!isReadOnly && !slot && (
+                <Text style={[styles.streakMeta, { color: theme.amber }]}>
+                  · {dict.streakShort(streak)}
                 </Text>
-                {!isReadOnly && !slot && (
-                  <Text style={[styles.streakMeta, { color: theme.amber }]}>
-                    · {dict.streakShort(streak)}
-                  </Text>
-                )}
-              </View>
+              )}
             </View>
           </View>
 
           <View style={styles.rightGroup}>
-            {renderRightControl()}
+            {renderRightAction()}
             <Pressable
               accessibilityRole="button"
               accessibilityLabel={dict.habitOptionsLabel(actionName)}
@@ -467,27 +497,27 @@ export const TimelineHabitRow: React.FC<TimelineHabitRowProps> = ({
                 event.stopPropagation();
                 onOpenOptions();
               }}
-              onFocus={() => setFocusedAction('menu')}
-              onBlur={() => setFocusedAction(null)}
-              style={[
+              style={({ pressed }) => [
                 styles.menuTrigger,
-                { borderColor: focusedAction === 'menu' ? theme.brand : 'transparent' },
+                WEB_EASE_TRANSITION,
+                Platform.OS === 'web' && ({ outlineStyle: 'none' } as object),
+                { opacity: pressed ? 0.45 : 0.7 },
               ]}
             >
-              <MoreVertical size={16} color={theme.textSecondary} />
+              <MoreVertical size={15} color={theme.textSecondary} />
             </Pressable>
           </View>
         </View>
 
-        {/* Smooth animated counter progress bar (stays mounted through 100% completion!) */}
+        {/* Smooth animated counter progress bar */}
         {isCounter && !isFuture && !isSkipped && (
           <View style={[styles.barTrack, { backgroundColor: theme.surfaceSubtle }]}>
             <Animated.View
               style={[
                 styles.barFill,
                 {
-                  backgroundColor: isDone ? theme.mint : theme.brand,
-                  opacity: isDone ? 0.65 : 1,
+                  backgroundColor: isDone ? pastel.fg : theme.brand,
+                  opacity: isDone ? 0.6 : 1,
                   width: barAnim.interpolate({
                     inputRange: [0, 100],
                     outputRange: ['0%', '100%'],
@@ -505,21 +535,45 @@ export const TimelineHabitRow: React.FC<TimelineHabitRowProps> = ({
 const styles = StyleSheet.create({
   rowContainer: {
     position: 'relative',
-    paddingLeft: 36,
+    paddingLeft: 84,
     paddingBottom: 10,
+  },
+  compactRowContainer: {
+    paddingLeft: 76,
+  },
+  timeCol: {
+    position: 'absolute',
+    left: 0,
+    top: 19,
+    width: 38,
+    textAlign: 'right',
+    fontFamily: FONTS.semiBold,
+    fontSize: 11.5,
+    fontVariant: ['tabular-nums'],
+  },
+  compactTimeCol: {
+    width: 34,
+    fontSize: 10.5,
+  },
+  timeColAnytime: {
+    fontSize: 10,
+    fontFamily: FONTS.medium,
   },
   dashedTrack: {
     position: 'absolute',
-    left: 13,
+    left: 59,
     top: 0,
     bottom: 0,
     width: 2,
     borderLeftWidth: 2,
     borderStyle: 'dashed',
   },
+  compactTrackLeft: {
+    left: 53,
+  },
   mintTrackContainer: {
     position: 'absolute',
-    left: 13,
+    left: 59,
     top: 0,
     bottom: 0,
     width: 2,
@@ -529,57 +583,53 @@ const styles = StyleSheet.create({
     width: 2,
     borderRadius: 1,
   },
-  nodeWrapper: {
+  iconNodeWrap: {
     position: 'absolute',
-    left: 2,
-    top: 19,
+    left: 42,
+    top: 10,
     zIndex: 2,
   },
-  nodeTarget: {
-    position: 'absolute',
-    left: -8,
-    top: 9,
-    zIndex: 2,
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    borderWidth: 2,
+  compactIconNodeWrap: {
+    left: 37,
+  },
+  iconNodeCircle: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  doneNode: {
-    width: 24,
-    height: 24,
-    borderRadius: 12,
-    alignItems: 'center',
-    justifyContent: 'center',
+  compactIconNodeCircle: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
   },
-  pendingNode: {
-    width: 22,
-    height: 22,
-    borderRadius: 11,
-    marginLeft: 1,
-    borderWidth: 2,
-    alignItems: 'center',
-    justifyContent: 'center',
+  iconNodeShadow: {
+    shadowColor: '#1C1917',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.06,
+    shadowRadius: 4,
+    elevation: 1,
   },
-  futureNode: {
+  nodeStatusBadge: {
     position: 'absolute',
-    left: 5,
-    top: 21,
-    width: 18,
-    height: 18,
-    borderRadius: 9,
-    borderWidth: 2,
-    borderStyle: 'dashed',
-    zIndex: 2,
+    right: -2,
+    bottom: -2,
+    width: 14,
+    height: 14,
+    borderRadius: 7,
+    borderWidth: 1.5,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   card: {
     borderRadius: RADII.card,
-    padding: 14,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
   },
   compactCard: {
     paddingHorizontal: 10,
+    paddingVertical: 9,
   },
   cardShadow: {
     shadowColor: '#1C1917',
@@ -592,31 +642,11 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    gap: 10,
-  },
-  leftGroup: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    flex: 1,
-  },
-  compactLeftGroup: {
-    gap: 7,
-  },
-  iconBox: {
-    width: 40,
-    height: 40,
-    borderRadius: 14,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  compactIconBox: {
-    width: 32,
-    height: 32,
-    borderRadius: 11,
+    gap: 8,
   },
   titleBlock: {
     flex: 1,
+    minWidth: 0,
   },
   habitTitle: {
     fontFamily: FONTS.semiBold,
@@ -639,84 +669,73 @@ const styles = StyleSheet.create({
     fontSize: 11,
     fontVariant: ['tabular-nums'],
   },
-  waitingBadge: {
-    borderRadius: 14,
-    paddingHorizontal: 8,
-    paddingVertical: 5,
-    fontFamily: FONTS.semiBold,
-    fontSize: 12,
-    lineHeight: 16,
-  },
   rightGroup: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
   },
-  incrementTarget: {
-    width: 44,
-    height: 44,
+  actionTarget: {
+    width: 32,
+    height: 32,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  incrementButton: {
-    width: 34,
-    height: 34,
-    borderRadius: 17,
-    borderWidth: 2,
-    borderColor: 'transparent',
+  checkCircleDone: {
+    width: 24,
+    height: 24,
+    borderRadius: 12,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  counterControl: {
+  checkCirclePending: {
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    borderWidth: 1.5,
+  },
+  counterMinimalRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingLeft: 9,
-    borderRadius: 18,
+    gap: 4,
+  },
+  incrementCircle: {
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   counterBadge: {
-    minHeight: 30,
-    paddingHorizontal: 9,
     gap: 4,
   },
   counterText: {
-    fontFamily: FONTS.bold,
-    fontSize: 14,
+    fontFamily: FONTS.semiBold,
+    fontSize: 12,
     fontVariant: ['tabular-nums'],
   },
   counterDoneText: {
     fontFamily: FONTS.semiBold,
     fontSize: 12,
     fontVariant: ['tabular-nums'],
-    paddingRight: 4,
+    paddingRight: 2,
   },
   missedText: {
     fontFamily: FONTS.medium,
     fontSize: 11,
     opacity: 0.75,
-    paddingRight: 4,
-  },
-  restPill: {
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: 10,
-  },
-  restPillText: {
-    fontFamily: FONTS.semiBold,
-    fontSize: 11,
+    paddingRight: 2,
   },
   menuTrigger: {
-    width: 44,
-    height: 44,
-    borderWidth: 2,
-    borderRadius: 14,
+    width: 24,
+    height: 32,
     alignItems: 'center',
     justifyContent: 'center',
   },
   barTrack: {
-    marginTop: 10,
-    height: 5,
+    height: 3.5,
     borderRadius: 3,
     overflow: 'hidden',
+    marginTop: 8,
   },
   barFill: {
     height: '100%',
