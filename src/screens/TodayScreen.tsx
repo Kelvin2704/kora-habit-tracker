@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import {
   Animated,
   Easing,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -10,7 +11,7 @@ import {
   View,
 } from 'react-native';
 import Svg, { Circle } from 'react-native-svg';
-import { Calendar as CalendarIcon, Plus } from 'lucide-react-native';
+import { Calendar as CalendarIcon, Plus, Users } from 'lucide-react-native';
 import { useKora } from '../store/useKoraStore';
 import {
   BADGE_XS,
@@ -50,6 +51,7 @@ interface TodayScreenProps {
   onOpenCreateHabit: () => void;
   onOpenQuickActions: (habit: Habit, slot?: HabitSlot) => void;
   onOpenHabitsLibrary?: () => void;
+  onOpenPodDetail?: (podId: string) => void;
 }
 
 const PERIOD_ORDER: Record<TimeOfDay, number> = {
@@ -125,7 +127,7 @@ const AnimatedProgressRing: React.FC<{
           cy={40}
           r={radius}
           fill="none"
-          stroke={displayPct === 100 ? theme.mint : theme.brand}
+          stroke={displayPct === 100 ? '#22C55E' : '#10B981'}
           strokeWidth={6}
           strokeLinecap="round"
           strokeDasharray={`${circumference}`}
@@ -201,6 +203,7 @@ export const TodayScreen: React.FC<TodayScreenProps> = ({
   onOpenCreateHabit,
   onOpenQuickActions,
   onOpenHabitsLibrary,
+  onOpenPodDetail,
 }) => {
   const {
     state,
@@ -218,12 +221,15 @@ export const TodayScreen: React.FC<TodayScreenProps> = ({
     incrementHabit,
     changeHabitSlot,
     toggleSkipHabit,
+    myPods,
+    currentUserId,
   } = useKora();
 
   const lang = state.settings.language;
   const dict = getDict(lang);
   const glassCard = getGlassCardStyle(theme);
   const compact = useWindowDimensions().width < 380;
+  const [todayFilter, setTodayFilter] = useState<'all' | 'personal' | 'pod'>('all');
   const selectedDate = parseDateKey(selectedDateKey);
   const isToday = selectedDateKey === getTodayKey();
   const isFuture = isFutureDate(selectedDateKey);
@@ -233,7 +239,28 @@ export const TodayScreen: React.FC<TodayScreenProps> = ({
   const streak = getOverallStreak();
   const scheduled = getScheduledHabitsForDate(selectedDateKey);
 
-  const ordered = scheduled.flatMap<{
+  const findLinkedPod = (habit: Habit) =>
+    myPods.find((pod) => {
+      const myMem = pod.members.find((m) => m.userId === currentUserId);
+      return (
+        myMem?.habitId === habit.id ||
+        (pod.blueprintId && habit.sourceBlueprintId === pod.blueprintId) ||
+        pod.habitName.trim().toLowerCase() === habit.name.trim().toLowerCase()
+      );
+    });
+
+  const podCount = scheduled.filter((h) => Boolean(findLinkedPod(h))).length;
+  const personalCount = scheduled.length - podCount;
+  const activeFilter = myPods.length > 0 ? todayFilter : 'all';
+  const filteredScheduled =
+    activeFilter === 'all'
+      ? scheduled
+      : scheduled.filter((h) => {
+          const isPod = Boolean(findLinkedPod(h));
+          return activeFilter === 'pod' ? isPod : !isPod;
+        });
+
+  const ordered = filteredScheduled.flatMap<{
     habit: Habit;
     log: HabitLog;
     slot?: HabitSlot;
@@ -360,6 +387,56 @@ export const TodayScreen: React.FC<TodayScreenProps> = ({
       {/* Navigable Calendar Strip + Expandable Month */}
       <CalendarHeader />
 
+      {/* Personal vs Group Filter (shown when user has at least 1 Micro-Pod) */}
+      {myPods.length > 0 && scheduled.length > 0 && (
+        <View style={styles.filterRow}>
+          {(
+            [
+              { key: 'all', label: `${dict.todayFilterAll} (${scheduled.length})` },
+              { key: 'personal', label: `${dict.todayFilterPersonal} (${personalCount})` },
+              { key: 'pod', label: `${dict.todayFilterPod} (${podCount})`, icon: true },
+            ] as const
+          ).map((chip) => {
+            const active = activeFilter === chip.key;
+            return (
+              <Pressable
+                key={chip.key}
+                onPress={() => setTodayFilter(chip.key)}
+                style={({ pressed }) => [
+                  styles.filterChip,
+                  WEB_EASE_TRANSITION,
+                  Platform.OS === 'web' && ({ outlineStyle: 'none' } as object),
+                  active
+                    ? getOutlinedBrandStyle(theme)
+                    : {
+                        backgroundColor: theme.surfaceSubtle,
+                        borderWidth: 1,
+                        borderColor: 'transparent',
+                      },
+                  { opacity: pressed ? 0.78 : 1 },
+                ]}
+              >
+                {'icon' in chip && chip.icon && (
+                  <Users
+                    size={12}
+                    color={active ? theme.brand : theme.textSecondary}
+                    strokeWidth={2.2}
+                  />
+                )}
+                <Text
+                  style={[
+                    styles.filterChipText,
+                    { color: active ? theme.brand : theme.textSecondary },
+                  ]}
+                >
+                  {chip.label}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </View>
+      )}
+
       {/* Vertical Progress Line Timeline */}
       {scheduled.length === 0 ? (
         <View
@@ -423,6 +500,38 @@ export const TodayScreen: React.FC<TodayScreenProps> = ({
             </View>
           )}
         </View>
+      ) : filteredScheduled.length === 0 ? (
+        <View
+          style={[
+            styles.emptyCard,
+            { backgroundColor: theme.card },
+            !theme.isDark && !theme.isGlass && styles.cardShadow,
+            glassCard,
+          ]}
+        >
+          <Text style={[styles.emptyTitle, { color: theme.textPrimary }]}>
+            {activeFilter === 'pod' ? dict.todayFilterPod : dict.todayFilterPersonal}
+          </Text>
+          <Text style={[styles.emptySub, { color: theme.textSecondary }]}>
+            {dict.noHabitsPastSub}
+          </Text>
+          <View style={styles.emptyActions}>
+            <Pressable
+              onPress={() => setTodayFilter('all')}
+              style={({ pressed }) => [
+                styles.emptySecondaryBtn,
+                WEB_EASE_TRANSITION,
+                getOutlinedBrandStyle(theme),
+                Platform.OS === 'web' && ({ outlineStyle: 'none' } as object),
+                { opacity: pressed ? 0.78 : 1 },
+              ]}
+            >
+              <Text style={[styles.emptySecondaryText, { color: theme.brand }]}>
+                {dict.todayFilterAll} ({scheduled.length})
+              </Text>
+            </Pressable>
+          </View>
+        </View>
       ) : (
         <View>
           <View style={styles.sectionHeader}>
@@ -431,7 +540,7 @@ export const TodayScreen: React.FC<TodayScreenProps> = ({
             </Text>
             <Text style={[styles.sectionCount, { color: theme.textSecondary }]}>
               {isFuture
-                ? dict.plannedCount(scheduled.length)
+                ? dict.plannedCount(filteredScheduled.length)
                 : `${stats.completed}/${stats.activeTotal}`}
             </Text>
           </View>
@@ -452,6 +561,16 @@ export const TodayScreen: React.FC<TodayScreenProps> = ({
 
             const showPeriodHeader = period !== lastPeriod;
             if (showPeriodHeader) lastPeriod = period;
+
+            const linkedPod = findLinkedPod(habit);
+            const podDoneCount = linkedPod
+              ? linkedPod.members.filter(
+                  (m) => m.todayStatus === 'done' || m.todayStatus === 'rest'
+                ).length
+              : 0;
+            const podBadgeText = linkedPod
+              ? `${podDoneCount}/${linkedPod.members.length}`
+              : undefined;
 
             return (
               <React.Fragment key={`${habit.id}:${slot?.time ?? 'daily'}`}>
@@ -517,6 +636,12 @@ export const TodayScreen: React.FC<TodayScreenProps> = ({
                   isFuture={isFuture}
                   isPast={isPast}
                   streak={slot ? 0 : getHabitStreak(habit)}
+                  podBadgeText={podBadgeText}
+                  onPressPodBadge={
+                    linkedPod && onOpenPodDetail
+                      ? () => onOpenPodDetail(linkedPod.id)
+                      : undefined
+                  }
                   theme={theme}
                   language={lang}
                   onPressCard={() => onOpenHabitDetail(habit.id)}
@@ -718,6 +843,26 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     paddingHorizontal: 4,
     marginBottom: 6,
+  },
+  filterRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: 8,
+    marginBottom: 12,
+  },
+  filterChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    height: 30,
+    paddingHorizontal: 12,
+    borderRadius: RADII.pill,
+  },
+  filterChipText: {
+    fontFamily: FONTS.semiBold,
+    fontSize: 12,
+    fontVariant: ['tabular-nums'],
   },
   sectionTitle: {
     fontFamily: FONTS.bold,

@@ -2,14 +2,16 @@ import React, { useEffect, useRef } from 'react';
 import {
   Animated,
   Easing,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
   Text,
   View,
 } from 'react-native';
+import { ChevronLeft } from 'lucide-react-native';
 import { useKora } from '../store/useKoraStore';
-import { FONTS, getGlassCardStyle, RADII, ThemePalette } from '../theme/tokens';
+import { FONTS, getGlassCardStyle, RADII, ThemePalette, WEB_EASE_TRANSITION } from '../theme/tokens';
 import { getDict } from '../i18n/translations';
 import {
   addDays,
@@ -22,6 +24,7 @@ import {
 interface InsightsScreenProps {
   onOpenHabitDetail: (habitId: string) => void;
   onOpenDayDetail: (dateKey: string) => void;
+  onBack?: () => void;
 }
 
 interface HeatCell {
@@ -87,6 +90,7 @@ const AnimatedCapsuleBar: React.FC<{
 export const InsightsScreen: React.FC<InsightsScreenProps> = ({
   onOpenHabitDetail,
   onOpenDayDetail,
+  onBack,
 }) => {
   const {
     state,
@@ -170,6 +174,23 @@ export const InsightsScreen: React.FC<InsightsScreenProps> = ({
       showsVerticalScrollIndicator={false}
     >
       <View style={styles.header}>
+        {onBack && (
+          <Pressable
+            onPress={onBack}
+            accessibilityLabel={dict.backToAccount}
+            style={({ pressed }) => [
+              styles.backBtn,
+              WEB_EASE_TRANSITION,
+              Platform.OS === 'web' && ({ outlineStyle: 'none' } as object),
+              { opacity: pressed ? 0.72 : 1 },
+            ]}
+          >
+            <ChevronLeft size={16} color={theme.brand} strokeWidth={2.4} />
+            <Text style={[styles.backText, { color: theme.brand }]}>
+              {dict.backToAccount}
+            </Text>
+          </Pressable>
+        )}
         <Text style={[styles.title, { color: theme.textPrimary }]}>
           {dict.insightsTitle}
         </Text>
@@ -390,6 +411,17 @@ const styles = StyleSheet.create({
   },
   header: {
     paddingTop: 4,
+  },
+  backBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    alignSelf: 'flex-start',
+    gap: 2,
+    marginBottom: 4,
+  },
+  backText: {
+    fontFamily: FONTS.semiBold,
+    fontSize: 13.5,
   },
   title: {
     fontFamily: FONTS.bold,

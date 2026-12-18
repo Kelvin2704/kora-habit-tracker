@@ -10,6 +10,7 @@ import {
   View,
 } from 'react-native';
 import {
+  BarChart3,
   Camera,
   ChevronRight,
   LogIn,
@@ -18,6 +19,7 @@ import {
   RefreshCw,
   Settings,
   Upload,
+  Users,
   X,
 } from 'lucide-react-native';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -28,11 +30,14 @@ import {
   FONTS,
   getGlassCardStyle,
   getOutlinedBrandStyle,
+  getPastel,
   RADII,
   WEB_EASE_TRANSITION,
 } from '../theme/tokens';
 import { getDict, getFocusGoalLabel } from '../i18n/translations';
+import { addDays, getToday, toDateKey } from '../utils/dates';
 import { FocusGoal } from '../types/habit';
+import { HabitIcon } from '../components/HabitIcon';
 import {
   KoraAvatar,
   ProfileCoverBanner,
@@ -42,7 +47,10 @@ import {
 
 interface AccountScreenProps {
   onOpenSettings: () => void;
+  onOpenInsights: () => void;
   onOpenAuth: () => void;
+  onOpenPodDetail: (podId: string) => void;
+  onOpenDiscoverPods: () => void;
 }
 
 const FOCUS_GOALS: FocusGoal[] = ['health', 'focus', 'mindfulness', 'balance'];
@@ -50,7 +58,10 @@ const RHYTHM_BAR_COUNT = 16;
 
 export const AccountScreen: React.FC<AccountScreenProps> = ({
   onOpenSettings,
+  onOpenInsights,
   onOpenAuth,
+  onOpenPodDetail,
+  onOpenDiscoverPods,
 }) => {
   const {
     state,
@@ -59,6 +70,8 @@ export const AccountScreen: React.FC<AccountScreenProps> = ({
     isGuestMode,
     guestHabitLimit,
     isSyncingCloud,
+    myPods,
+    currentUserId,
     getOverallStreak,
     getHabit30DayRate,
     syncNowWithCloud,
@@ -107,6 +120,15 @@ export const AccountScreen: React.FC<AccountScreenProps> = ({
     Math.round((avg30DayRate / 100) * RHYTHM_BAR_COUNT)
   );
   const googleAvatarUrl = state.guestAccount?.avatarUrl;
+
+  const last7Keys = useMemo(() => {
+    const today = getToday();
+    const keys: string[] = [];
+    for (let i = 6; i >= 0; i--) {
+      keys.push(toDateKey(addDays(today, -i)));
+    }
+    return keys;
+  }, []);
 
   const handleSaveProfile = () => {
     updateProfile({
@@ -203,10 +225,10 @@ export const AccountScreen: React.FC<AccountScreenProps> = ({
                   const barColor = !active
                     ? theme.surfaceSubtle
                     : idx < 5
-                    ? '#2DD4BF'
+                    ? '#5EEAD4'
                     : idx < 11
-                    ? theme.brand
-                    : theme.mint;
+                    ? '#10B981'
+                    : '#22C55E';
                   return (
                     <View
                       key={idx}
@@ -269,8 +291,19 @@ export const AccountScreen: React.FC<AccountScreenProps> = ({
           </View>
         </View>
 
-        {/* 3-Column Stat Footer */}
-        <View style={[styles.statsFooter, { borderTopColor: theme.surfaceSubtle }]}>
+        {/* 3-Column Stat Footer (tap to open Insights) */}
+        <Pressable
+          onPress={onOpenInsights}
+          style={({ pressed }) => [
+            styles.statsFooter,
+            WEB_EASE_TRANSITION,
+            Platform.OS === 'web' && ({ outlineStyle: 'none' } as object),
+            {
+              borderTopColor: theme.surfaceSubtle,
+              opacity: pressed ? 0.78 : 1,
+            },
+          ]}
+        >
           <View style={styles.statCell}>
             <Text style={[styles.statVal, { color: theme.textPrimary }]}>
               {activeHabits.length}
@@ -295,7 +328,195 @@ export const AccountScreen: React.FC<AccountScreenProps> = ({
               {dict.accountStatsRate}
             </Text>
           </View>
+        </Pressable>
+      </View>
+
+      {/* My Micro-Pods Summary & Quick Entry */}
+      <View
+        style={[
+          styles.menuCard,
+          { backgroundColor: theme.card },
+          !theme.isDark && !theme.isGlass && styles.cardShadow,
+          glassCard,
+        ]}
+      >
+        <View style={styles.podsSectionHeader}>
+          <View style={styles.podsSectionTitleRow}>
+            <Text style={[styles.podsSectionTitle, { color: theme.textPrimary }]}>
+              {dict.accountPodsTitle}
+            </Text>
+            {myPods.length > 0 && (
+              <View style={[BADGE_XS, { backgroundColor: theme.brandLight }]}>
+                <Text style={[BADGE_XS_TEXT, { color: theme.brand }]}>
+                  {myPods.length}
+                </Text>
+              </View>
+            )}
+          </View>
+          <Pressable
+            onPress={onOpenDiscoverPods}
+            style={({ pressed }) => [
+              BADGE_XS,
+              WEB_EASE_TRANSITION,
+              Platform.OS === 'web' && ({ outlineStyle: 'none' } as object),
+              getOutlinedBrandStyle(theme),
+              { opacity: pressed ? 0.78 : 1 },
+            ]}
+          >
+            <Text style={[BADGE_XS_TEXT, { color: theme.brand }]}>
+              {dict.accountPodsExploreBtn}
+            </Text>
+          </Pressable>
         </View>
+
+        {myPods.length === 0 ? (
+          <Pressable
+            onPress={isGuestMode ? onOpenAuth : onOpenDiscoverPods}
+            style={(statePress) => {
+              const hovered = Boolean((statePress as { hovered?: boolean }).hovered);
+              return [
+                styles.menuRow,
+                WEB_EASE_TRANSITION,
+                Platform.OS === 'web' && ({ outlineStyle: 'none' } as object),
+                {
+                  borderTopWidth: StyleSheet.hairlineWidth,
+                  borderTopColor: theme.surfaceSubtle,
+                  backgroundColor:
+                    statePress.pressed || hovered ? theme.surfaceSubtle : 'transparent',
+                },
+              ];
+            }}
+          >
+            <View style={[styles.menuIconBox, { backgroundColor: theme.brandLight }]}>
+              <Users size={17} color={theme.brand} strokeWidth={2.1} />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={[styles.menuSub, { color: theme.textSecondary }]}>
+                {dict.accountPodsEmpty}
+              </Text>
+            </View>
+            <ChevronRight size={17} color={theme.textSecondary} strokeWidth={2.2} />
+          </Pressable>
+        ) : (
+          myPods.map((pod) => {
+            const pastel = getPastel(pod.habitColor, theme.isDark);
+            const doneToday = pod.members.filter(
+              (m) => m.todayStatus === 'done' || m.todayStatus === 'rest'
+            ).length;
+            const totalMembers = Math.max(1, pod.members.length);
+            const podPct = Math.round((doneToday / totalMembers) * 100);
+            const sortedMembers = [...pod.members].sort((a, b) => {
+              const aDays = last7Keys.filter(
+                (k) => a.recentDays[k] === 'done' || a.recentDays[k] === 'rest'
+              ).length;
+              const bDays = last7Keys.filter(
+                (k) => b.recentDays[k] === 'done' || b.recentDays[k] === 'rest'
+              ).length;
+              const aScore =
+                aDays * 100 +
+                a.currentStreak * 10 +
+                (a.todayStatus === 'done' ? 10 : a.todayStatus === 'rest' ? 5 : 0);
+              const bScore =
+                bDays * 100 +
+                b.currentStreak * 10 +
+                (b.todayStatus === 'done' ? 10 : b.todayStatus === 'rest' ? 5 : 0);
+              return bScore - aScore || a.displayName.localeCompare(b.displayName);
+            });
+            const myRankIdx = sortedMembers.findIndex(
+              (m) => m.userId === currentUserId
+            );
+            const myRank = myRankIdx >= 0 ? myRankIdx + 1 : null;
+
+            return (
+              <React.Fragment key={pod.id}>
+                <View style={[styles.divider, { backgroundColor: theme.surfaceSubtle }]} />
+                <Pressable
+                  onPress={() => onOpenPodDetail(pod.id)}
+                  style={(statePress) => {
+                    const hovered = Boolean((statePress as { hovered?: boolean }).hovered);
+                    return [
+                      styles.podCompactRow,
+                      WEB_EASE_TRANSITION,
+                      Platform.OS === 'web' && ({ outlineStyle: 'none' } as object),
+                      {
+                        backgroundColor:
+                          statePress.pressed || hovered
+                            ? theme.surfaceSubtle
+                            : 'transparent',
+                      },
+                    ];
+                  }}
+                >
+                  <View style={styles.podCompactMain}>
+                    <View style={[styles.menuIconBox, { backgroundColor: pastel.bg }]}>
+                      <HabitIcon name={pod.habitIcon} size={17} color={pastel.fg} />
+                    </View>
+                    <View style={{ flex: 1, gap: 1 }}>
+                      <Text
+                        numberOfLines={1}
+                        style={[styles.menuTitle, { color: theme.textPrimary }]}
+                      >
+                        {pod.title || pod.habitName}
+                      </Text>
+                      <Text
+                        numberOfLines={1}
+                        style={[styles.podSubMeta, { color: theme.textSecondary }]}
+                      >
+                        {myRank ? `#${myRank} · ` : ''}
+                        {pod.inviteCode}
+                      </Text>
+                    </View>
+                    <View style={styles.podRightStack}>
+                      <View style={styles.podAvatarStack}>
+                        {pod.members.slice(0, 3).map((m, i) => (
+                          <View
+                            key={m.userId}
+                            style={i > 0 ? { marginLeft: -6 } : undefined}
+                          >
+                            <KoraAvatar
+                              size={18}
+                              avatarUrl={m.avatarUrl}
+                              name={m.displayName}
+                              theme={theme}
+                              borderColor={theme.card}
+                              borderWidth={1.5}
+                            />
+                          </View>
+                        ))}
+                      </View>
+                      <Text
+                        style={[
+                          styles.podRowRatioText,
+                          { color: podPct >= 100 ? '#22C55E' : theme.brand },
+                        ]}
+                      >
+                        {doneToday}/{totalMembers}
+                      </Text>
+                      <ChevronRight size={16} color={theme.textSecondary} strokeWidth={2.2} />
+                    </View>
+                  </View>
+
+                  <View
+                    style={[
+                      styles.podRowTrack,
+                      { backgroundColor: theme.surfaceSubtle },
+                    ]}
+                  >
+                    <View
+                      style={[
+                        styles.podRowFill,
+                        {
+                          backgroundColor: podPct >= 100 ? '#22C55E' : '#10B981',
+                          width: `${podPct}%`,
+                        },
+                      ]}
+                    />
+                  </View>
+                </Pressable>
+              </React.Fragment>
+            );
+          })
+        )}
       </View>
 
       {/* Borderless Grouped Navigation Menu */}
@@ -340,6 +561,37 @@ export const AccountScreen: React.FC<AccountScreenProps> = ({
             <View style={[styles.divider, { backgroundColor: theme.surfaceSubtle }]} />
           </>
         )}
+
+        <Pressable
+          onPress={onOpenInsights}
+          style={(statePress) => {
+            const hovered = Boolean((statePress as { hovered?: boolean }).hovered);
+            return [
+              styles.menuRow,
+              WEB_EASE_TRANSITION,
+              Platform.OS === 'web' && ({ outlineStyle: 'none' } as object),
+              {
+                backgroundColor:
+                  statePress.pressed || hovered ? theme.surfaceSubtle : 'transparent',
+              },
+            ];
+          }}
+        >
+          <View style={[styles.menuIconBox, { backgroundColor: theme.brandLight }]}>
+            <BarChart3 size={17} color={theme.brand} strokeWidth={2.1} />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Text style={[styles.menuTitle, { color: theme.textPrimary }]}>
+              {dict.accountInsightsTitle}
+            </Text>
+            <Text numberOfLines={1} style={[styles.menuSub, { color: theme.textSecondary }]}>
+              {dict.accountInsightsSub}
+            </Text>
+          </View>
+          <ChevronRight size={17} color={theme.textSecondary} strokeWidth={2.2} />
+        </Pressable>
+
+        <View style={[styles.divider, { backgroundColor: theme.surfaceSubtle }]} />
 
         <Pressable
           onPress={onOpenSettings}
@@ -661,13 +913,16 @@ export const AccountScreen: React.FC<AccountScreenProps> = ({
                   })}
                 </View>
               </View>
+            </ScrollView>
 
+            {/* Sticky Footer Save */}
+            <View style={[styles.stickyFooter, { borderTopColor: theme.lineMuted }]}>
               <Pressable
                 onPress={handleSaveProfile}
                 style={({ pressed }) => [
                   WEB_EASE_TRANSITION,
                   Platform.OS === 'web' && ({ outlineStyle: 'none' } as object),
-                  { opacity: pressed ? 0.88 : 1, marginTop: 4 },
+                  { opacity: pressed ? 0.88 : 1 },
                 ]}
               >
                 <LinearGradient
@@ -679,7 +934,7 @@ export const AccountScreen: React.FC<AccountScreenProps> = ({
                   <Text style={styles.saveBtnText}>{dict.saveProfile}</Text>
                 </LinearGradient>
               </Pressable>
-            </ScrollView>
+            </View>
           </Pressable>
         </Pressable>
       </Modal>
@@ -836,6 +1091,63 @@ const styles = StyleSheet.create({
     borderRadius: RADII.card,
     overflow: 'hidden',
   },
+  podsSectionHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 14,
+    paddingTop: 12,
+    paddingBottom: 10,
+    gap: 8,
+  },
+  podsSectionTitleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 7,
+  },
+  podsSectionTitle: {
+    fontFamily: FONTS.bold,
+    fontSize: 14.5,
+  },
+  podCompactRow: {
+    paddingHorizontal: 14,
+    paddingVertical: 11,
+    gap: 8,
+  },
+  podCompactMain: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
+  podSubMeta: {
+    fontFamily: FONTS.medium,
+    fontSize: 11.5,
+    fontVariant: ['tabular-nums'],
+  },
+  podRightStack: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    flexShrink: 0,
+  },
+  podAvatarStack: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  podRowTrack: {
+    height: 4,
+    borderRadius: 999,
+    overflow: 'hidden',
+  },
+  podRowFill: {
+    height: '100%',
+    borderRadius: 999,
+  },
+  podRowRatioText: {
+    fontFamily: FONTS.bold,
+    fontSize: 11,
+    fontVariant: ['tabular-nums'],
+  },
   menuRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -874,10 +1186,12 @@ const styles = StyleSheet.create({
     alignSelf: 'center',
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,
-    padding: 16,
-    paddingBottom: 24,
+    paddingHorizontal: 16,
+    paddingTop: 16,
+    paddingBottom: 0,
     maxHeight: '88%',
-    gap: 12,
+    gap: 10,
+    flexShrink: 1,
   },
   handle: {
     width: 38,
@@ -975,5 +1289,10 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
     fontFamily: FONTS.bold,
     fontSize: 15,
+  },
+  stickyFooter: {
+    borderTopWidth: StyleSheet.hairlineWidth,
+    paddingTop: 12,
+    paddingBottom: 20,
   },
 });

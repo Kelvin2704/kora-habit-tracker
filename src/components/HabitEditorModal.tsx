@@ -24,7 +24,15 @@ import {
   WEB_EASE_TRANSITION,
 } from '../theme/tokens';
 import { getDict, getTimeOfDayLabel } from '../i18n/translations';
-import { GoalType, HabitIconName, HabitVisibility, PastelId, TimeOfDay } from '../types/habit';
+import {
+  CommunityBlueprint,
+  FocusGoal,
+  GoalType,
+  HabitIconName,
+  HabitVisibility,
+  PastelId,
+  TimeOfDay,
+} from '../types/habit';
 import { getWeekdayLabels } from '../utils/dates';
 import {
   generateEvenSlots,
@@ -44,6 +52,7 @@ import { SegmentedControl } from './SegmentedControl';
 interface HabitEditorModalProps {
   visible: boolean;
   editHabitId: string | null;
+  initialBlueprint?: CommunityBlueprint | null;
   onClose: () => void;
 }
 
@@ -83,6 +92,7 @@ function extractLatestEmoji(raw: string): string | null {
 export const HabitEditorModal: React.FC<HabitEditorModalProps> = ({
   visible,
   editHabitId,
+  initialBlueprint,
   onClose,
 }) => {
   const { state, theme, upsertHabit } = useKora();
@@ -115,6 +125,12 @@ export const HabitEditorModal: React.FC<HabitEditorModalProps> = ({
   const [counterSlotCount, setCounterSlotCount] = useState('');
   const [reminderEnabled, setReminderEnabled] = useState(true);
   const [visibility, setVisibility] = useState<HabitVisibility>('private');
+  const [categoryDraft, setCategoryDraft] = useState<FocusGoal | undefined>(
+    undefined
+  );
+  const [sourceBlueprintId, setSourceBlueprintId] = useState<string | undefined>(
+    undefined
+  );
 
   useEffect(() => {
     if (!visible) return;
@@ -150,8 +166,43 @@ export const HabitEditorModal: React.FC<HabitEditorModalProps> = ({
         setCounterSlotCount(counterCount && counterCount !== Math.min(10, h.target) ? String(counterCount) : '');
         setReminderEnabled(h.reminderEnabled !== false);
         setVisibility(h.visibility ?? 'private');
+        setCategoryDraft(h.category);
+        setSourceBlueprintId(h.sourceBlueprintId);
         return;
       }
+    }
+    if (!editHabitId && initialBlueprint) {
+      const bp = initialBlueprint;
+      setName(bp.name);
+      setIcon(bp.icon);
+      setColor(bp.color);
+      setPickerTab(isPresetHabitIcon(bp.icon) ? 'icons' : 'emoji');
+      setEmojiInputDraft(isPresetHabitIcon(bp.icon) ? '' : bp.icon);
+      const presetSwatch = PASTELS.find((p) => p.id === bp.color);
+      setCustomHexDraft(
+        normalizeHexColor(bp.color) ?? presetSwatch?.fg ?? '#0F766E'
+      );
+      setType(bp.type);
+      setTarget(String(bp.target || 1));
+      setUnit(bp.unit || (lang === 'vi' ? 'lần' : 'times'));
+      setTimeOfDay(bp.timeOfDay);
+      setDraftTimes(bp.time ? { [bp.timeOfDay]: bp.time } : {});
+      setDuration(String(bp.duration || 15));
+      setNote(bp.note || '');
+      setDays(bp.days.length > 0 ? [...bp.days] : [0, 1, 2, 3, 4, 5, 6]);
+      setDistributeEvenly(
+        Boolean(bp.distributeEvenly || (bp.reminderSlots && bp.reminderSlots.length > 0))
+      );
+      setWindowStart(bp.activeWindowStart || '08:00');
+      setWindowEnd(bp.activeWindowEnd || '20:30');
+      setSplitCount(String(bp.type === 'checkin' ? bp.reminderSlots?.length || 3 : 3));
+      const counterCount = bp.type === 'counter' ? bp.reminderSlots?.length : undefined;
+      setCounterSlotCount(counterCount && counterCount !== Math.min(10, bp.target) ? String(counterCount) : '');
+      setReminderEnabled(true);
+      setVisibility('private');
+      setCategoryDraft(bp.category);
+      setSourceBlueprintId(bp.id);
+      return;
     }
     setName('');
     setIcon('sparkles');
@@ -174,7 +225,9 @@ export const HabitEditorModal: React.FC<HabitEditorModalProps> = ({
     setCounterSlotCount('');
     setReminderEnabled(true);
     setVisibility('private');
-  }, [visible, editHabitId, state.habits, lang]);
+    setCategoryDraft(undefined);
+    setSourceBlueprintId(undefined);
+  }, [visible, editHabitId, initialBlueprint, state.habits, lang]);
 
   const presets = timeOfDay === 'Anytime' ? null : TIME_PRESETS[timeOfDay];
   const defaultTime = presets?.defaultTime ?? '08:00';
@@ -246,6 +299,8 @@ export const HabitEditorModal: React.FC<HabitEditorModalProps> = ({
       reminderSlots: isSplit ? previewSlots : undefined,
       reminderEnabled,
       visibility,
+      category: categoryDraft,
+      sourceBlueprintId,
     });
     onClose();
   };
@@ -275,6 +330,19 @@ export const HabitEditorModal: React.FC<HabitEditorModalProps> = ({
           </View>
 
           <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.formBody}>
+            {!editHabitId && initialBlueprint && (
+              <View
+                style={[
+                  styles.cloneBanner,
+                  { backgroundColor: theme.brandLight },
+                ]}
+              >
+                <Text style={[styles.cloneBannerText, { color: theme.brand }]}>
+                  {dict.discoverCloneHint}
+                </Text>
+              </View>
+            )}
+
             {/* Hero Large Icon + Floating Pencil Edit Badge + Borderless Title */}
             <View style={styles.heroBlock}>
               <Pressable
@@ -985,12 +1053,14 @@ export const HabitEditorModal: React.FC<HabitEditorModalProps> = ({
                   : dict.visibilityPrivateSub}
               </Text>
             </View>
+          </ScrollView>
 
-            {/* Save Button */}
+          {/* Sticky Footer Action */}
+          <View style={[styles.stickyFooter, { borderTopColor: theme.lineMuted }]}>
             <Pressable
               onPress={handleSave}
               disabled={!name.trim() || Boolean(timeError)}
-              style={{ opacity: name.trim() && !timeError ? 1 : 0.5, marginTop: 4 }}
+              style={{ opacity: name.trim() && !timeError ? 1 : 0.5 }}
             >
               <LinearGradient
                 colors={['#0F766E', '#10B981']}
@@ -1001,7 +1071,7 @@ export const HabitEditorModal: React.FC<HabitEditorModalProps> = ({
                 <Text style={styles.saveText}>{dict.saveHabit}</Text>
               </LinearGradient>
             </Pressable>
-          </ScrollView>
+          </View>
         </View>
       </KeyboardAvoidingView>
     </Modal>
@@ -1017,9 +1087,11 @@ const styles = StyleSheet.create({
   sheet: {
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,
-    padding: 16,
-    paddingBottom: 24,
+    paddingHorizontal: 16,
+    paddingTop: 16,
+    paddingBottom: 0,
     maxHeight: '92%',
+    flexShrink: 1,
   },
   handle: {
     width: 40,
@@ -1048,6 +1120,17 @@ const styles = StyleSheet.create({
   formBody: {
     gap: 16,
     paddingBottom: 12,
+  },
+  cloneBanner: {
+    borderRadius: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+  },
+  cloneBannerText: {
+    fontFamily: FONTS.semiBold,
+    fontSize: 12,
+    lineHeight: 17,
+    textAlign: 'center',
   },
   heroBlock: {
     alignItems: 'center',
@@ -1319,5 +1402,11 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
+  },
+  stickyFooter: {
+    borderTopWidth: StyleSheet.hairlineWidth,
+    paddingTop: 12,
+    paddingBottom: 20,
+    marginTop: 4,
   },
 });

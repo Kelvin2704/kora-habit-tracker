@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import {
   Check,
   MoreVertical,
@@ -31,6 +31,9 @@ interface HabitsScreenProps {
 
 type HabitsTab = 'active' | 'archived';
 type PeriodFilter = 'All' | TimeOfDay;
+
+const WEB_OUTLINE_NONE =
+  Platform.OS === 'web' ? ({ outlineStyle: 'none' } as object) : undefined;
 
 const PERIOD_FILTERS: PeriodFilter[] = [
   'All',
@@ -94,7 +97,7 @@ export const HabitsScreen: React.FC<HabitsScreenProps> = ({
         </Text>
       </View>
 
-      {/* Active / Archived Segmented Control */}
+      {/* Active / Paused Segmented Control */}
       <SegmentedControl<HabitsTab>
         theme={theme}
         value={subTab}
@@ -126,12 +129,16 @@ export const HabitsScreen: React.FC<HabitsScreenProps> = ({
                   onPress={() => setPeriodFilter(p)}
                   style={({ pressed }) => [
                     styles.filterChip,
-                    {
-                      backgroundColor: active ? theme.card : theme.surfaceSubtle,
-                      opacity: pressed ? 0.78 : 1,
-                    },
-                    active && !theme.isDark && !theme.isGlass && styles.softShadow,
-              getGlassCardStyle(theme),
+                    WEB_EASE_TRANSITION,
+                    WEB_OUTLINE_NONE,
+                    active
+                      ? getOutlinedBrandStyle(theme)
+                      : {
+                          backgroundColor: theme.surfaceSubtle,
+                          borderColor: 'transparent',
+                          borderWidth: 1.25,
+                        },
+                    { opacity: pressed ? 0.78 : 1 },
                   ]}
                 >
                   <Text
@@ -563,7 +570,7 @@ const styles = StyleSheet.create({
   },
   emptyCard: {
     borderRadius: RADII.card,
-    padding: 28,
+    padding: 16,
     alignItems: 'center',
     gap: 8,
   },

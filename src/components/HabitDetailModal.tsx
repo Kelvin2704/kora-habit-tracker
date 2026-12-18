@@ -256,7 +256,6 @@ export const HabitDetailModal: React.FC<HabitDetailModalProps> = ({
               </Text>
             </View>
 
-            {/* Actions */}
             {slots.length > 0 && !isSkipped && (
               <View style={[styles.noteCard, { backgroundColor: theme.surfaceSubtle }]}>
                 <Text style={[styles.noteLabel, { color: theme.textSecondary }]}>{dict.lblPreviewSlots}</Text>
@@ -265,6 +264,10 @@ export const HabitDetailModal: React.FC<HabitDetailModalProps> = ({
                 {unassigned > 0 && <Text style={[styles.noteText, { color: theme.textSecondary }]}>{dict.unassignedSlotProgress(unassigned)}</Text>}
               </View>
             )}
+          </ScrollView>
+
+          {/* Sticky Footer Actions */}
+          <View style={[styles.stickyFooter, { borderTopColor: theme.lineMuted }]}>
             {isLocked ? (
               <View style={styles.actionsRow}>
                 <View
@@ -358,7 +361,7 @@ export const HabitDetailModal: React.FC<HabitDetailModalProps> = ({
                 </Pressable>
               </View>
             )}
-          </ScrollView>
+          </View>
         </Pressable>
       </Pressable>
     </Modal>
@@ -377,9 +380,11 @@ const styles = StyleSheet.create({
     maxWidth: 440,
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,
-    padding: 16,
-    paddingBottom: 24,
+    paddingHorizontal: 16,
+    paddingTop: 16,
+    paddingBottom: 0,
     maxHeight: '88%',
+    flexShrink: 1,
   },
   handle: {
     width: 40,
@@ -570,5 +575,11 @@ const styles = StyleSheet.create({
   editPillText: {
     fontFamily: FONTS.semiBold,
     fontSize: 13,
+  },
+  stickyFooter: {
+    borderTopWidth: StyleSheet.hairlineWidth,
+    paddingTop: 12,
+    paddingBottom: 20,
+    marginTop: 8,
   },
 });

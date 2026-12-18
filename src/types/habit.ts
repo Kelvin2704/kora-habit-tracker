@@ -23,7 +23,7 @@ export type HabitIconName = HabitIconPreset | (string & {});
 
 export type Language = 'vi' | 'en';
 
-export type TabKey = 'today' | 'habits' | 'insights' | 'account';
+export type TabKey = 'today' | 'habits' | 'discover' | 'account';
 
 export type ThemeMode = 'system' | 'light' | 'dark';
 
@@ -167,4 +167,106 @@ export interface CelebrationEvent {
   streakCount?: number;
   isFullDay?: boolean;
   habitName?: string;
+}
+
+export interface CommunityBlueprint {
+  id: string;
+  authorId?: string;
+  sourceHabitId?: string;
+  authorName: string;
+  authorAvatarUrl?: string;
+  name: string;
+  note: string;
+  icon: HabitIconName;
+  color: PastelId;
+  type: GoalType;
+  target: number;
+  unit: string;
+  timeOfDay: TimeOfDay;
+  time: string;
+  duration: number;
+  days: number[];
+  category: FocusGoal;
+  distributeEvenly?: boolean;
+  activeWindowStart?: string;
+  activeWindowEnd?: string;
+  reminderSlots?: string[];
+  adoptionsCount: number;
+  isActive: boolean;
+  updatedAt?: string;
+}
+
+export type PodChallengeDays = 0 | 7 | 14 | 21 | 30;
+export type PodCheerEmoji = '👏' | '🔥' | '👋';
+export type PodDayStatus = 'pending' | 'done' | 'rest';
+
+export interface MicroPod {
+  id: string;
+  blueprintId?: string;
+  title: string;
+  description: string;
+  creatorName: string;
+  creatorAvatarUrl?: string;
+  challengeDays: PodChallengeDays;
+  startDateKey: string;
+  habitName: string;
+  habitIcon: HabitIconName;
+  habitColor: PastelId;
+  habitType: GoalType;
+  habitTarget: number;
+  habitUnit: string;
+  habitTimeOfDay: TimeOfDay;
+  habitTime: string;
+  habitDuration: number;
+  habitDays: number[];
+  creatorId: string;
+  inviteCode: string;
+  maxMembers: number;
+  isOpen: boolean;
+  memberCount: number;
+  updatedAt?: string;
+}
+
+export interface PodNote {
+  id: string;
+  podId: string;
+  userId: string;
+  authorName: string;
+  authorAvatarUrl?: string;
+  dateKey: string;
+  statusSnapshot: PodDayStatus;
+  content: string;
+  createdAt: string;
+  cheerCount: number;
+  cheeredByMe: boolean;
+}
+
+export interface MicroPodDetail extends MicroPod {
+  members: PodMember[];
+  todayCheers: PodCheer[];
+  notes: PodNote[];
+}
+
+export interface PodMember {
+  podId: string;
+  userId: string;
+  habitId?: string;
+  displayName: string;
+  avatarUrl?: string;
+  currentStreak: number;
+  todayDateKey?: string;
+  todayStatus: PodDayStatus;
+  completedAt?: string;
+  recentDays: Record<string, PodDayStatus>;
+}
+
+export interface PodCheer {
+  id: string;
+  podId: string;
+  senderId: string;
+  senderName: string;
+  targetUserId: string;
+  emoji: PodCheerEmoji;
+  dateKey: string;
+  createdAt: string;
 }

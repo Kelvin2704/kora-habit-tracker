@@ -270,8 +270,8 @@ export const CalendarHeader: React.FC = () => {
     const strokeColor = allSkipped
       ? theme.amber
       : pct === 100
-      ? theme.mint
-      : theme.brand;
+      ? '#22C55E'
+      : '#10B981';
     const dashOffset = MINI_RING_CIRC - (pct / 100) * MINI_RING_CIRC;
 
     return (

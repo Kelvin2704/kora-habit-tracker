@@ -18,9 +18,9 @@ import { BlurView } from 'expo-blur';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useFonts } from 'expo-font';
 import {
-  BarChart3,
   Bell,
   Calendar,
+  Compass,
   ListChecks,
   Plus,
 } from 'lucide-react-native';
@@ -28,13 +28,15 @@ import {
 import { KoraProvider, useKora } from './src/store/useKoraStore';
 import { FONTS, getGlassCardStyle, WEB_EASE_TRANSITION } from './src/theme/tokens';
 import { getDict } from './src/i18n/translations';
-import { Habit, TabKey } from './src/types/habit';
+import { CommunityBlueprint, Habit, TabKey } from './src/types/habit';
 import type { HabitSlot } from './src/utils/schedule';
 import { KoraLogo } from './src/components/KoraLogo';
 import { KoraAvatar } from './src/components/KoraArtwork';
 import { OnboardingStepper } from './src/components/OnboardingStepper';
 import { TodayScreen } from './src/screens/TodayScreen';
 import { HabitsScreen } from './src/screens/HabitsScreen';
+import { DiscoverScreen } from './src/screens/DiscoverScreen';
+import { PodDetailScreen } from './src/screens/PodDetailScreen';
 import { InsightsScreen } from './src/screens/InsightsScreen';
 import { AccountScreen } from './src/screens/AccountScreen';
 import { AuthScreen } from './src/screens/AuthScreen';
@@ -55,6 +57,7 @@ const KoraShell: React.FC = () => {
     hydrated,
     theme,
     unreadNotifications,
+    isGuestMode,
     setSelectedDateKey,
     toastMessage,
     quickCompletionName,
@@ -69,11 +72,18 @@ const KoraShell: React.FC = () => {
   const glassCard = getGlassCardStyle(theme);
 
   const [tab, setTab] = useState<TabKey>('today');
-  const [accountView, setAccountView] = useState<'profile' | 'settings' | 'auth'>('profile');
+  const [accountView, setAccountView] = useState<
+    'profile' | 'insights' | 'podDetail' | 'settings' | 'auth'
+  >('profile');
+  const [accountPodId, setAccountPodId] = useState<string | null>(null);
+  const [discoverSubTab, setDiscoverSubTab] = useState<'blueprints' | 'pods'>('blueprints');
+  const [selectedPodId, setSelectedPodId] = useState<string | null>(null);
   const [detailHabitId, setDetailHabitId] = useState<string | null>(null);
   const [dayDetailKey, setDayDetailKey] = useState<string | null>(null);
   const [editorOpen, setEditorOpen] = useState(false);
   const [editHabitId, setEditHabitId] = useState<string | null>(null);
+  const [cloneBlueprint, setCloneBlueprint] =
+    useState<CommunityBlueprint | null>(null);
   const [quickAction, setQuickAction] = useState<{ habit: Habit; slot?: HabitSlot } | null>(null);
   const [carePrompt, setCarePrompt] = useState<{
     mode: CareModalMode;
@@ -109,12 +119,24 @@ const KoraShell: React.FC = () => {
       requestAccountPrompt('limit_5_habits', true);
       return;
     }
+    setCloneBlueprint(null);
     setEditHabitId(null);
     setEditorOpen(true);
   };
 
   const openEditModal = (habitId: string) => {
+    setCloneBlueprint(null);
     setEditHabitId(habitId);
+    setEditorOpen(true);
+  };
+
+  const openCloneBlueprintModal = (bp: CommunityBlueprint) => {
+    if (isGuestMode) {
+      requestAccountPrompt('community', true);
+      return;
+    }
+    setCloneBlueprint(bp);
+    setEditHabitId(null);
     setEditorOpen(true);
   };
 
@@ -271,6 +293,10 @@ const KoraShell: React.FC = () => {
               onOpenCreateHabit={openCreateModal}
               onOpenQuickActions={(habit, slot) => setQuickAction({ habit, slot })}
               onOpenHabitsLibrary={() => setTab('habits')}
+              onOpenPodDetail={(podId) => {
+                setSelectedPodId(podId);
+                setTab('discover');
+              }}
             />
           )}
           {tab === 'habits' && (
@@ -280,21 +306,59 @@ const KoraShell: React.FC = () => {
               onOpenCreateHabit={openCreateModal}
             />
           )}
-          {tab === 'insights' && (
-            <InsightsScreen
-              onOpenHabitDetail={setDetailHabitId}
-              onOpenDayDetail={setDayDetailKey}
-            />
-          )}
+          {tab === 'discover' &&
+            (selectedPodId ? (
+              <PodDetailScreen
+                podId={selectedPodId}
+                onBack={() => setSelectedPodId(null)}
+                onOpenHabitDetail={setDetailHabitId}
+              />
+            ) : (
+              <DiscoverScreen
+                initialSubTab={discoverSubTab}
+                onCloneBlueprint={openCloneBlueprintModal}
+                onOpenAuth={() => {
+                  setTab('account');
+                  setAccountView('auth');
+                }}
+                onOpenPodDetail={setSelectedPodId}
+              />
+            ))}
           {tab === 'account' &&
             (accountView === 'settings' ? (
               <SettingsScreen onBack={() => setAccountView('profile')} />
+            ) : accountView === 'insights' ? (
+              <InsightsScreen
+                onBack={() => setAccountView('profile')}
+                onOpenHabitDetail={setDetailHabitId}
+                onOpenDayDetail={setDayDetailKey}
+              />
+            ) : accountView === 'podDetail' && accountPodId ? (
+              <PodDetailScreen
+                podId={accountPodId}
+                backLabel={dict.backToAccount}
+                onBack={() => {
+                  setAccountPodId(null);
+                  setAccountView('profile');
+                }}
+                onOpenHabitDetail={setDetailHabitId}
+              />
             ) : accountView === 'auth' ? (
               <AuthScreen onBack={() => setAccountView('profile')} />
             ) : (
               <AccountScreen
                 onOpenSettings={() => setAccountView('settings')}
+                onOpenInsights={() => setAccountView('insights')}
                 onOpenAuth={() => setAccountView('auth')}
+                onOpenPodDetail={(podId) => {
+                  setAccountPodId(podId);
+                  setAccountView('podDetail');
+                }}
+                onOpenDiscoverPods={() => {
+                  setDiscoverSubTab('pods');
+                  setSelectedPodId(null);
+                  setTab('discover');
+                }}
               />
             ))}
         </View>
@@ -419,16 +483,19 @@ const KoraShell: React.FC = () => {
               </View>
 
               <Pressable
-                onPress={() => setTab('insights')}
+                onPress={() => {
+                  setSelectedPodId(null);
+                  setTab('discover');
+                }}
                 style={({ pressed }) => [
                   styles.navTab,
                   { opacity: pressed ? 0.7 : 1 },
                 ]}
               >
-                <BarChart3
+                <Compass
                   size={19}
-                  color={tab === 'insights' ? theme.brand : theme.textSecondary}
-                  strokeWidth={tab === 'insights' ? 2.3 : 1.9}
+                  color={tab === 'discover' ? theme.brand : theme.textSecondary}
+                  strokeWidth={tab === 'discover' ? 2.3 : 1.9}
                 />
                 <Text
                   numberOfLines={1}
@@ -436,11 +503,11 @@ const KoraShell: React.FC = () => {
                     styles.navLabel,
                     {
                       color:
-                        tab === 'insights' ? theme.brand : theme.textSecondary,
+                        tab === 'discover' ? theme.brand : theme.textSecondary,
                     },
                   ]}
                 >
-                  {dict.navInsights}
+                  {dict.navDiscover}
                 </Text>
               </Pressable>
 
@@ -503,7 +570,11 @@ const KoraShell: React.FC = () => {
         <HabitEditorModal
           visible={editorOpen}
           editHabitId={editHabitId}
-          onClose={() => setEditorOpen(false)}
+          initialBlueprint={cloneBlueprint}
+          onClose={() => {
+            setEditorOpen(false);
+            setCloneBlueprint(null);
+          }}
         />
 
         <HabitQuickActionsModal

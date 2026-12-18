@@ -9,13 +9,14 @@ import {
   useWindowDimensions,
   View,
 } from 'react-native';
-import { Check, Lock, Moon, MoreVertical, Plus } from 'lucide-react-native';
+import { Check, Lock, Moon, MoreVertical, Plus, Users } from 'lucide-react-native';
 import { Habit, HabitLog, Language } from '../types/habit';
 import {
   BADGE_XS,
   BADGE_XS_TEXT,
   FONTS,
   getGlassCardStyle,
+  getOutlinedBrandStyle,
   getPastel,
   RADII,
   ThemePalette,
@@ -37,6 +38,8 @@ interface TimelineHabitRowProps {
   isFuture: boolean;
   isPast: boolean;
   streak: number;
+  podBadgeText?: string;
+  onPressPodBadge?: () => void;
   theme: ThemePalette;
   language: Language;
   onPressCard: () => void;
@@ -57,6 +60,8 @@ export const TimelineHabitRow: React.FC<TimelineHabitRowProps> = ({
   isFuture,
   isPast,
   streak,
+  podBadgeText,
+  onPressPodBadge,
   theme,
   language,
   onPressCard,
@@ -436,7 +441,7 @@ export const TimelineHabitRow: React.FC<TimelineHabitRowProps> = ({
           style={[
             styles.mintTrackFill,
             {
-              backgroundColor: theme.mint,
+              backgroundColor: '#22C55E',
               height: lineAnim.interpolate({
                 inputRange: [0, 100],
                 outputRange: ['0%', '100%'],
@@ -463,6 +468,10 @@ export const TimelineHabitRow: React.FC<TimelineHabitRowProps> = ({
           },
           !theme.isDark && !theme.isGlass && styles.cardShadow,
           getGlassCardStyle(theme),
+          Boolean(podBadgeText) && {
+            borderLeftWidth: 3,
+            borderLeftColor: theme.brand,
+          },
         ]}
       >
         <View style={styles.cardMain}>
@@ -484,6 +493,30 @@ export const TimelineHabitRow: React.FC<TimelineHabitRowProps> = ({
                 <Text style={[styles.streakMeta, { color: theme.amber }]}>
                   · {dict.streakShort(streak)}
                 </Text>
+              )}
+              {Boolean(podBadgeText) && (
+                <Pressable
+                  disabled={!onPressPodBadge}
+                  onPress={(e) => {
+                    e.stopPropagation();
+                    onPressPodBadge?.();
+                  }}
+                  style={({ pressed }) => [
+                    styles.podInlinePill,
+                    WEB_EASE_TRANSITION,
+                    getOutlinedBrandStyle(theme),
+                    Platform.OS === 'web' && ({ outlineStyle: 'none' } as object),
+                    { opacity: pressed && onPressPodBadge ? 0.72 : 1 },
+                  ]}
+                >
+                  <Users size={9.5} color={theme.brand} strokeWidth={2.4} />
+                  <Text
+                    numberOfLines={1}
+                    style={[styles.podInlineText, { color: theme.brand }]}
+                  >
+                    {podBadgeText}
+                  </Text>
+                </Pressable>
               )}
             </View>
           </View>
@@ -516,8 +549,8 @@ export const TimelineHabitRow: React.FC<TimelineHabitRowProps> = ({
               style={[
                 styles.barFill,
                 {
-                  backgroundColor: isDone ? pastel.fg : theme.brand,
-                  opacity: isDone ? 0.6 : 1,
+                  backgroundColor: isDone ? '#22C55E' : '#10B981',
+                  opacity: 1,
                   width: barAnim.interpolate({
                     inputRange: [0, 100],
                     outputRange: ['0%', '100%'],
@@ -667,6 +700,20 @@ const styles = StyleSheet.create({
   streakMeta: {
     fontFamily: FONTS.medium,
     fontSize: 11,
+    fontVariant: ['tabular-nums'],
+  },
+  podInlinePill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 2.5,
+    height: 17,
+    paddingHorizontal: 5,
+    borderRadius: 999,
+    flexShrink: 0,
+  },
+  podInlineText: {
+    fontFamily: FONTS.bold,
+    fontSize: 9.5,
     fontVariant: ['tabular-nums'],
   },
   rightGroup: {

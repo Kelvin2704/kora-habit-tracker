@@ -162,22 +162,23 @@ export const DayDetailModal: React.FC<DayDetailModalProps> = ({
             )}
           </ScrollView>
 
-          <Pressable
-            onPress={() => {
-              onClose();
-              onOpenInToday(dateKey);
-            }}
-            style={{ marginTop: 18 }}
-          >
-            <LinearGradient
-              colors={['#0F766E', '#10B981']}
-              start={{ x: 0, y: 0 }}
-              end={{ x: 1, y: 1 }}
-              style={styles.ctaBtn}
+          <View style={[styles.stickyFooter, { borderTopColor: theme.lineMuted }]}>
+            <Pressable
+              onPress={() => {
+                onClose();
+                onOpenInToday(dateKey);
+              }}
             >
-              <Text style={styles.ctaText}>{dict.openInToday}</Text>
-            </LinearGradient>
-          </Pressable>
+              <LinearGradient
+                colors={['#0F766E', '#10B981']}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 1, y: 1 }}
+                style={styles.ctaBtn}
+              >
+                <Text style={styles.ctaText}>{dict.openInToday}</Text>
+              </LinearGradient>
+            </Pressable>
+          </View>
         </Pressable>
       </Pressable>
     </Modal>
@@ -193,9 +194,11 @@ const styles = StyleSheet.create({
   sheet: {
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,
-    padding: 16,
-    paddingBottom: 24,
+    paddingHorizontal: 16,
+    paddingTop: 16,
+    paddingBottom: 0,
     maxHeight: '85%',
+    flexShrink: 1,
   },
   handle: {
     width: 40,
@@ -306,5 +309,11 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
     fontFamily: FONTS.bold,
     fontSize: 14,
+  },
+  stickyFooter: {
+    borderTopWidth: StyleSheet.hairlineWidth,
+    paddingTop: 12,
+    paddingBottom: 20,
+    marginTop: 8,
   },
 });

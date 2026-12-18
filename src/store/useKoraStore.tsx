@@ -14,6 +14,7 @@ import {
   AppNotification,
   AppState,
   CelebrationEvent,
+  CommunityBlueprint,
   DayStats,
   FocusGoal,
   GUEST_HABIT_LIMIT,
@@ -21,7 +22,12 @@ import {
   HabitLog,
   HabitTemplate,
   Language,
+  MicroPod,
+  MicroPodDetail,
   NotificationKind,
+  PodChallengeDays,
+  PodCheerEmoji,
+  PodDayStatus,
   ThemeMode,
   UserProfile,
 } from '../types/habit';
@@ -55,16 +61,30 @@ import { buildHabitsCalendarIcs } from '../utils/calendarExport';
 import { supabase } from '../lib/supabase';
 import {
   CloudSyncMode,
+  createMicroPodOnCloud,
   deleteHabitFromCloud,
+  deletePodOnCloud,
+  fetchCommunityBlueprints,
+  fetchPodsState,
+  incrementBlueprintAdoption,
+  joinMicroPodOnCloud,
+  leaveMicroPodOnCloud,
+  lookupPodForJoinOnCloud,
+  postPodNoteOnCloud,
   pushHabitToCloud,
   pushLogToCloud,
   pushProfileSettingsToCloud,
+  removeHabitBlueprintFromCloud,
+  sendPodCheerOnCloud,
   signInWithEmailPassword,
   signInWithGoogleIdToken,
   signInWithGoogleOAuth,
   signOutSupabase,
   signUpWithEmailPassword,
+  syncHabitBlueprintToCloud,
   syncLocalToCloud,
+  syncPodMembersProgressOnCloud,
+  togglePodNoteCheerOnCloud,
 } from '../lib/cloudSync';
 import {
   disableWebPushForBrowser,
@@ -156,6 +176,37 @@ interface KoraContextValue {
   isSyncingCloud: boolean;
   cloudSyncChoice: CloudSyncChoiceState | null;
   resolveCloudSyncChoice: (choice: 'cloud_only' | 'merge_guest') => Promise<void>;
+  communityBlueprints: CommunityBlueprint[];
+  isLoadingBlueprints: boolean;
+  refreshCommunityBlueprints: () => Promise<void>;
+  currentUserId?: string;
+  myPods: MicroPodDetail[];
+  openPods: MicroPod[];
+  isLoadingPods: boolean;
+  refreshPods: () => Promise<void>;
+  createPodForHabit: (params: {
+    habit: Habit;
+    title: string;
+    description: string;
+    challengeDays: PodChallengeDays;
+    isOpen: boolean;
+  }) => Promise<{ podId?: string; inviteCode?: string }>;
+  previewPodForJoin: (podIdOrCode: string) => Promise<{
+    pod?: MicroPod;
+    willAutoAddHabit: boolean;
+    alreadyMember: boolean;
+  }>;
+  joinPod: (podIdOrCode: string) => Promise<{ ok: boolean; podId?: string }>;
+  leavePod: (podId: string) => Promise<void>;
+  deletePod: (podId: string) => Promise<boolean>;
+  cheerPodMember: (
+    podId: string,
+    targetUserId: string,
+    targetName: string,
+    emoji: PodCheerEmoji
+  ) => Promise<void>;
+  postPodNote: (podId: string, content: string) => Promise<boolean>;
+  togglePodNoteCheer: (podId: string, noteId: string) => Promise<void>;
   webPushStatus: WebPushStateStatus;
   syncNowWithCloud: () => Promise<void>;
   signInGoogle: () => Promise<{ error?: string }>;
@@ -297,6 +348,51 @@ function collectPastSlotKeys(habits: Habit[], nowHHMM: string): string[] {
   return keys;
 }
 
+function buildHabitPodTelemetry(
+  state: AppState,
+  habit: Habit | undefined,
+  todayKey: string
+): {
+  currentStreak: number;
+  todayStatus: PodDayStatus;
+  completedAt?: string;
+  recentDays: Record<string, PodDayStatus>;
+} {
+  const today = getToday();
+  const recentDays: Record<string, PodDayStatus> = {};
+  if (!habit) {
+    return {
+      currentStreak: computeOverallStreak(state),
+      todayStatus: 'pending',
+      recentDays: { [todayKey]: 'pending' },
+    };
+  }
+  for (let i = 6; i >= 0; i--) {
+    const key = toDateKey(addDays(today, -i));
+    const log = state.logs[key]?.[habit.id];
+    if (log?.skipped) recentDays[key] = 'rest';
+    else if (log && isHabitLogComplete(habit, log)) recentDays[key] = 'done';
+    else recentDays[key] = 'pending';
+  }
+  const todayLog = state.logs[todayKey]?.[habit.id];
+  const todayStatus = recentDays[todayKey] ?? 'pending';
+  let completedAt: string | undefined;
+  if (todayStatus === 'done' && todayLog?.updatedAt) {
+    const d = new Date(todayLog.updatedAt);
+    if (!Number.isNaN(d.getTime())) {
+      completedAt = `${String(d.getHours()).padStart(2, '0')}:${String(
+        d.getMinutes()
+      ).padStart(2, '0')}`;
+    }
+  }
+  return {
+    currentStreak: computeHabitStreak(state, habit),
+    todayStatus,
+    completedAt,
+    recentDays,
+  };
+}
+
 export const KoraProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [state, setState] = useState<AppState>(() => createInitialAppState());
   const systemScheme = useColorScheme();
@@ -316,6 +412,12 @@ export const KoraProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [isSyncingCloud, setIsSyncingCloud] = useState(false);
   const [cloudSyncChoice, setCloudSyncChoice] =
     useState<CloudSyncChoiceState | null>(null);
+  const [communityBlueprints, setCommunityBlueprints] = useState<CommunityBlueprint[]>([]);
+  const [isLoadingBlueprints, setIsLoadingBlueprints] = useState(false);
+  const [myPods, setMyPods] = useState<MicroPodDetail[]>([]);
+  const [openPods, setOpenPods] = useState<MicroPod[]>([]);
+  const [isLoadingPods, setIsLoadingPods] = useState(false);
+  const seenPodCheerIdsRef = useRef<Set<string>>(new Set());
   const [webPushStatus, setWebPushStatus] = useState<WebPushStateStatus>('unsupported');
   const lastSyncedUserIdRef = useRef<string | null>(null);
   const [quickCompletion, setQuickCompletion] = useState<{
@@ -918,7 +1020,24 @@ export const KoraProvider: React.FC<{ children: React.ReactNode }> = ({ children
       persist({ ...state, habits: nextHabits, firedReminderKeys });
       triggerHaptic('light');
       if (cloudUser?.id) {
-        pushHabitToCloud(cloudUser.id, { ...targetHabit, syncStatus: 'synced' });
+        const syncedTarget: Habit = { ...targetHabit, syncStatus: 'synced' };
+        pushHabitToCloud(cloudUser.id, syncedTarget);
+        syncHabitBlueprintToCloud(
+          cloudUser.id,
+          syncedTarget,
+          state.profile.name,
+          state.profile.avatarUrl
+        );
+        if (!input.id && targetHabit.sourceBlueprintId) {
+          incrementBlueprintAdoption(targetHabit.sourceBlueprintId);
+          setCommunityBlueprints((prev) =>
+            prev.map((bp) =>
+              bp.id === targetHabit.sourceBlueprintId
+                ? { ...bp, adoptionsCount: bp.adoptionsCount + 1 }
+                : bp
+            )
+          );
+        }
       }
 
       const nextActiveCount = nextHabits.filter((h) => !h.archived).length;
@@ -932,7 +1051,7 @@ export const KoraProvider: React.FC<{ children: React.ReactNode }> = ({ children
         }
       }
     },
-    [state, isGuestMode, persist, showToast, triggerHaptic, requestAccountPrompt]
+    [state, isGuestMode, cloudUser?.id, persist, showToast, triggerHaptic, requestAccountPrompt]
   );
 
   const addHabitFromTemplate = useCallback(
@@ -979,7 +1098,14 @@ export const KoraProvider: React.FC<{ children: React.ReactNode }> = ({ children
       triggerHaptic('light');
       showToast(dict.toastArchived(targetHabitName, state.profile.name));
       if (cloudUser?.id && targetHabit) {
-        pushHabitToCloud(cloudUser.id, { ...targetHabit, archived: true, syncStatus: 'synced' });
+        const archivedHabit: Habit = { ...targetHabit, archived: true, syncStatus: 'synced' };
+        pushHabitToCloud(cloudUser.id, archivedHabit);
+        syncHabitBlueprintToCloud(
+          cloudUser.id,
+          archivedHabit,
+          state.profile.name,
+          state.profile.avatarUrl
+        );
       }
     },
     [state, cloudUser?.id, persist, showToast, triggerHaptic]
@@ -1004,7 +1130,14 @@ export const KoraProvider: React.FC<{ children: React.ReactNode }> = ({ children
       triggerHaptic('light');
       showToast(dict.toastRestored(targetHabitName, state.profile.name));
       if (cloudUser?.id && targetHabit) {
-        pushHabitToCloud(cloudUser.id, { ...targetHabit, archived: false, syncStatus: 'synced' });
+        const restoredHabit: Habit = { ...targetHabit, archived: false, syncStatus: 'synced' };
+        pushHabitToCloud(cloudUser.id, restoredHabit);
+        syncHabitBlueprintToCloud(
+          cloudUser.id,
+          restoredHabit,
+          state.profile.name,
+          state.profile.avatarUrl
+        );
       }
     },
     [state, isGuestMode, cloudUser?.id, persist, showToast, triggerHaptic, requestAccountPrompt]
@@ -1019,6 +1152,7 @@ export const KoraProvider: React.FC<{ children: React.ReactNode }> = ({ children
       showToast(dict.toastDeleted(targetHabitName, state.profile.name));
       if (cloudUser?.id) {
         deleteHabitFromCloud(cloudUser.id, habitId);
+        removeHabitBlueprintFromCloud(cloudUser.id, habitId);
       }
     },
     [state, cloudUser?.id, persist, showToast, triggerHaptic]
@@ -1616,6 +1750,510 @@ export const KoraProvider: React.FC<{ children: React.ReactNode }> = ({ children
     state.profile.name,
   ]);
 
+  const refreshCommunityBlueprints = useCallback(async () => {
+    setIsLoadingBlueprints(true);
+    try {
+      const { blueprints } = await fetchCommunityBlueprints();
+      setCommunityBlueprints(blueprints);
+    } finally {
+      setIsLoadingBlueprints(false);
+    }
+  }, []);
+
+  const refreshPods = useCallback(async () => {
+    if (!cloudUser?.id) {
+      setMyPods([]);
+      setOpenPods([]);
+      return;
+    }
+    setIsLoadingPods(true);
+    try {
+      const todayKey = getTodayKey();
+      const { myPods: nextMyPods, openPods: nextOpenPods } = await fetchPodsState(
+        cloudUser.id,
+        todayKey
+      );
+      setMyPods(nextMyPods);
+      setOpenPods(nextOpenPods);
+
+      // Deliver incoming cheers / nudges from teammates into the app notification bell once
+      const curState = stateRef.current;
+      const dict = getDict(curState.settings.language);
+      const existingTitles = new Set(curState.notifications.map((n) => n.title));
+      const newNotifs: AppNotification[] = [];
+
+      nextMyPods.forEach((pod) => {
+        pod.todayCheers
+          .filter((c) => c.targetUserId === cloudUser.id && !seenPodCheerIdsRef.current.has(c.id))
+          .forEach((c) => {
+            seenPodCheerIdsRef.current.add(c.id);
+            const title = dict.podsCheerNotifTitle(
+              c.senderName,
+              c.emoji,
+              pod.title || pod.habitName
+            );
+            if (!existingTitles.has(title)) {
+              newNotifs.push(
+                makeNotif(
+                  c.emoji === '👋' ? 'reminder' : 'milestone',
+                  title,
+                  dict.podsCheerNotifBody(c.emoji, curState.profile.name)
+                )
+              );
+            }
+          });
+      });
+
+      if (newNotifs.length > 0) {
+        persist({
+          ...curState,
+          notifications: [...newNotifs, ...curState.notifications].slice(0, 30),
+        });
+      }
+    } finally {
+      setIsLoadingPods(false);
+    }
+  }, [cloudUser?.id, persist]);
+
+  useEffect(() => {
+    if (!hydrated) return;
+    void refreshCommunityBlueprints();
+  }, [hydrated, refreshCommunityBlueprints]);
+
+  useEffect(() => {
+    if (!hydrated) return;
+    void refreshPods();
+  }, [hydrated, cloudUser?.id, refreshPods]);
+
+  // Keep user's today status, completion time, 7-day rhythm & streak synced across joined Micro-Pods
+  useEffect(() => {
+    if (!hydrated || !cloudUser?.id || myPods.length === 0) return;
+    const todayKey = getTodayKey();
+    const timer = setTimeout(() => {
+      const payload = myPods.map((pod) => {
+        const myMember = pod.members.find((m) => m.userId === cloudUser.id);
+        const linkedHabit =
+          state.habits.find((h) => h.id === myMember?.habitId) ||
+          state.habits.find(
+            (h) =>
+              (pod.blueprintId && h.sourceBlueprintId === pod.blueprintId) ||
+              h.name.trim().toLowerCase() === pod.habitName.trim().toLowerCase()
+          );
+        const telemetry = buildHabitPodTelemetry(state, linkedHabit, todayKey);
+        return {
+          podId: pod.id,
+          ...telemetry,
+          todayDateKey: todayKey,
+        };
+      });
+      void syncPodMembersProgressOnCloud(
+        cloudUser.id,
+        state.profile.name,
+        state.profile.avatarUrl,
+        payload
+      );
+    }, 650);
+    return () => clearTimeout(timer);
+  }, [hydrated, cloudUser?.id, myPods.length, state.habits, state.logs, state.profile.name, state.profile.avatarUrl]);
+
+  const createPodForHabit = useCallback(
+    async ({
+      habit,
+      title,
+      description,
+      challengeDays,
+      isOpen,
+    }: {
+      habit: Habit;
+      title: string;
+      description: string;
+      challengeDays: PodChallengeDays;
+      isOpen: boolean;
+    }): Promise<{ podId?: string; inviteCode?: string }> => {
+      const dict = getDict(stateRef.current.settings.language);
+      if (!cloudUser?.id) {
+        requestAccountPrompt('community', true);
+        return {};
+      }
+      const todayKey = getTodayKey();
+      const telemetry = buildHabitPodTelemetry(stateRef.current, habit, todayKey);
+
+      const res = await createMicroPodOnCloud({
+        userId: cloudUser.id,
+        displayName: stateRef.current.profile.name,
+        avatarUrl: stateRef.current.profile.avatarUrl,
+        title,
+        description,
+        challengeDays,
+        isOpen,
+        habit,
+        currentStreak: telemetry.currentStreak,
+        todayStatus: telemetry.todayStatus,
+        todayDateKey: todayKey,
+        completedAt: telemetry.completedAt,
+        recentDays: telemetry.recentDays,
+      });
+
+      if (res.error || !res.inviteCode) {
+        showToast(res.error || 'Could not create pod');
+        return {};
+      }
+
+      triggerHaptic('success');
+      showToast(dict.podsCreatedToast(res.inviteCode));
+      await refreshPods();
+      return { podId: res.podId, inviteCode: res.inviteCode };
+    },
+    [cloudUser?.id, refreshPods, requestAccountPrompt, showToast, triggerHaptic]
+  );
+
+  const previewPodForJoin = useCallback(
+    async (
+      podIdOrCode: string
+    ): Promise<{ pod?: MicroPod; willAutoAddHabit: boolean; alreadyMember: boolean }> => {
+      const dict = getDict(stateRef.current.settings.language);
+      if (!cloudUser?.id) {
+        requestAccountPrompt('community', true);
+        return { willAutoAddHabit: false, alreadyMember: false };
+      }
+
+      const lookup = await lookupPodForJoinOnCloud(podIdOrCode);
+      if (lookup.errorCode === 'POD_NOT_FOUND' || !lookup.pod) {
+        showToast(dict.podsNotFoundError);
+        return { willAutoAddHabit: false, alreadyMember: false };
+      }
+
+      const pod = lookup.pod;
+      const alreadyMember = myPods.some((p) => p.id === pod.id);
+      const hasMatchingHabit = stateRef.current.habits.some(
+        (h) =>
+          !h.archived &&
+          ((pod.blueprintId && h.sourceBlueprintId === pod.blueprintId) ||
+            h.name.trim().toLowerCase() === pod.habitName.trim().toLowerCase())
+      );
+
+      return { pod, willAutoAddHabit: !hasMatchingHabit, alreadyMember };
+    },
+    [cloudUser?.id, myPods, requestAccountPrompt, showToast]
+  );
+
+  const joinPod = useCallback(
+    async (podIdOrCode: string): Promise<{ ok: boolean; podId?: string }> => {
+      const dict = getDict(stateRef.current.settings.language);
+      if (!cloudUser?.id) {
+        requestAccountPrompt('community', true);
+        return { ok: false };
+      }
+
+      const lookup = await lookupPodForJoinOnCloud(podIdOrCode);
+      if (lookup.errorCode === 'POD_NOT_FOUND' || !lookup.pod) {
+        showToast(dict.podsNotFoundError);
+        return { ok: false };
+      }
+
+      const targetPod = lookup.pod;
+      const todayKey = getTodayKey();
+      const curState = stateRef.current;
+
+      // Check for an existing matching habit; otherwise auto-adopt the pod's shared habit!
+      let linkedHabit = curState.habits.find(
+        (h) =>
+          !h.archived &&
+          ((targetPod.blueprintId && h.sourceBlueprintId === targetPod.blueprintId) ||
+            h.name.trim().toLowerCase() === targetPod.habitName.trim().toLowerCase())
+      );
+
+      let didAutoAddHabit = false;
+      if (!linkedHabit) {
+        linkedHabit = {
+          id: `h_${Date.now()}_${Math.random().toString(36).slice(2, 5)}`,
+          name: targetPod.habitName,
+          icon: targetPod.habitIcon,
+          color: targetPod.habitColor,
+          type: targetPod.habitType,
+          target: targetPod.habitTarget,
+          unit: targetPod.habitUnit,
+          timeOfDay: targetPod.habitTimeOfDay,
+          time: targetPod.habitTime,
+          duration: targetPod.habitDuration,
+          note: targetPod.description || '',
+          days: targetPod.habitDays,
+          createdAt: todayKey,
+          archived: false,
+          visibility: 'community',
+          sourceBlueprintId: targetPod.blueprintId,
+          syncStatus: 'synced',
+        };
+        didAutoAddHabit = true;
+      }
+
+      const telemetry = buildHabitPodTelemetry(
+        curState,
+        didAutoAddHabit ? undefined : linkedHabit,
+        todayKey
+      );
+
+      const res = await joinMicroPodOnCloud({
+        userId: cloudUser.id,
+        displayName: curState.profile.name,
+        avatarUrl: curState.profile.avatarUrl,
+        podId: targetPod.id,
+        matchedHabitId: linkedHabit.id,
+        currentStreak: didAutoAddHabit ? 0 : telemetry.currentStreak,
+        todayStatus: didAutoAddHabit ? 'pending' : telemetry.todayStatus,
+        todayDateKey: todayKey,
+        completedAt: didAutoAddHabit ? undefined : telemetry.completedAt,
+        recentDays: didAutoAddHabit ? { [todayKey]: 'pending' } : telemetry.recentDays,
+      });
+
+      if (res.errorCode === 'POD_FULL') {
+        showToast(dict.podsFullError);
+        return { ok: false };
+      }
+      if (res.errorCode === 'POD_NOT_FOUND' || res.error) {
+        showToast(res.errorCode === 'POD_NOT_FOUND' ? dict.podsNotFoundError : res.error || dict.podsNotFoundError);
+        return { ok: false };
+      }
+
+      if (didAutoAddHabit) {
+        const pastKeys = collectPastSlotKeys([linkedHabit], getNowTimeStr());
+        const firedReminderKeys =
+          pastKeys.length > 0
+            ? mergeFiredReminderKeys(curState.firedReminderKeys, todayKey, pastKeys)
+            : curState.firedReminderKeys;
+        persist({
+          ...curState,
+          habits: [...curState.habits, linkedHabit],
+          firedReminderKeys,
+        });
+        await pushHabitToCloud(cloudUser.id, linkedHabit);
+      }
+
+      triggerHaptic('success');
+      showToast(
+        didAutoAddHabit
+          ? dict.podsAutoHabitJoinedToast(linkedHabit.name)
+          : dict.podsJoinedToast
+      );
+      await refreshPods();
+      return { ok: true, podId: targetPod.id };
+    },
+    [cloudUser?.id, persist, refreshPods, requestAccountPrompt, showToast, triggerHaptic]
+  );
+
+  const leavePod = useCallback(
+    async (podId: string) => {
+      if (!cloudUser?.id) return;
+      const dict = getDict(stateRef.current.settings.language);
+      const res = await leaveMicroPodOnCloud(cloudUser.id, podId);
+      if (res.error) {
+        showToast(res.error);
+        return;
+      }
+      triggerHaptic('light');
+      showToast(dict.podsLeftToast);
+      await refreshPods();
+    },
+    [cloudUser?.id, refreshPods, showToast, triggerHaptic]
+  );
+
+  const deletePod = useCallback(
+    async (podId: string): Promise<boolean> => {
+      if (!cloudUser?.id) return false;
+      const dict = getDict(stateRef.current.settings.language);
+      const res = await deletePodOnCloud(cloudUser.id, podId);
+      if (res.error) {
+        showToast(res.error);
+        return false;
+      }
+      triggerHaptic('light');
+      showToast(dict.podsDeletedToast);
+      setMyPods((prev) => prev.filter((p) => p.id !== podId));
+      await refreshPods();
+      return true;
+    },
+    [cloudUser?.id, refreshPods, showToast, triggerHaptic]
+  );
+
+  const cheerPodMember = useCallback(
+    async (
+      podId: string,
+      targetUserId: string,
+      targetName: string,
+      emoji: PodCheerEmoji
+    ) => {
+      if (!cloudUser?.id) return;
+      const dict = getDict(stateRef.current.settings.language);
+      const todayKey = getTodayKey();
+      const senderName =
+        stateRef.current.profile.name.trim() ||
+        stateRef.current.guestAccount?.userEmail?.split('@')[0] ||
+        'Teammate';
+      const res = await sendPodCheerOnCloud({
+        podId,
+        senderId: cloudUser.id,
+        senderName,
+        targetUserId,
+        emoji,
+        dateKey: todayKey,
+      });
+
+      if (res.alreadyCheered) {
+        showToast(dict.podsAlreadyCheered);
+        return;
+      }
+      if (res.error) {
+        showToast(res.error);
+        return;
+      }
+
+      triggerHaptic('success');
+      showToast(
+        emoji === '👋'
+          ? dict.podsNudgeSentToast(targetName)
+          : dict.podsCheerSentToast(targetName, emoji)
+      );
+      setMyPods((prev) =>
+        prev.map((pod) =>
+          pod.id !== podId
+            ? pod
+            : {
+                ...pod,
+                todayCheers: [
+                  ...pod.todayCheers,
+                  {
+                    id: `local_${Date.now()}`,
+                    podId,
+                    senderId: cloudUser.id,
+                    senderName,
+                    targetUserId,
+                    emoji,
+                    dateKey: todayKey,
+                    createdAt: new Date().toISOString(),
+                  },
+                ],
+              }
+        )
+      );
+    },
+    [cloudUser?.id, showToast, triggerHaptic]
+  );
+
+  const postPodNote = useCallback(
+    async (podId: string, content: string): Promise<boolean> => {
+      const dict = getDict(stateRef.current.settings.language);
+      if (!cloudUser?.id) {
+        requestAccountPrompt('community', true);
+        return false;
+      }
+      const trimmed = content.trim().slice(0, 200);
+      if (!trimmed) return false;
+
+      const todayKey = getTodayKey();
+      const targetPod = myPods.find((p) => p.id === podId);
+      const me = targetPod?.members.find((m) => m.userId === cloudUser.id);
+      const statusSnapshot: PodDayStatus = me?.todayStatus ?? 'pending';
+      const authorName =
+        stateRef.current.profile.name.trim() ||
+        stateRef.current.guestAccount?.userEmail?.split('@')[0] ||
+        'Teammate';
+
+      const res = await postPodNoteOnCloud({
+        podId,
+        userId: cloudUser.id,
+        authorName,
+        authorAvatarUrl: stateRef.current.profile.avatarUrl,
+        dateKey: todayKey,
+        statusSnapshot,
+        content: trimmed,
+      });
+
+      if (res.rateLimited) {
+        showToast(dict.podsJournalRateLimit);
+        return false;
+      }
+      if (res.error || !res.note) {
+        showToast(res.error || 'Could not post note');
+        return false;
+      }
+
+      triggerHaptic('light');
+      showToast(dict.podsJournalPostedToast);
+      setMyPods((prev) =>
+        prev.map((pod) =>
+          pod.id !== podId ? pod : { ...pod, notes: [res.note!, ...pod.notes] }
+        )
+      );
+      return true;
+    },
+    [cloudUser?.id, myPods, requestAccountPrompt, showToast, triggerHaptic]
+  );
+
+  const togglePodNoteCheer = useCallback(
+    async (podId: string, noteId: string) => {
+      if (!cloudUser?.id) {
+        requestAccountPrompt('community', true);
+        return;
+      }
+      const targetNote = myPods
+        .find((p) => p.id === podId)
+        ?.notes.find((n) => n.id === noteId);
+      if (!targetNote) return;
+      const currentlyCheered = targetNote.cheeredByMe;
+
+      triggerHaptic('light');
+      setMyPods((prev) =>
+        prev.map((pod) =>
+          pod.id !== podId
+            ? pod
+            : {
+                ...pod,
+                notes: pod.notes.map((n) =>
+                  n.id !== noteId
+                    ? n
+                    : {
+                        ...n,
+                        cheeredByMe: !currentlyCheered,
+                        cheerCount: Math.max(
+                          0,
+                          n.cheerCount + (currentlyCheered ? -1 : 1)
+                        ),
+                      }
+                ),
+              }
+        )
+      );
+
+      const res = await togglePodNoteCheerOnCloud(
+        noteId,
+        cloudUser.id,
+        currentlyCheered
+      );
+      if (res.error) {
+        setMyPods((prev) =>
+          prev.map((pod) =>
+            pod.id !== podId
+              ? pod
+              : {
+                  ...pod,
+                  notes: pod.notes.map((n) =>
+                    n.id !== noteId
+                      ? n
+                      : {
+                          ...n,
+                          cheeredByMe: currentlyCheered,
+                          cheerCount: targetNote.cheerCount,
+                        }
+                  ),
+                }
+          )
+        );
+        showToast(res.error);
+      }
+    },
+    [cloudUser?.id, myPods, requestAccountPrompt, showToast, triggerHaptic]
+  );
+
   const syncNowWithCloud = useCallback(async () => {
     if (!cloudUser?.id) return;
     await runCloudSyncForSession(
@@ -1794,6 +2432,22 @@ export const KoraProvider: React.FC<{ children: React.ReactNode }> = ({ children
       isSyncingCloud,
       cloudSyncChoice,
       resolveCloudSyncChoice,
+      communityBlueprints,
+      isLoadingBlueprints,
+      refreshCommunityBlueprints,
+      currentUserId: cloudUser?.id,
+      myPods,
+      openPods,
+      isLoadingPods,
+      refreshPods,
+      createPodForHabit,
+      previewPodForJoin,
+      joinPod,
+      leavePod,
+      deletePod,
+      cheerPodMember,
+      postPodNote,
+      togglePodNoteCheer,
       webPushStatus,
       syncNowWithCloud,
       signInGoogle,
@@ -1865,6 +2519,22 @@ export const KoraProvider: React.FC<{ children: React.ReactNode }> = ({ children
       isSyncingCloud,
       cloudSyncChoice,
       resolveCloudSyncChoice,
+      communityBlueprints,
+      isLoadingBlueprints,
+      refreshCommunityBlueprints,
+      cloudUser?.id,
+      myPods,
+      openPods,
+      isLoadingPods,
+      refreshPods,
+      createPodForHabit,
+      previewPodForJoin,
+      joinPod,
+      leavePod,
+      deletePod,
+      cheerPodMember,
+      postPodNote,
+      togglePodNoteCheer,
       webPushStatus,
       syncNowWithCloud,
       signInGoogle,
