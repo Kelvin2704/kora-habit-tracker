@@ -88,6 +88,8 @@ import {
 } from '../lib/cloudSync';
 import {
   disableWebPushForBrowser,
+  dispatchPodCheerWebPush,
+  dispatchPodNoteWebPush,
   enableWebPushForBrowser,
   getWebPushStatus,
   sendBackgroundPushTest,
@@ -2113,6 +2115,12 @@ export const KoraProvider: React.FC<{ children: React.ReactNode }> = ({ children
           ? dict.podsNudgeSentToast(targetName)
           : dict.podsCheerSentToast(targetName, emoji)
       );
+      void dispatchPodCheerWebPush({
+        podId,
+        targetUserId,
+        senderName,
+        emoji,
+      });
       setMyPods((prev) =>
         prev.map((pod) =>
           pod.id !== podId
@@ -2179,6 +2187,11 @@ export const KoraProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
       triggerHaptic('light');
       showToast(dict.podsJournalPostedToast);
+      void dispatchPodNoteWebPush({
+        podId,
+        senderName: authorName,
+        notePreview: trimmed,
+      });
       setMyPods((prev) =>
         prev.map((pod) =>
           pod.id !== podId ? pod : { ...pod, notes: [res.note!, ...pod.notes] }

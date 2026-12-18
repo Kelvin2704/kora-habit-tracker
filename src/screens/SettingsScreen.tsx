@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   Modal,
   Platform,
@@ -21,12 +21,18 @@ import {
   Layers,
   RotateCcw,
   Send,
+  Smartphone,
   Sun,
   Trash2,
   Upload,
   Vibrate,
   X,
 } from 'lucide-react-native';
+import {
+  getPwaInstallSnapshot,
+  subscribePwaInstall,
+  triggerPwaInstallPrompt,
+} from '../lib/pwa';
 import { KoraSwitch } from '../components/KoraSwitch';
 import { SegmentedControl } from '../components/SegmentedControl';
 import { getDict } from '../i18n/translations';
@@ -82,6 +88,26 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({ onBack }) => {
   const [backupTab, setBackupTab] = useState<'export' | 'import'>('export');
   const [importPayload, setImportPayload] = useState('');
   const [clearModalOpen, setClearModalOpen] = useState(false);
+  const [pwaState, setPwaState] = useState(() => getPwaInstallSnapshot());
+
+  useEffect(() => {
+    if (Platform.OS !== 'web') return;
+    setPwaState(getPwaInstallSnapshot());
+    return subscribePwaInstall(() => setPwaState(getPwaInstallSnapshot()));
+  }, []);
+
+  const handleInstallPwa = async () => {
+    if (pwaState.isStandalone) return;
+    if (pwaState.canPromptInstall) {
+      await triggerPwaInstallPrompt();
+      return;
+    }
+    showToast(
+      pwaState.isIosSafari
+        ? dict.pwaIosHintToast
+        : dict.pwaBrowserMenuHintToast
+    );
+  };
 
   const exportJsonText = useMemo(
     () => (backupModalOpen ? exportBackupJson() : ''),
@@ -523,6 +549,57 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({ onBack }) => {
           glassCard,
         ]}
       >
+        {/* Install as App (PWA) on Web */}
+        {Platform.OS === 'web' && (
+          <>
+            <Pressable
+              disabled={pwaState.isStandalone}
+              onPress={() => {
+                void handleInstallPwa();
+              }}
+              style={({ pressed }) => [
+                styles.rowInline,
+                WEB_EASE_TRANSITION,
+                WEB_OUTLINE_NONE,
+                pressed && !pwaState.isStandalone && { backgroundColor: theme.surfaceSubtle },
+              ]}
+            >
+              <View style={[styles.iconBox, { backgroundColor: iconBoxBg }]}>
+                <Smartphone size={16} color={theme.brand} strokeWidth={2.1} />
+              </View>
+              <View style={styles.rowTextWrap}>
+                <Text style={[styles.rowTitle, { color: theme.textPrimary }]}>
+                  {dict.pwaInstallTitle}
+                </Text>
+                <Text style={[styles.rowSub, { color: theme.textSecondary }]}>
+                  {pwaState.isStandalone
+                    ? dict.pwaInstallInstalledSub
+                    : pwaState.isIosSafari
+                    ? dict.pwaInstallIosSub
+                    : dict.pwaInstallSub}
+                </Text>
+              </View>
+              {pwaState.isStandalone ? (
+                <View style={[BADGE_XS, { backgroundColor: theme.mintSoft }]}>
+                  <Text style={[BADGE_XS_TEXT, { color: theme.mint }]}>
+                    {dict.pwaInstalledBadge}
+                  </Text>
+                </View>
+              ) : (
+                <View style={[BADGE_XS, getOutlinedBrandStyle(theme)]}>
+                  <Text style={[BADGE_XS_TEXT, { color: theme.brand }]}>
+                    {dict.pwaInstallBtn}
+                  </Text>
+                </View>
+              )}
+            </Pressable>
+
+            <View
+              style={[styles.rowDivider, { backgroundColor: theme.lineMuted }]}
+            />
+          </>
+        )}
+
         {/* Export Backup */}
         <Pressable
           onPress={() => openBackupModal('export')}

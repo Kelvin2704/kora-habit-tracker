@@ -26,6 +26,7 @@ import {
 } from 'lucide-react-native';
 
 import { KoraProvider, useKora } from './src/store/useKoraStore';
+import { initPwaInstallListener } from './src/lib/pwa';
 import { FONTS, getGlassCardStyle, WEB_EASE_TRANSITION } from './src/theme/tokens';
 import { getDict } from './src/i18n/translations';
 import { CommunityBlueprint, Habit, TabKey } from './src/types/habit';
@@ -96,6 +97,45 @@ const KoraShell: React.FC = () => {
 
   const { width: windowWidth } = useWindowDimensions();
   const isWideAuth = tab === 'account' && accountView === 'auth' && windowWidth >= 760;
+
+  useEffect(() => {
+    if (Platform.OS !== 'web' || typeof document === 'undefined') return;
+    initPwaInstallListener();
+
+    const ensureTag = (
+      selector: string,
+      create: () => HTMLElement
+    ) => {
+      if (!document.head.querySelector(selector)) {
+        document.head.appendChild(create());
+      }
+    };
+
+    ensureTag('link[rel="manifest"]', () => {
+      const link = document.createElement('link');
+      link.rel = 'manifest';
+      link.href = '/manifest.json';
+      return link;
+    });
+    ensureTag('link[rel="apple-touch-icon"]', () => {
+      const link = document.createElement('link');
+      link.rel = 'apple-touch-icon';
+      link.href = '/icons/apple-touch-icon.png';
+      return link;
+    });
+    ensureTag('meta[name="theme-color"]', () => {
+      const meta = document.createElement('meta');
+      meta.name = 'theme-color';
+      meta.content = '#0F766E';
+      return meta;
+    });
+    ensureTag('meta[name="apple-mobile-web-app-capable"]', () => {
+      const meta = document.createElement('meta');
+      meta.name = 'apple-mobile-web-app-capable';
+      meta.content = 'yes';
+      return meta;
+    });
+  }, []);
 
   if (!hydrated) {
     return (

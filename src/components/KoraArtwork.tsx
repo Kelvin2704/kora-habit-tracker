@@ -218,6 +218,19 @@ export const AuthVisualBanner: React.FC<AuthVisualBannerProps> = ({
         <Text style={styles.authSub}>{subtitle}</Text>
       </View>
 
+      <View
+        style={[
+          styles.authIllustrationFrame,
+          compact && styles.authIllustrationFrameCompact,
+        ]}
+      >
+        <Image
+          source={require('../../assets/illustrations/kora-morning.jpg')}
+          style={styles.authIllustrationImg}
+          resizeMode="cover"
+        />
+      </View>
+
       {!compact && (
         <View style={styles.authStepsRow}>
           {steps.map((label, idx) => (
@@ -365,6 +378,23 @@ const styles = StyleSheet.create({
   },
   authCopyBlock: {
     gap: 6,
+  },
+  authIllustrationFrame: {
+    width: '100%',
+    height: 150,
+    borderRadius: 18,
+    overflow: 'hidden',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.28)',
+    backgroundColor: '#FAF7F2',
+  },
+  authIllustrationFrameCompact: {
+    height: 112,
+    borderRadius: 14,
+  },
+  authIllustrationImg: {
+    width: '100%',
+    height: '100%',
   },
   authHeadline: {
     color: '#FFFFFF',

@@ -164,6 +164,170 @@ Deno.serve(async (req: Request) => {
       });
     }
 
+    // 1b. Pod Cheer / Note Background Web Push (authenticated pod members only)
+    if (body?.mode === "pod_cheer" || body?.mode === "pod_note") {
+      const authHeader = req.headers.get("authorization") ?? "";
+      const bearer = authHeader.replace(/^Bearer\s+/i, "").trim();
+      if (!bearer || bearer.split(".").length !== 3) {
+        return new Response(JSON.stringify({ error: "Unauthorized" }), {
+          status: 401,
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+
+      const { data: callerData } = await supabaseAdmin.auth.getUser(bearer);
+      const senderId = callerData?.user?.id;
+      const podId = typeof body.podId === "string" ? body.podId.trim() : "";
+      if (!senderId || !podId) {
+        return new Response(JSON.stringify({ error: "Missing podId or auth" }), {
+          status: 400,
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+
+      const { data: podMembers } = await supabaseAdmin
+        .from("kora_pod_members")
+        .select("user_id, display_name")
+        .eq("pod_id", podId);
+
+      const membersList = (podMembers ?? []) as Array<{
+        user_id: string;
+        display_name: string | null;
+      }>;
+      const senderMember = membersList.find((m) => m.user_id === senderId);
+      if (!senderMember) {
+        return new Response(JSON.stringify({ error: "Forbidden" }), {
+          status: 403,
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+
+      const { data: podInfo } = await supabaseAdmin
+        .from("kora_pods")
+        .select("title, habit_name")
+        .eq("id", podId)
+        .maybeSingle();
+      const podTitle =
+        (podInfo as { title?: string | null; habit_name?: string | null } | null)
+          ?.title?.trim() ||
+        (podInfo as { habit_name?: string | null } | null)?.habit_name?.trim() ||
+        "Kora Pod";
+      const senderName =
+        (typeof body.senderName === "string" && body.senderName.trim()) ||
+        senderMember.display_name?.trim() ||
+        "Teammate";
+
+      let recipientIds: string[] = [];
+      if (body.mode === "pod_cheer") {
+        const targetUserId =
+          typeof body.targetUserId === "string" ? body.targetUserId.trim() : "";
+        if (!targetUserId || !membersList.some((m) => m.user_id === targetUserId)) {
+          return new Response(JSON.stringify({ ok: true, sentCount: 0 }), {
+            status: 200,
+            headers: { ...corsHeaders, "Content-Type": "application/json" },
+          });
+        }
+        recipientIds = [targetUserId];
+      } else {
+        recipientIds = membersList
+          .filter((m) => m.user_id !== senderId)
+          .map((m) => m.user_id);
+      }
+
+      if (recipientIds.length === 0) {
+        return new Response(JSON.stringify({ ok: true, sentCount: 0 }), {
+          status: 200,
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+
+      const { data: targetSubs } = await supabaseAdmin
+        .from("kora_push_subscriptions")
+        .select("endpoint, p256dh, auth, display_name, language")
+        .in("user_id", recipientIds)
+        .eq("notifications_enabled", true);
+
+      let podSent = 0;
+      const emoji = typeof body.emoji === "string" ? body.emoji : "👏";
+      const notePreview =
+        typeof body.notePreview === "string"
+          ? body.notePreview.trim().slice(0, 110)
+          : "";
+
+      for (const s of (targetSubs ?? []) as Array<{
+        endpoint: string;
+        p256dh: string;
+        auth: string;
+        display_name: string | null;
+        language: string | null;
+      }>) {
+        const isEn = s.language === "en";
+        const targetName = s.display_name?.trim() ?? "";
+        let title = "";
+        let msgBody = "";
+
+        if (body.mode === "pod_cheer") {
+          if (emoji === "👋") {
+            title = isEn
+              ? `${senderName} nudged you in "${podTitle}"`
+              : `${senderName} vừa nhắc nhẹ bạn trong "${podTitle}"`;
+            msgBody = isEn
+              ? targetName
+                ? `Hey ${targetName}, your pod is cheering you on for today's check-in!`
+                : `Your pod is rooting for your check-in today!`
+              : targetName
+              ? `${targetName} ơi, đồng đội đang chờ bạn giữ trọn nhịp hôm nay nhé!`
+              : `Đồng đội đang chờ bạn check-in một bước nhỏ hôm nay đó!`;
+          } else {
+            title = isEn
+              ? `${senderName} sent ${emoji} cheer in "${podTitle}"`
+              : `${senderName} vừa gửi ${emoji} cổ vũ trong "${podTitle}"`;
+            msgBody = isEn
+              ? `Keep shining${targetName ? `, ${targetName}` : ""} — your consistency inspires the pod!`
+              : `Giữ nhịp đều nhé${targetName ? ` ${targetName}` : ""} — sự kỷ luật của bạn truyền cảm hứng cho cả nhóm!`;
+          }
+        } else {
+          title = isEn
+            ? `${senderName} shared an update in "${podTitle}"`
+            : `${senderName} vừa chia sẻ trong "${podTitle}"`;
+          msgBody =
+            notePreview ||
+            (isEn
+              ? "Open Kora to see your teammate's check-in note."
+              : "Mở Kora để xem chia sẻ mới nhất từ đồng đội.");
+        }
+
+        try {
+          await webpush.sendNotification(
+            { endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } },
+            JSON.stringify({
+              title,
+              body: msgBody,
+              url: "/",
+              tag: `kora-${body.mode}-${podId}`,
+            })
+          );
+          podSent += 1;
+        } catch (pushErr: unknown) {
+          const statusCode =
+            typeof pushErr === "object" && pushErr !== null && "statusCode" in pushErr
+              ? Number((pushErr as { statusCode?: number }).statusCode)
+              : 0;
+          if (statusCode === 404 || statusCode === 410) {
+            await supabaseAdmin
+              .from("kora_push_subscriptions")
+              .delete()
+              .eq("endpoint", s.endpoint);
+          }
+        }
+      }
+
+      return new Response(JSON.stringify({ ok: true, sentCount: podSent }), {
+        status: 200,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
     // 2. Scheduled Cron Dispatch
     const authHeader = req.headers.get("authorization") ?? "";
     const cronSecret = Deno.env.get("CRON_SECRET") ?? "";

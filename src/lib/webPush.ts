@@ -290,3 +290,69 @@ export async function sendBackgroundPushTest(state: AppState): Promise<{ ok: boo
   }
   return { ok: true };
 }
+
+export async function dispatchPodCheerWebPush(params: {
+  podId: string;
+  targetUserId: string;
+  senderName: string;
+  emoji: '👏' | '🔥' | '👋';
+}): Promise<void> {
+  if (Platform.OS !== 'web') return;
+  const baseUrl = getSupabaseFunctionsBaseUrl();
+  const publicKey = getSupabasePublicKey();
+  if (!baseUrl || !publicKey || !supabase) return;
+
+  try {
+    const session = (await supabase.auth.getSession()).data.session;
+    if (!session?.access_token) return;
+    await fetch(`${baseUrl}/push-dispatch`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        apikey: publicKey,
+        Authorization: `Bearer ${session.access_token}`,
+      },
+      body: JSON.stringify({
+        mode: 'pod_cheer',
+        podId: params.podId,
+        targetUserId: params.targetUserId,
+        senderName: params.senderName,
+        emoji: params.emoji,
+      }),
+    });
+  } catch {
+    // non-blocking background push
+  }
+}
+
+export async function dispatchPodNoteWebPush(params: {
+  podId: string;
+  senderName: string;
+  notePreview: string;
+}): Promise<void> {
+  if (Platform.OS !== 'web') return;
+  const baseUrl = getSupabaseFunctionsBaseUrl();
+  const publicKey = getSupabasePublicKey();
+  if (!baseUrl || !publicKey || !supabase) return;
+
+  try {
+    const session = (await supabase.auth.getSession()).data.session;
+    if (!session?.access_token) return;
+    await fetch(`${baseUrl}/push-dispatch`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        apikey: publicKey,
+        Authorization: `Bearer ${session.access_token}`,
+      },
+      body: JSON.stringify({
+        mode: 'pod_note',
+        podId: params.podId,
+        senderName: params.senderName,
+        notePreview: params.notePreview,
+      }),
+    });
+  } catch {
+    // non-blocking background push
+  }
+}
