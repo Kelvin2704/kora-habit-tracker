@@ -59,6 +59,7 @@ import {
   pushLogToCloud,
   pushProfileSettingsToCloud,
   signInWithEmailPassword,
+  signInWithGoogleIdToken,
   signInWithGoogleOAuth,
   signOutSupabase,
   signUpWithEmailPassword,
@@ -143,10 +144,12 @@ interface KoraContextValue {
   webPushStatus: WebPushStateStatus;
   syncNowWithCloud: () => Promise<void>;
   signInGoogle: () => Promise<{ error?: string }>;
+  signInGoogleToken: (token: string, nonce?: string) => Promise<{ error?: string }>;
   signInEmail: (email: string, password: string) => Promise<{ error?: string }>;
   signUpEmail: (
     email: string,
-    password: string
+    password: string,
+    displayName?: string
   ) => Promise<{ needsConfirmation?: boolean; error?: string }>;
   signOutAccount: () => Promise<void>;
   enableBackgroundPush: () => Promise<void>;
@@ -1558,6 +1561,15 @@ export const KoraProvider: React.FC<{ children: React.ReactNode }> = ({ children
     return await signInWithGoogleOAuth();
   }, []);
 
+  const signInGoogleToken = useCallback(
+    async (token: string, nonce?: string) => {
+      const res = await signInWithGoogleIdToken(token, nonce);
+      if (res.error) return { error: res.error };
+      return {};
+    },
+    []
+  );
+
   const signInEmail = useCallback(
     async (email: string, password: string) => {
       const res = await signInWithEmailPassword(email, password);
@@ -1568,16 +1580,20 @@ export const KoraProvider: React.FC<{ children: React.ReactNode }> = ({ children
   );
 
   const signUpEmail = useCallback(
-    async (email: string, password: string) => {
-      const res = await signUpWithEmailPassword(
-        email,
-        password,
-        stateRef.current.profile.name
-      );
+    async (email: string, password: string, displayName?: string) => {
+      const resolvedName =
+        displayName !== undefined ? displayName.trim() : stateRef.current.profile.name;
+      if (resolvedName && resolvedName !== stateRef.current.profile.name) {
+        persist({
+          ...stateRef.current,
+          profile: { ...stateRef.current.profile, name: resolvedName },
+        });
+      }
+      const res = await signUpWithEmailPassword(email, password, resolvedName);
       if (res.error) return { error: res.error };
       return { needsConfirmation: res.needsConfirmation };
     },
-    []
+    [persist]
   );
 
   const signOutAccount = useCallback(async () => {
@@ -1710,6 +1726,7 @@ export const KoraProvider: React.FC<{ children: React.ReactNode }> = ({ children
       webPushStatus,
       syncNowWithCloud,
       signInGoogle,
+      signInGoogleToken,
       signInEmail,
       signUpEmail,
       signOutAccount,
@@ -1778,6 +1795,7 @@ export const KoraProvider: React.FC<{ children: React.ReactNode }> = ({ children
       webPushStatus,
       syncNowWithCloud,
       signInGoogle,
+      signInGoogleToken,
       signInEmail,
       signUpEmail,
       signOutAccount,

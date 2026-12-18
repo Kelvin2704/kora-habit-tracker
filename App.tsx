@@ -36,6 +36,7 @@ import { TodayScreen } from './src/screens/TodayScreen';
 import { HabitsScreen } from './src/screens/HabitsScreen';
 import { InsightsScreen } from './src/screens/InsightsScreen';
 import { AccountScreen } from './src/screens/AccountScreen';
+import { AuthScreen } from './src/screens/AuthScreen';
 import { SettingsScreen } from './src/screens/SettingsScreen';
 import { HabitDetailModal } from './src/components/HabitDetailModal';
 import { DayDetailModal } from './src/components/DayDetailModal';
@@ -66,7 +67,7 @@ const KoraShell: React.FC = () => {
   const glassCard = getGlassCardStyle(theme);
 
   const [tab, setTab] = useState<TabKey>('today');
-  const [accountView, setAccountView] = useState<'profile' | 'settings'>('profile');
+  const [accountView, setAccountView] = useState<'profile' | 'settings' | 'auth'>('profile');
   const [detailHabitId, setDetailHabitId] = useState<string | null>(null);
   const [dayDetailKey, setDayDetailKey] = useState<string | null>(null);
   const [editorOpen, setEditorOpen] = useState(false);
@@ -308,8 +309,13 @@ const KoraShell: React.FC = () => {
           {tab === 'account' &&
             (accountView === 'settings' ? (
               <SettingsScreen onBack={() => setAccountView('profile')} />
+            ) : accountView === 'auth' ? (
+              <AuthScreen onBack={() => setAccountView('profile')} />
             ) : (
-              <AccountScreen onOpenSettings={() => setAccountView('settings')} />
+              <AccountScreen
+                onOpenSettings={() => setAccountView('settings')}
+                onOpenAuth={() => setAccountView('auth')}
+              />
             ))}
         </View>
 
@@ -543,7 +549,12 @@ const KoraShell: React.FC = () => {
           onClose={() => setNotifOpen(false)}
         />
 
-        <AccountPromptModal />
+        <AccountPromptModal
+          onOpenAuth={() => {
+            setTab('account');
+            setAccountView('auth');
+          }}
+        />
 
         <CelebrationOverlay />
 

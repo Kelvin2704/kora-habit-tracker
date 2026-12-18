@@ -9,9 +9,9 @@ import {
 } from 'react-native';
 import {
   ChevronRight,
-  Cloud,
   Flame,
   ListChecks,
+  LogIn,
   LogOut,
   RefreshCw,
   Settings,
@@ -32,12 +32,14 @@ import { FocusGoal } from '../types/habit';
 
 interface AccountScreenProps {
   onOpenSettings: () => void;
+  onOpenAuth: () => void;
 }
 
 const FOCUS_GOALS: FocusGoal[] = ['health', 'focus', 'mindfulness', 'balance'];
 
 export const AccountScreen: React.FC<AccountScreenProps> = ({
   onOpenSettings,
+  onOpenAuth,
 }) => {
   const {
     state,
@@ -47,7 +49,6 @@ export const AccountScreen: React.FC<AccountScreenProps> = ({
     guestHabitLimit,
     isSyncingCloud,
     getOverallStreak,
-    requestAccountPrompt,
     syncNowWithCloud,
     signOutAccount,
     updateProfile,
@@ -190,10 +191,10 @@ export const AccountScreen: React.FC<AccountScreenProps> = ({
                 { color: theme.textSecondary, flex: 1 },
               ]}
             >
-              {dict.promptMilestoneHabitsBody}
+              {dict.guestAccountPromptBody}
             </Text>
             <Pressable
-              onPress={() => requestAccountPrompt('milestone_3_habits', true)}
+              onPress={onOpenAuth}
               style={({ pressed }) => [
                 BADGE_XS,
                 WEB_EASE_TRANSITION,
@@ -204,7 +205,7 @@ export const AccountScreen: React.FC<AccountScreenProps> = ({
                 },
               ]}
             >
-              <Cloud size={12} color={theme.brand} strokeWidth={2.2} />
+              <LogIn size={12} color={theme.brand} strokeWidth={2.2} />
               <Text style={[BADGE_XS_TEXT, { color: theme.brand }]}>
                 {dict.guestSyncCta}
               </Text>

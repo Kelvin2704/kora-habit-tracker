@@ -140,6 +140,23 @@ export async function signInWithGoogleOAuth(): Promise<{ error?: string }> {
   return error ? { error: error.message } : {};
 }
 
+export async function signInWithGoogleIdToken(
+  token: string,
+  nonce?: string
+): Promise<{ userId?: string; email?: string; error?: string }> {
+  if (!supabase) return { error: 'Supabase not configured' };
+  const { data, error } = await supabase.auth.signInWithIdToken({
+    provider: 'google',
+    token,
+    nonce,
+  });
+  if (error) return { error: error.message };
+  return {
+    userId: data.user?.id,
+    email: data.user?.email ?? undefined,
+  };
+}
+
 export async function signInWithEmailPassword(
   email: string,
   password: string

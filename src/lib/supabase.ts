@@ -11,6 +11,9 @@ const supabaseKey =
 export const VAPID_PUBLIC_KEY =
   process.env.EXPO_PUBLIC_VAPID_PUBLIC_KEY?.trim() ?? '';
 
+export const GOOGLE_CLIENT_ID =
+  process.env.EXPO_PUBLIC_GOOGLE_CLIENT_ID?.trim() ?? '';
+
 export const isSupabaseConfigured = Boolean(supabaseUrl && supabaseKey);
 
 const memoryStorage = {
