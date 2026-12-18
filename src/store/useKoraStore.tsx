@@ -54,6 +54,7 @@ import {
 import { buildHabitsCalendarIcs } from '../utils/calendarExport';
 import { supabase } from '../lib/supabase';
 import {
+  CloudSyncMode,
   deleteHabitFromCloud,
   pushHabitToCloud,
   pushLogToCloud,
@@ -80,6 +81,16 @@ export interface OnboardingPayload {
   reminderTime: string;
   language: Language;
   selectedTemplates: HabitTemplate[];
+}
+
+export interface CloudSyncChoiceState {
+  userId: string;
+  email?: string;
+  fallbackName?: string;
+  fallbackAvatarUrl?: string;
+  remoteDisplayName: string;
+  remoteHabitCount: number;
+  guestHabitCount: number;
 }
 
 interface KoraContextValue {
@@ -143,6 +154,8 @@ interface KoraContextValue {
   exportCalendarIcs: () => void;
   clearAllData: () => void;
   isSyncingCloud: boolean;
+  cloudSyncChoice: CloudSyncChoiceState | null;
+  resolveCloudSyncChoice: (choice: 'cloud_only' | 'merge_guest') => Promise<void>;
   webPushStatus: WebPushStateStatus;
   syncNowWithCloud: () => Promise<void>;
   signInGoogle: () => Promise<{ error?: string }>;
@@ -301,6 +314,8 @@ export const KoraProvider: React.FC<{ children: React.ReactNode }> = ({ children
     avatarUrl?: string;
   } | null>(null);
   const [isSyncingCloud, setIsSyncingCloud] = useState(false);
+  const [cloudSyncChoice, setCloudSyncChoice] =
+    useState<CloudSyncChoiceState | null>(null);
   const [webPushStatus, setWebPushStatus] = useState<WebPushStateStatus>('unsupported');
   const lastSyncedUserIdRef = useRef<string | null>(null);
   const [quickCompletion, setQuickCompletion] = useState<{
@@ -1440,7 +1455,8 @@ export const KoraProvider: React.FC<{ children: React.ReactNode }> = ({ children
       email: string | undefined,
       fallbackName: string | undefined,
       fallbackAvatarUrl: string | undefined,
-      showSuccessToast: boolean
+      showSuccessToast: boolean,
+      mode: CloudSyncMode = 'auto'
     ) => {
       setIsSyncingCloud(true);
       try {
@@ -1449,8 +1465,23 @@ export const KoraProvider: React.FC<{ children: React.ReactNode }> = ({ children
           email,
           stateRef.current,
           fallbackName,
-          fallbackAvatarUrl
+          fallbackAvatarUrl,
+          mode
         );
+        if (res.kind === 'needs_choice') {
+          setCloudSyncChoice({
+            userId,
+            email,
+            fallbackName,
+            fallbackAvatarUrl,
+            remoteDisplayName: res.remoteDisplayName,
+            remoteHabitCount: res.remoteHabitCount,
+            guestHabitCount: res.guestHabitCount,
+          });
+          setAccountPromptTrigger(null);
+          return;
+        }
+        setCloudSyncChoice(null);
         if (res.error) {
           if (showSuccessToast) showToast(res.error);
           return;
@@ -1471,6 +1502,22 @@ export const KoraProvider: React.FC<{ children: React.ReactNode }> = ({ children
       }
     },
     [persist, showToast]
+  );
+
+  const resolveCloudSyncChoice = useCallback(
+    async (choice: 'cloud_only' | 'merge_guest') => {
+      if (!cloudSyncChoice) return;
+      const pending = cloudSyncChoice;
+      await runCloudSyncForSession(
+        pending.userId,
+        pending.email,
+        pending.fallbackName,
+        pending.fallbackAvatarUrl,
+        true,
+        choice
+      );
+    },
+    [cloudSyncChoice, runCloudSyncForSession]
   );
 
   useEffect(() => {
@@ -1528,9 +1575,9 @@ export const KoraProvider: React.FC<{ children: React.ReactNode }> = ({ children
     };
   }, [hydrated, runCloudSyncForSession]);
 
-  // Debounced sync of settings/profile while signed in
+  // Debounced sync of settings/profile while signed in (and not awaiting merge choice)
   useEffect(() => {
-    if (!hydrated || !cloudUser?.id) return;
+    if (!hydrated || !cloudUser?.id || cloudSyncChoice) return;
     const timer = setTimeout(() => {
       pushProfileSettingsToCloud(cloudUser.id, stateRef.current);
     }, 600);
@@ -1538,6 +1585,7 @@ export const KoraProvider: React.FC<{ children: React.ReactNode }> = ({ children
   }, [
     hydrated,
     cloudUser?.id,
+    cloudSyncChoice,
     state.settings.themeMode,
     state.settings.liquidGlass,
     state.settings.hapticsEnabled,
@@ -1619,42 +1667,18 @@ export const KoraProvider: React.FC<{ children: React.ReactNode }> = ({ children
   );
 
   const signOutAccount = useCallback(async () => {
-    const dict = getDict(stateRef.current.settings.language);
+    const currentSettings = stateRef.current.settings;
+    const dict = getDict(currentSettings.language);
     await signOutSupabase();
     lastSyncedUserIdRef.current = null;
     setCloudUser(null);
-    // Drop habits synced from the signed-out cloud session so signing into another account starts clean
-    const remainingLocalHabits = stateRef.current.habits.filter(
-      (h) => h.syncStatus !== 'synced'
-    );
-    const remainingIds = new Set(remainingLocalHabits.map((h) => h.id));
-    const prunedLogs = Object.fromEntries(
-      Object.entries(stateRef.current.logs)
-        .map(([dateKey, dayMap]) => [
-          dateKey,
-          Object.fromEntries(
-            Object.entries(dayMap).filter(([habitId]) => remainingIds.has(habitId))
-          ),
-        ])
-        .filter(([, dayMap]) => Object.keys(dayMap).length > 0)
-    );
-    persist({
-      ...stateRef.current,
-      profile: {
-        ...stateRef.current.profile,
-        avatarUrl: undefined,
-        bio: '',
-      },
-      habits: remainingLocalHabits,
-      logs: prunedLogs,
-      guestAccount: {
-        ...(stateRef.current.guestAccount ?? {}),
-        isSignedIn: false,
-        userId: undefined,
-        userEmail: undefined,
-        avatarUrl: undefined,
-      },
-    });
+    setCloudSyncChoice(null);
+    // Constraint A: Signing out resets to a clean Guest state so Google profile/habits never leak back to Guest
+    const cleanGuest = createInitialAppState();
+    cleanGuest.settings = { ...currentSettings };
+    cleanGuest.profile.onboardingCompleted = true;
+    persist(cleanGuest);
+    setSelectedDateKey(getTodayKey());
     triggerHaptic('light');
     showToast(dict.toastCloudSignedOut);
   }, [persist, showToast, triggerHaptic]);
@@ -1768,6 +1792,8 @@ export const KoraProvider: React.FC<{ children: React.ReactNode }> = ({ children
       exportCalendarIcs,
       clearAllData,
       isSyncingCloud,
+      cloudSyncChoice,
+      resolveCloudSyncChoice,
       webPushStatus,
       syncNowWithCloud,
       signInGoogle,
@@ -1837,6 +1863,8 @@ export const KoraProvider: React.FC<{ children: React.ReactNode }> = ({ children
       exportCalendarIcs,
       clearAllData,
       isSyncingCloud,
+      cloudSyncChoice,
+      resolveCloudSyncChoice,
       webPushStatus,
       syncNowWithCloud,
       signInGoogle,

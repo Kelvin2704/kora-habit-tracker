@@ -370,7 +370,7 @@ export const I18N = {
     authScreenSubSignUp: 'Start fresh or carry over every habit and streak you built on this device.',
     authNamePlaceholder: 'Your display name (optional)...',
     authOrDivider: 'or',
-    authLocalKeepNote: 'Your current habits and check-in history on this device will automatically merge into your account.',
+    authLocalKeepNote: 'New accounts carry over your current guest habits. Existing accounts let you load your cloud data cleanly or merge without duplicates.',
     authOrEmailToggle: 'Or sign in / create account with Email',
     authSignInTab: 'Sign In',
     authSignUpTab: 'Sign Up',
@@ -388,7 +388,16 @@ export const I18N = {
       userName.trim()
         ? `Backed up ${count} habits & your progress safely to the cloud, ${userName.trim()}!`
         : `Successfully synced ${count} habits and progress to the cloud!`,
-    toastCloudSignedOut: 'Signed out — local data stays safe on this device',
+    toastCloudSignedOut: 'Signed out — returned to a clean Guest session on this device',
+    syncChoiceTitle: 'Account already has cloud data',
+    syncChoiceBody: (remoteName: string, remoteCount: number, guestCount: number) =>
+      `${remoteName ? `"${remoteName}"` : 'This account'} already has ${remoteCount} habit${remoteCount === 1 ? '' : 's'} saved on the cloud, and you also have ${guestCount} guest habit${guestCount === 1 ? '' : 's'} on this device.`,
+    syncChoiceUseCloudBtn: (remoteCount: number) =>
+      `Load cloud account only (${remoteCount} habits)`,
+    syncChoiceUseCloudSub: 'Recommended — keeps your account clean with no duplicates or old drafts',
+    syncChoiceMergeBtn: (guestCount: number) =>
+      `Merge ${guestCount} guest habit${guestCount === 1 ? '' : 's'} in`,
+    syncChoiceMergeSub: 'Automatically skips duplicate habit names or templates',
     webPushTitle: 'Background Web Push',
     webPushSubActive: 'Active — reminds you on time even when the tab is closed',
     webPushSubReady: 'Turn on to receive timed reminders even when you close Kora',
@@ -905,7 +914,7 @@ export const I18N = {
     authScreenSubSignUp: 'Tạo tài khoản mới — toàn bộ thói quen đang tập trên máy sẽ được giữ nguyên vẹn.',
     authNamePlaceholder: 'Tên hiển thị của bạn (tùy chọn)...',
     authOrDivider: 'hoặc',
-    authLocalKeepNote: 'Mọi thói quen và lịch sử check-in hiện có trên thiết bị này sẽ tự động được gộp vào tài khoản khi đăng nhập.',
+    authLocalKeepNote: 'Tài khoản mới sẽ giữ thói quen Khách hiện có. Tài khoản đã tồn tại cho phép tải sạch dữ liệu Cloud hoặc gộp thêm không trùng lặp.',
     authOrEmailToggle: 'Hoặc dùng Email & mật khẩu',
     authSignInTab: 'Đăng nhập',
     authSignUpTab: 'Đăng ký',
@@ -923,7 +932,16 @@ export const I18N = {
       userName.trim()
         ? `${userName.trim()} ơi, đã sao lưu ${count} thói quen & toàn bộ tiến độ lên Cloud an toàn rồi!`
         : `Đã đồng bộ thành công ${count} thói quen và lịch sử lên Cloud!`,
-    toastCloudSignedOut: 'Đã đăng xuất — dữ liệu trên máy vẫn được giữ nguyên vẹn',
+    toastCloudSignedOut: 'Đã đăng xuất — đã chuyển về chế độ Khách trống trên thiết bị này',
+    syncChoiceTitle: 'Tài khoản này đã có dữ liệu trên Cloud',
+    syncChoiceBody: (remoteName: string, remoteCount: number, guestCount: number) =>
+      `${remoteName ? `Tài khoản "${remoteName}"` : 'Tài khoản này'} hiện đang có ${remoteCount} thói quen trên Cloud, trong khi trên máy cũng có ${guestCount} thói quen ở chế độ Khách.`,
+    syncChoiceUseCloudBtn: (remoteCount: number) =>
+      `Chỉ tải dữ liệu Cloud (${remoteCount} thói quen)`,
+    syncChoiceUseCloudSub: 'Khuyên dùng — giữ tài khoản sạch, không bị lặp hay lẫn thói quen nháp',
+    syncChoiceMergeBtn: (guestCount: number) =>
+      `Gộp thêm ${guestCount} thói quen Khách vào`,
+    syncChoiceMergeSub: 'Tự động bỏ qua các thói quen bị trùng tên hoặc trùng mẫu',
     webPushTitle: 'Thông báo nền khi đóng web',
     webPushSubActive: 'Đang bật — vẫn nhắc bạn đúng giờ kể cả khi đóng trình duyệt',
     webPushSubReady: 'Bật để Kora nhắc đúng giờ kể cả khi bạn đã tắt tab web',

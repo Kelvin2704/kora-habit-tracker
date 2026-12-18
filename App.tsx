@@ -46,6 +46,7 @@ import { HabitQuickActionsModal } from './src/components/HabitQuickActionsModal'
 import { CareModalMode, HabitCareModal } from './src/components/HabitCareModal';
 import { NotificationsModal } from './src/components/NotificationsModal';
 import { AccountPromptModal } from './src/components/AccountPromptModal';
+import { CloudSyncChoiceModal } from './src/components/CloudSyncChoiceModal';
 import { CelebrationOverlay } from './src/components/CelebrationOverlay';
 
 const KoraShell: React.FC = () => {
@@ -538,6 +539,8 @@ const KoraShell: React.FC = () => {
             setAccountView('auth');
           }}
         />
+
+        <CloudSyncChoiceModal />
 
         <CelebrationOverlay />
 

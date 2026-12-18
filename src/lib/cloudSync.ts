@@ -206,15 +206,59 @@ export async function signOutSupabase(): Promise<void> {
   await supabase.auth.signOut().catch(() => {});
 }
 
+export type CloudSyncMode = 'auto' | 'cloud_only' | 'merge_guest';
+
+export type SyncLocalToCloudResult =
+  | {
+      kind: 'synced';
+      mergedState: AppState;
+      syncedHabitCount: number;
+      error?: string;
+    }
+  | {
+      kind: 'needs_choice';
+      remoteDisplayName: string;
+      remoteHabitCount: number;
+      guestHabitCount: number;
+    };
+
+function normalizeHabitMatchKey(name: string): string {
+  return name.trim().toLowerCase().replace(/\s+/g, ' ');
+}
+
+function findMatchingHabit(candidate: Habit, existingList: Habit[]): Habit | undefined {
+  const byId = existingList.find((h) => h.id === candidate.id);
+  if (byId) return byId;
+  if (candidate.templateId) {
+    const byTpl = existingList.find(
+      (h) => h.templateId && h.templateId === candidate.templateId
+    );
+    if (byTpl) return byTpl;
+  }
+  const candName = normalizeHabitMatchKey(candidate.name);
+  return existingList.find(
+    (h) =>
+      normalizeHabitMatchKey(h.name) === candName &&
+      h.time === candidate.time &&
+      h.timeOfDay === candidate.timeOfDay
+  );
+}
+
 export async function syncLocalToCloud(
   userId: string,
   userEmail: string | undefined,
   localState: AppState,
   fallbackDisplayName?: string,
-  fallbackAvatarUrl?: string
-): Promise<{ mergedState: AppState; syncedHabitCount: number; error?: string }> {
+  fallbackAvatarUrl?: string,
+  mode: CloudSyncMode = 'auto'
+): Promise<SyncLocalToCloudResult> {
   if (!supabase) {
-    return { mergedState: localState, syncedHabitCount: 0, error: 'Supabase not configured' };
+    return {
+      kind: 'synced',
+      mergedState: localState,
+      syncedHabitCount: 0,
+      error: 'Supabase not configured',
+    };
   }
 
   try {
@@ -228,9 +272,15 @@ export async function syncLocalToCloud(
       supabase.from('kora_logs').select('*').eq('user_id', userId),
     ]);
 
-    if (profileRes.error) return { mergedState: localState, syncedHabitCount: 0, error: profileRes.error.message };
-    if (habitsRes.error) return { mergedState: localState, syncedHabitCount: 0, error: habitsRes.error.message };
-    if (logsRes.error) return { mergedState: localState, syncedHabitCount: 0, error: logsRes.error.message };
+    if (profileRes.error) {
+      return { kind: 'synced', mergedState: localState, syncedHabitCount: 0, error: profileRes.error.message };
+    }
+    if (habitsRes.error) {
+      return { kind: 'synced', mergedState: localState, syncedHabitCount: 0, error: habitsRes.error.message };
+    }
+    if (logsRes.error) {
+      return { kind: 'synced', mergedState: localState, syncedHabitCount: 0, error: logsRes.error.message };
+    }
 
     const remoteProfile = profileRes.data as DbProfileRow | null;
     const remoteHabits = (habitsRes.data as DbHabitRow[] | null) ?? [];
@@ -238,25 +288,82 @@ export async function syncLocalToCloud(
 
     const previousUserId = localState.guestAccount?.userId;
     const isSwitchingAccount = Boolean(previousUserId && previousUserId !== userId);
+    const sameSignedInUser = Boolean(previousUserId && previousUserId === userId);
+    const existingCloudAccount = remoteProfile !== null || remoteHabits.length > 0;
 
-    // 1. Merge Habits (id-keyed; never leak habits across different signed-in accounts)
+    // Only habits genuinely created in Guest mode (never synced to another account) can be guest candidates
+    const guestHabits = isSwitchingAccount
+      ? []
+      : localState.habits.filter((h) => h.syncStatus !== 'synced');
+
+    // Constraint B: If signing into an existing cloud account while having guest-created habits, pause and ask!
+    if (
+      mode === 'auto' &&
+      !sameSignedInUser &&
+      !isSwitchingAccount &&
+      existingCloudAccount &&
+      guestHabits.length > 0
+    ) {
+      return {
+        kind: 'needs_choice',
+        remoteDisplayName:
+          remoteProfile?.display_name?.trim() ||
+          fallbackDisplayName?.trim() ||
+          userEmail ||
+          '',
+        remoteHabitCount: remoteHabits.filter((h) => !h.archived).length,
+        guestHabitCount: guestHabits.length,
+      };
+    }
+
+    const shouldMergeGuestData =
+      !isSwitchingAccount &&
+      (sameSignedInUser || mode === 'merge_guest' || !existingCloudAccount);
+
+    const useRemoteIdentityOnly =
+      isSwitchingAccount || (existingCloudAccount && mode === 'cloud_only') || (existingCloudAccount && !sameSignedInUser && guestHabits.length === 0);
+
+    // 1. Merge Habits with deduplication (id, templateId, or normalized name + schedule)
     const habitMap = new Map<string, Habit>();
     remoteHabits.forEach((row) => {
       habitMap.set(row.id, dbToHabit(row));
     });
+
+    const localIdToMergedId = new Map<string, string>();
     const habitsToUpsert: Habit[] = [];
-    if (!isSwitchingAccount) {
-      localState.habits.forEach((localHabit) => {
-        const existingRemote = habitMap.get(localHabit.id);
-        // If a leftover habit was marked synced to another session and isn't in this user's cloud, drop it
-        if (!existingRemote && localHabit.syncStatus === 'synced') {
+
+    if (shouldMergeGuestData) {
+      const sourceLocalHabits = sameSignedInUser ? localState.habits : guestHabits;
+      sourceLocalHabits.forEach((localHabit) => {
+        const existingList = Array.from(habitMap.values());
+        const exactById = habitMap.get(localHabit.id);
+
+        if (exactById) {
+          localIdToMergedId.set(localHabit.id, exactById.id);
+          if (localHabit.syncStatus !== 'synced') {
+            const syncedHabit: Habit = { ...localHabit, syncStatus: 'synced' };
+            habitMap.set(localHabit.id, syncedHabit);
+            habitsToUpsert.push(syncedHabit);
+          }
           return;
         }
-        if (!existingRemote || localHabit.syncStatus !== 'synced') {
-          const syncedHabit: Habit = { ...localHabit, syncStatus: 'synced' };
-          habitMap.set(localHabit.id, syncedHabit);
-          habitsToUpsert.push(syncedHabit);
+
+        // Drop orphaned synced habits from another session
+        if (localHabit.syncStatus === 'synced') {
+          return;
         }
+
+        // Constraint C: Deduplicate against existing cloud habits by templateId or normalized name + slot
+        const matchedDuplicate = findMatchingHabit(localHabit, existingList);
+        if (matchedDuplicate) {
+          localIdToMergedId.set(localHabit.id, matchedDuplicate.id);
+          return;
+        }
+
+        const syncedHabit: Habit = { ...localHabit, syncStatus: 'synced' };
+        habitMap.set(localHabit.id, syncedHabit);
+        localIdToMergedId.set(localHabit.id, syncedHabit.id);
+        habitsToUpsert.push(syncedHabit);
       });
     }
 
@@ -267,13 +374,13 @@ export async function syncLocalToCloud(
           onConflict: 'user_id,id',
         });
       if (error) {
-        return { mergedState: localState, syncedHabitCount: 0, error: error.message };
+        return { kind: 'synced', mergedState: localState, syncedHabitCount: 0, error: error.message };
       }
     }
 
     const mergedHabits = Array.from(habitMap.values());
 
-    // 2. Merge Logs (dateKey + habitId, keep newer updatedAt or richer value)
+    // 2. Merge Logs (dateKey + mapped habitId, keep newer updatedAt or richer value)
     const mergedLogs: LogsByDate = {};
     const remoteLogKeyMap = new Map<string, DbLogRow>();
 
@@ -290,12 +397,14 @@ export async function syncLocalToCloud(
     });
 
     const logsToUpsert: DbLogRow[] = [];
-    if (!isSwitchingAccount) {
+    if (shouldMergeGuestData) {
       Object.entries(localState.logs).forEach(([dateKey, dayMap]) => {
         if (!mergedLogs[dateKey]) mergedLogs[dateKey] = {};
         Object.entries(dayMap).forEach(([habitId, localLog]) => {
-          if (!habitMap.has(habitId)) return;
-          const remoteRow = remoteLogKeyMap.get(`${dateKey}::${habitId}`);
+          const targetHabitId = localIdToMergedId.get(habitId) ?? (habitMap.has(habitId) ? habitId : undefined);
+          if (!targetHabitId || !habitMap.has(targetHabitId)) return;
+
+          const remoteRow = remoteLogKeyMap.get(`${dateKey}::${targetHabitId}`);
           const localUpdated = localLog.updatedAt ?? '';
           const remoteUpdated = remoteRow?.updated_at ?? '';
           const localWins =
@@ -304,11 +413,11 @@ export async function syncLocalToCloud(
             (!localUpdated && localLog.value > remoteRow.value);
 
           if (localWins) {
-            mergedLogs[dateKey][habitId] = localLog;
+            mergedLogs[dateKey][targetHabitId] = localLog;
             logsToUpsert.push({
               user_id: userId,
               date_key: dateKey,
-              habit_id: habitId,
+              habit_id: targetHabitId,
               value: localLog.value,
               skipped: localLog.skipped,
               slot_values: localLog.slotValues ?? null,
@@ -325,49 +434,55 @@ export async function syncLocalToCloud(
         .from('kora_logs')
         .upsert(logsToUpsert, { onConflict: 'user_id,date_key,habit_id' });
       if (error) {
-        return { mergedState: localState, syncedHabitCount: 0, error: error.message };
+        return { kind: 'synced', mergedState: localState, syncedHabitCount: 0, error: error.message };
       }
     }
 
     // 3. Merge Profile & Settings
-    const resolvedName = isSwitchingAccount
+    const resolvedName = useRemoteIdentityOnly
       ? remoteProfile?.display_name?.trim() || fallbackDisplayName?.trim() || ''
       : localState.profile.name.trim() ||
         remoteProfile?.display_name?.trim() ||
         fallbackDisplayName?.trim() ||
         '';
-    const resolvedAvatarUrl = isSwitchingAccount
+    const resolvedAvatarUrl = useRemoteIdentityOnly
       ? remoteProfile?.avatar_url?.trim() || fallbackAvatarUrl?.trim() || undefined
       : localState.profile.avatarUrl?.trim() ||
         remoteProfile?.avatar_url?.trim() ||
         fallbackAvatarUrl?.trim() ||
         undefined;
-    const resolvedBio = isSwitchingAccount
+    const resolvedBio = useRemoteIdentityOnly
       ? remoteProfile?.bio?.trim() || ''
       : localState.profile.bio?.trim() || remoteProfile?.bio?.trim() || '';
     const resolvedGoal = (
-      isSwitchingAccount
+      useRemoteIdentityOnly
         ? remoteProfile?.focus_goal || 'balance'
         : localState.profile.focusGoal || remoteProfile?.focus_goal || 'balance'
     ) as FocusGoal;
-    const resolvedOnboarding = isSwitchingAccount
+    const resolvedOnboarding = useRemoteIdentityOnly
       ? remoteProfile !== null
         ? Boolean(remoteProfile.onboarding_completed)
         : localState.profile.onboardingCompleted
       : localState.profile.onboardingCompleted || Boolean(remoteProfile?.onboarding_completed);
     const resolvedCreatedAt =
-      localState.profile.createdAt && remoteProfile?.profile_created_at
+      !useRemoteIdentityOnly && localState.profile.createdAt && remoteProfile?.profile_created_at
         ? localState.profile.createdAt < remoteProfile.profile_created_at
           ? localState.profile.createdAt
           : remoteProfile.profile_created_at
-        : localState.profile.createdAt || remoteProfile?.profile_created_at || new Date().toISOString().slice(0, 10);
+        : remoteProfile?.profile_created_at ||
+          localState.profile.createdAt ||
+          new Date().toISOString().slice(0, 10);
 
-    const resolvedThemeMode = (localState.settings.themeMode ||
-      remoteProfile?.theme_mode ||
-      'system') as ThemeMode;
-    const resolvedLanguage = (localState.settings.language ||
-      remoteProfile?.language ||
-      'vi') as Language;
+    const resolvedThemeMode = (
+      useRemoteIdentityOnly
+        ? remoteProfile?.theme_mode || localState.settings.themeMode || 'system'
+        : localState.settings.themeMode || remoteProfile?.theme_mode || 'system'
+    ) as ThemeMode;
+    const resolvedLanguage = (
+      useRemoteIdentityOnly
+        ? remoteProfile?.language || localState.settings.language || 'vi'
+        : localState.settings.language || remoteProfile?.language || 'vi'
+    ) as Language;
 
     const tzOffset = new Date().getTimezoneOffset();
     const { error: profErr } = await supabase.from('kora_profiles').upsert(
@@ -381,7 +496,8 @@ export async function syncLocalToCloud(
         theme_mode: resolvedThemeMode,
         liquid_glass: localState.settings.liquidGlass,
         haptics_enabled: localState.settings.hapticsEnabled,
-        reminder_time: localState.settings.reminderTime || remoteProfile?.reminder_time || '08:00',
+        reminder_time:
+          remoteProfile?.reminder_time || localState.settings.reminderTime || '08:00',
         notifications_enabled: localState.settings.notificationsEnabled,
         language: resolvedLanguage,
         profile_created_at: resolvedCreatedAt,
@@ -392,7 +508,7 @@ export async function syncLocalToCloud(
     );
 
     if (profErr) {
-      return { mergedState: localState, syncedHabitCount: 0, error: profErr.message };
+      return { kind: 'synced', mergedState: localState, syncedHabitCount: 0, error: profErr.message };
     }
 
     const mergedState: AppState = {
@@ -418,16 +534,18 @@ export async function syncLocalToCloud(
         isSignedIn: true,
         userId,
         userEmail,
-        avatarUrl: fallbackAvatarUrl?.trim() || (isSwitchingAccount ? undefined : localState.guestAccount?.avatarUrl),
+        avatarUrl: fallbackAvatarUrl?.trim() || (useRemoteIdentityOnly ? undefined : localState.guestAccount?.avatarUrl),
       },
     };
 
     return {
+      kind: 'synced',
       mergedState,
       syncedHabitCount: mergedHabits.filter((h) => !h.archived).length,
     };
   } catch (err) {
     return {
+      kind: 'synced',
       mergedState: localState,
       syncedHabitCount: 0,
       error: err instanceof Error ? err.message : 'Sync failed',
