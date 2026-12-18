@@ -17,7 +17,6 @@ import {
   Pencil,
   RefreshCw,
   Settings,
-  Sparkles,
   Upload,
   X,
 } from 'lucide-react-native';
@@ -343,37 +342,6 @@ export const AccountScreen: React.FC<AccountScreenProps> = ({
         )}
 
         <Pressable
-          onPress={() => setEditOpen(true)}
-          style={(statePress) => {
-            const hovered = Boolean((statePress as { hovered?: boolean }).hovered);
-            return [
-              styles.menuRow,
-              WEB_EASE_TRANSITION,
-              Platform.OS === 'web' && ({ outlineStyle: 'none' } as object),
-              {
-                backgroundColor:
-                  statePress.pressed || hovered ? theme.surfaceSubtle : 'transparent',
-              },
-            ];
-          }}
-        >
-          <View style={[styles.menuIconBox, { backgroundColor: theme.surfaceSubtle }]}>
-            <Sparkles size={17} color={theme.textPrimary} strokeWidth={2} />
-          </View>
-          <View style={{ flex: 1 }}>
-            <Text style={[styles.menuTitle, { color: theme.textPrimary }]}>
-              {dict.editProfileTitle}
-            </Text>
-            <Text numberOfLines={1} style={[styles.menuSub, { color: theme.textSecondary }]}>
-              {dict.profileAvatarLabel} · {dict.profileName} · {dict.profileGoal}
-            </Text>
-          </View>
-          <ChevronRight size={17} color={theme.textSecondary} strokeWidth={2.2} />
-        </Pressable>
-
-        <View style={[styles.divider, { backgroundColor: theme.surfaceSubtle }]} />
-
-        <Pressable
           onPress={onOpenSettings}
           style={(statePress) => {
             const hovered = Boolean((statePress as { hovered?: boolean }).hovered);
@@ -438,36 +406,36 @@ export const AccountScreen: React.FC<AccountScreenProps> = ({
               </View>
               <ChevronRight size={17} color={theme.textSecondary} strokeWidth={2.2} />
             </Pressable>
-
-            <View style={[styles.divider, { backgroundColor: theme.surfaceSubtle }]} />
-
-            <Pressable
-              onPress={() => {
-                signOutAccount();
-              }}
-              style={(statePress) => {
-                const hovered = Boolean((statePress as { hovered?: boolean }).hovered);
-                return [
-                  styles.menuRow,
-                  WEB_EASE_TRANSITION,
-                  Platform.OS === 'web' && ({ outlineStyle: 'none' } as object),
-                  {
-                    backgroundColor:
-                      statePress.pressed || hovered ? theme.surfaceSubtle : 'transparent',
-                  },
-                ];
-              }}
-            >
-              <View style={[styles.menuIconBox, { backgroundColor: theme.surfaceSubtle }]}>
-                <LogOut size={17} color={theme.danger} strokeWidth={2} />
-              </View>
-              <Text style={[styles.menuTitle, { color: theme.danger, flex: 1 }]}>
-                {dict.cloudSignOutBtn}
-              </Text>
-            </Pressable>
           </>
         )}
       </View>
+
+      {/* Bottom Neutral Ghost Sign Out Action */}
+      {!isGuestMode && (
+        <Pressable
+          onPress={() => {
+            signOutAccount();
+          }}
+          style={(statePress) => {
+            const hovered = Boolean((statePress as { hovered?: boolean }).hovered);
+            return [
+              styles.ghostSignOutBtn,
+              WEB_EASE_TRANSITION,
+              Platform.OS === 'web' && ({ outlineStyle: 'none' } as object),
+              {
+                backgroundColor:
+                  statePress.pressed || hovered ? theme.surfaceSubtle : 'transparent',
+                opacity: statePress.pressed ? 0.72 : 1,
+              },
+            ];
+          }}
+        >
+          <LogOut size={15} color={theme.textSecondary} strokeWidth={2} />
+          <Text style={[styles.ghostSignOutText, { color: theme.textSecondary }]}>
+            {dict.cloudSignOutBtn}
+          </Text>
+        </Pressable>
+      )}
 
       {/* Edit Profile Modal (Avatar Upload / Google Photo / Sample Presets + Name + Bio + Goal) */}
       <Modal
@@ -848,6 +816,21 @@ const styles = StyleSheet.create({
   statLbl: {
     fontFamily: FONTS.medium,
     fontSize: 11.5,
+  },
+  ghostSignOutBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    alignSelf: 'center',
+    gap: 7,
+    paddingHorizontal: 18,
+    paddingVertical: 10,
+    borderRadius: RADII.pill,
+    marginTop: 4,
+  },
+  ghostSignOutText: {
+    fontFamily: FONTS.semiBold,
+    fontSize: 13.5,
   },
   menuCard: {
     borderRadius: RADII.card,

@@ -5,6 +5,7 @@ import {
   Pressable,
   StyleSheet,
   Text,
+  useWindowDimensions,
   View,
 } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
@@ -22,7 +23,6 @@ import {
   Calendar,
   ListChecks,
   Plus,
-  User,
 } from 'lucide-react-native';
 
 import { KoraProvider, useKora } from './src/store/useKoraStore';
@@ -82,6 +82,9 @@ const KoraShell: React.FC = () => {
   const [notifOpen, setNotifOpen] = useState(false);
   const [undoFocused, setUndoFocused] = useState(false);
   const showQuickUndo = quickCompletionName !== null && celebration?.kind !== 'streak';
+
+  const { width: windowWidth } = useWindowDimensions();
+  const isWideAuth = tab === 'account' && accountView === 'auth' && windowWidth >= 760;
 
   if (!hydrated) {
     return (
@@ -199,11 +202,12 @@ const KoraShell: React.FC = () => {
         </View>
       )}
 
-      <View style={styles.mobileShell}>
+      <View style={[styles.mobileShell, { maxWidth: isWideAuth ? 880 : 440 }]}>
         {/* Top Header */}
         <View
           style={[
             styles.header,
+            isWideAuth && styles.centeredBarMax,
             { backgroundColor: theme.isGlass ? 'transparent' : theme.bg },
           ]}
         >
@@ -255,31 +259,6 @@ const KoraShell: React.FC = () => {
                 </View>
               )}
             </Pressable>
-
-            {/* User Avatar -> Account Page */}
-            <Pressable
-              onPress={() => {
-                setTab('account');
-                setAccountView('profile');
-              }}
-              accessibilityLabel={dict.navAccount}
-              style={({ pressed }) => [
-                styles.headerAvatarBtn,
-                WEB_EASE_TRANSITION,
-                Platform.OS === 'web' && ({ outlineStyle: 'none' } as object),
-                {
-                  borderColor: tab === 'account' ? theme.brand : 'transparent',
-                  opacity: pressed ? 0.78 : 1,
-                },
-              ]}
-            >
-              <KoraAvatar
-                size={33}
-                avatarUrl={state.profile.avatarUrl}
-                name={state.profile.name}
-                theme={theme}
-              />
-            </Pressable>
           </View>
         </View>
 
@@ -324,6 +303,7 @@ const KoraShell: React.FC = () => {
           pointerEvents="box-none"
           style={[
             styles.navOuter,
+            isWideAuth && styles.navOuterWide,
             { paddingBottom: Math.max(insets.bottom, 12) },
           ]}
         >
@@ -474,10 +454,13 @@ const KoraShell: React.FC = () => {
                   { opacity: pressed ? 0.7 : 1 },
                 ]}
               >
-                <User
-                  size={19}
-                  color={tab === 'account' ? theme.brand : theme.textSecondary}
-                  strokeWidth={tab === 'account' ? 2.3 : 1.9}
+                <KoraAvatar
+                  size={21}
+                  avatarUrl={state.profile.avatarUrl}
+                  name={state.profile.name}
+                  theme={theme}
+                  borderColor={tab === 'account' ? theme.brand : theme.lineMuted}
+                  borderWidth={tab === 'account' ? 1.5 : 1}
                 />
                 <Text
                   numberOfLines={1}
@@ -672,6 +655,11 @@ const styles = StyleSheet.create({
     width: '100%',
     maxWidth: 440,
   },
+  centeredBarMax: {
+    width: '100%',
+    maxWidth: 440,
+    alignSelf: 'center',
+  },
   header: {
     paddingHorizontal: 16,
     paddingTop: 8,
@@ -757,6 +745,13 @@ const styles = StyleSheet.create({
     left: 16,
     right: 16,
     bottom: 0,
+  },
+  navOuterWide: {
+    maxWidth: 440,
+    width: '100%',
+    alignSelf: 'center',
+    left: undefined,
+    right: undefined,
   },
   navShell: {
     position: 'relative',

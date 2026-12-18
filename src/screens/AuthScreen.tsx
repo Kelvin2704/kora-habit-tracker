@@ -7,7 +7,6 @@ import {
   StyleSheet,
   Text,
   TextInput,
-  useWindowDimensions,
   View,
 } from 'react-native';
 import { ChevronLeft, Eye, EyeOff, LogIn, ShieldCheck } from 'lucide-react-native';
@@ -72,8 +71,12 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onBack }) => {
   const lang = state.settings.language;
   const dict = getDict(lang);
   const glassCard = getGlassCardStyle(theme);
-  const { width } = useWindowDimensions();
-  const isWide = width >= 720;
+  const [containerWidth, setContainerWidth] = useState(0);
+  const isWide = containerWidth >= 680;
+  const gisBtnWidth = Math.min(
+    300,
+    Math.max(220, Math.round((isWide ? containerWidth / 2 : containerWidth || 320) - 68))
+  );
 
   const [mode, setMode] = useState<'signin' | 'signup'>('signin');
   const [name, setName] = useState(state.profile.name);
@@ -131,7 +134,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onBack }) => {
         shape: 'pill',
         text: mode === 'signup' ? 'signup_with' : 'continue_with',
         locale: lang === 'vi' ? 'vi' : 'en',
-        width: 320,
+        width: gisBtnWidth,
       });
       setGisReady(true);
     };
@@ -161,7 +164,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onBack }) => {
     return () => {
       cancelled = true;
     };
-  }, [GOOGLE_CLIENT_ID, lang, mode, theme.isDark, signInGoogleToken, onBack]);
+  }, [GOOGLE_CLIENT_ID, lang, mode, theme.isDark, gisBtnWidth, signInGoogleToken, onBack]);
 
   const handleEmailSubmit = async () => {
     const cleanEmail = email.trim();
@@ -291,7 +294,11 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onBack }) => {
           secureTextEntry={!showPassword}
           autoCapitalize="none"
           onSubmitEditing={handleEmailSubmit}
-          style={[styles.passwordInput, { color: theme.textPrimary }]}
+          style={[
+            styles.passwordInput,
+            Platform.OS === 'web' && ({ outlineStyle: 'none' } as object),
+            { color: theme.textPrimary },
+          ]}
         />
         <Pressable
           onPress={() => setShowPassword((prev) => !prev)}
@@ -406,6 +413,12 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onBack }) => {
       keyboardShouldPersistTaps="handled"
     >
       <View
+        onLayout={(e) => {
+          const w = e.nativeEvent.layout.width;
+          if (w > 0 && Math.abs(w - containerWidth) > 8) {
+            setContainerWidth(w);
+          }
+        }}
         style={[
           styles.outerShell,
           { maxWidth: isWide ? 880 : 460 },
@@ -547,18 +560,22 @@ const styles = StyleSheet.create({
     height: 46,
     borderRadius: RADII.input,
     paddingLeft: 14,
-    paddingRight: 10,
+    paddingRight: 8,
     flexDirection: 'row',
     alignItems: 'center',
+    overflow: 'hidden',
   },
   passwordInput: {
     flex: 1,
+    minWidth: 0,
     height: '100%',
+    paddingRight: 6,
     fontFamily: FONTS.medium,
     fontSize: 14.5,
   },
   eyeBtn: {
     padding: 6,
+    flexShrink: 0,
   },
   feedbackText: {
     fontFamily: FONTS.medium,
@@ -597,6 +614,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     minHeight: 44,
+    width: '100%',
+    maxWidth: '100%',
+    overflow: 'hidden',
   },
   gisHost: {
     alignItems: 'center',

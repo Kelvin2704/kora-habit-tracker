@@ -1623,13 +1623,36 @@ export const KoraProvider: React.FC<{ children: React.ReactNode }> = ({ children
     await signOutSupabase();
     lastSyncedUserIdRef.current = null;
     setCloudUser(null);
+    // Drop habits synced from the signed-out cloud session so signing into another account starts clean
+    const remainingLocalHabits = stateRef.current.habits.filter(
+      (h) => h.syncStatus !== 'synced'
+    );
+    const remainingIds = new Set(remainingLocalHabits.map((h) => h.id));
+    const prunedLogs = Object.fromEntries(
+      Object.entries(stateRef.current.logs)
+        .map(([dateKey, dayMap]) => [
+          dateKey,
+          Object.fromEntries(
+            Object.entries(dayMap).filter(([habitId]) => remainingIds.has(habitId))
+          ),
+        ])
+        .filter(([, dayMap]) => Object.keys(dayMap).length > 0)
+    );
     persist({
       ...stateRef.current,
-      habits: stateRef.current.habits.map((h) => ({ ...h, syncStatus: 'local' })),
+      profile: {
+        ...stateRef.current.profile,
+        avatarUrl: undefined,
+        bio: '',
+      },
+      habits: remainingLocalHabits,
+      logs: prunedLogs,
       guestAccount: {
         ...(stateRef.current.guestAccount ?? {}),
         isSignedIn: false,
+        userId: undefined,
         userEmail: undefined,
+        avatarUrl: undefined,
       },
     });
     triggerHaptic('light');

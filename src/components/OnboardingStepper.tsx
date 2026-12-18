@@ -58,10 +58,7 @@ export const OnboardingStepper: React.FC = () => {
   const [name, setName] = useState(state.profile.name || '');
   const [focusGoal, setFocusGoal] = useState<FocusGoal>(state.profile.focusGoal || 'balance');
   const [reminderTime, setReminderTime] = useState(state.settings.reminderTime || '08:00');
-  const [selectedIds, setSelectedIds] = useState<string[]>([
-    'tpl_water',
-    'tpl_meditation',
-  ]);
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
 
   const orderedTemplates = useMemo(() => {
     return [...HABIT_TEMPLATES].sort((a, b) => {

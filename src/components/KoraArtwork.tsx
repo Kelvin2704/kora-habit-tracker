@@ -384,10 +384,12 @@ const styles = StyleSheet.create({
   },
   authStepsRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     gap: 8,
   },
   authStepCard: {
     flex: 1,
+    minWidth: 96,
     borderRadius: 14,
     padding: 11,
     gap: 8,

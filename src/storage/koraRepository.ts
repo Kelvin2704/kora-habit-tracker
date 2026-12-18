@@ -85,6 +85,10 @@ function normalizeState(raw: Partial<AppState> | null | undefined): AppState {
     firedReminderKeys,
     guestAccount: {
       isSignedIn: Boolean(raw.guestAccount?.isSignedIn),
+      userId:
+        typeof raw.guestAccount?.userId === 'string'
+          ? raw.guestAccount.userId
+          : undefined,
       userEmail:
         typeof raw.guestAccount?.userEmail === 'string'
           ? raw.guestAccount.userEmail

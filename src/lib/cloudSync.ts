@@ -236,20 +236,29 @@ export async function syncLocalToCloud(
     const remoteHabits = (habitsRes.data as DbHabitRow[] | null) ?? [];
     const remoteLogs = (logsRes.data as DbLogRow[] | null) ?? [];
 
-    // 1. Merge Habits (id-keyed, preserving both local and remote habits without duplicates)
+    const previousUserId = localState.guestAccount?.userId;
+    const isSwitchingAccount = Boolean(previousUserId && previousUserId !== userId);
+
+    // 1. Merge Habits (id-keyed; never leak habits across different signed-in accounts)
     const habitMap = new Map<string, Habit>();
     remoteHabits.forEach((row) => {
       habitMap.set(row.id, dbToHabit(row));
     });
     const habitsToUpsert: Habit[] = [];
-    localState.habits.forEach((localHabit) => {
-      const existingRemote = habitMap.get(localHabit.id);
-      if (!existingRemote || localHabit.syncStatus !== 'synced') {
-        const syncedHabit: Habit = { ...localHabit, syncStatus: 'synced' };
-        habitMap.set(localHabit.id, syncedHabit);
-        habitsToUpsert.push(syncedHabit);
-      }
-    });
+    if (!isSwitchingAccount) {
+      localState.habits.forEach((localHabit) => {
+        const existingRemote = habitMap.get(localHabit.id);
+        // If a leftover habit was marked synced to another session and isn't in this user's cloud, drop it
+        if (!existingRemote && localHabit.syncStatus === 'synced') {
+          return;
+        }
+        if (!existingRemote || localHabit.syncStatus !== 'synced') {
+          const syncedHabit: Habit = { ...localHabit, syncStatus: 'synced' };
+          habitMap.set(localHabit.id, syncedHabit);
+          habitsToUpsert.push(syncedHabit);
+        }
+      });
+    }
 
     if (habitsToUpsert.length > 0) {
       const { error } = await supabase
@@ -281,32 +290,35 @@ export async function syncLocalToCloud(
     });
 
     const logsToUpsert: DbLogRow[] = [];
-    Object.entries(localState.logs).forEach(([dateKey, dayMap]) => {
-      if (!mergedLogs[dateKey]) mergedLogs[dateKey] = {};
-      Object.entries(dayMap).forEach(([habitId, localLog]) => {
-        const remoteRow = remoteLogKeyMap.get(`${dateKey}::${habitId}`);
-        const localUpdated = localLog.updatedAt ?? '';
-        const remoteUpdated = remoteRow?.updated_at ?? '';
-        const localWins =
-          !remoteRow ||
-          (localUpdated && (!remoteUpdated || localUpdated >= remoteUpdated)) ||
-          (!localUpdated && localLog.value > remoteRow.value);
+    if (!isSwitchingAccount) {
+      Object.entries(localState.logs).forEach(([dateKey, dayMap]) => {
+        if (!mergedLogs[dateKey]) mergedLogs[dateKey] = {};
+        Object.entries(dayMap).forEach(([habitId, localLog]) => {
+          if (!habitMap.has(habitId)) return;
+          const remoteRow = remoteLogKeyMap.get(`${dateKey}::${habitId}`);
+          const localUpdated = localLog.updatedAt ?? '';
+          const remoteUpdated = remoteRow?.updated_at ?? '';
+          const localWins =
+            !remoteRow ||
+            (localUpdated && (!remoteUpdated || localUpdated >= remoteUpdated)) ||
+            (!localUpdated && localLog.value > remoteRow.value);
 
-        if (localWins) {
-          mergedLogs[dateKey][habitId] = localLog;
-          logsToUpsert.push({
-            user_id: userId,
-            date_key: dateKey,
-            habit_id: habitId,
-            value: localLog.value,
-            skipped: localLog.skipped,
-            slot_values: localLog.slotValues ?? null,
-            slot_goal: localLog.slotGoal ?? null,
-            updated_at: localLog.updatedAt || new Date().toISOString(),
-          });
-        }
+          if (localWins) {
+            mergedLogs[dateKey][habitId] = localLog;
+            logsToUpsert.push({
+              user_id: userId,
+              date_key: dateKey,
+              habit_id: habitId,
+              value: localLog.value,
+              skipped: localLog.skipped,
+              slot_values: localLog.slotValues ?? null,
+              slot_goal: localLog.slotGoal ?? null,
+              updated_at: localLog.updatedAt || new Date().toISOString(),
+            });
+          }
+        });
       });
-    });
+    }
 
     if (logsToUpsert.length > 0) {
       const { error } = await supabase
@@ -318,25 +330,31 @@ export async function syncLocalToCloud(
     }
 
     // 3. Merge Profile & Settings
-    const resolvedName =
-      localState.profile.name.trim() ||
-      remoteProfile?.display_name?.trim() ||
-      fallbackDisplayName?.trim() ||
-      '';
-    const resolvedAvatarUrl =
-      localState.profile.avatarUrl?.trim() ||
-      remoteProfile?.avatar_url?.trim() ||
-      fallbackAvatarUrl?.trim() ||
-      undefined;
-    const resolvedBio =
-      localState.profile.bio?.trim() ||
-      remoteProfile?.bio?.trim() ||
-      '';
-    const resolvedGoal = (localState.profile.focusGoal ||
-      remoteProfile?.focus_goal ||
-      'balance') as FocusGoal;
-    const resolvedOnboarding =
-      localState.profile.onboardingCompleted || Boolean(remoteProfile?.onboarding_completed);
+    const resolvedName = isSwitchingAccount
+      ? remoteProfile?.display_name?.trim() || fallbackDisplayName?.trim() || ''
+      : localState.profile.name.trim() ||
+        remoteProfile?.display_name?.trim() ||
+        fallbackDisplayName?.trim() ||
+        '';
+    const resolvedAvatarUrl = isSwitchingAccount
+      ? remoteProfile?.avatar_url?.trim() || fallbackAvatarUrl?.trim() || undefined
+      : localState.profile.avatarUrl?.trim() ||
+        remoteProfile?.avatar_url?.trim() ||
+        fallbackAvatarUrl?.trim() ||
+        undefined;
+    const resolvedBio = isSwitchingAccount
+      ? remoteProfile?.bio?.trim() || ''
+      : localState.profile.bio?.trim() || remoteProfile?.bio?.trim() || '';
+    const resolvedGoal = (
+      isSwitchingAccount
+        ? remoteProfile?.focus_goal || 'balance'
+        : localState.profile.focusGoal || remoteProfile?.focus_goal || 'balance'
+    ) as FocusGoal;
+    const resolvedOnboarding = isSwitchingAccount
+      ? remoteProfile !== null
+        ? Boolean(remoteProfile.onboarding_completed)
+        : localState.profile.onboardingCompleted
+      : localState.profile.onboardingCompleted || Boolean(remoteProfile?.onboarding_completed);
     const resolvedCreatedAt =
       localState.profile.createdAt && remoteProfile?.profile_created_at
         ? localState.profile.createdAt < remoteProfile.profile_created_at
@@ -398,8 +416,9 @@ export async function syncLocalToCloud(
       guestAccount: {
         ...(localState.guestAccount ?? {}),
         isSignedIn: true,
+        userId,
         userEmail,
-        avatarUrl: fallbackAvatarUrl?.trim() || localState.guestAccount?.avatarUrl,
+        avatarUrl: fallbackAvatarUrl?.trim() || (isSwitchingAccount ? undefined : localState.guestAccount?.avatarUrl),
       },
     };
 

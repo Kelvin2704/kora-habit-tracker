@@ -43,6 +43,7 @@ export const GUEST_HABIT_LIMIT = 5;
 
 export interface GuestAccountState {
   isSignedIn?: boolean;
+  userId?: string;
   userEmail?: string;
   avatarUrl?: string;
   promptDismissedUntil?: string; // YYYY-MM-DD
