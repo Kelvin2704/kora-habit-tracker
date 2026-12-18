@@ -44,6 +44,7 @@ export const GUEST_HABIT_LIMIT = 5;
 export interface GuestAccountState {
   isSignedIn?: boolean;
   userEmail?: string;
+  avatarUrl?: string;
   promptDismissedUntil?: string; // YYYY-MM-DD
   seenTriggers?: AccountPromptTrigger[];
 }
@@ -51,6 +52,8 @@ export interface GuestAccountState {
 export interface UserProfile {
   name: string;
   focusGoal: FocusGoal;
+  avatarUrl?: string;
+  bio?: string;
   onboardingCompleted: boolean;
   createdAt: string; // YYYY-MM-DD
 }

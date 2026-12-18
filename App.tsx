@@ -31,6 +31,7 @@ import { getDict } from './src/i18n/translations';
 import { Habit, TabKey } from './src/types/habit';
 import type { HabitSlot } from './src/utils/schedule';
 import { KoraLogo } from './src/components/KoraLogo';
+import { KoraAvatar } from './src/components/KoraArtwork';
 import { OnboardingStepper } from './src/components/OnboardingStepper';
 import { TodayScreen } from './src/screens/TodayScreen';
 import { HabitsScreen } from './src/screens/HabitsScreen';
@@ -265,20 +266,19 @@ const KoraShell: React.FC = () => {
               style={({ pressed }) => [
                 styles.headerAvatarBtn,
                 WEB_EASE_TRANSITION,
+                Platform.OS === 'web' && ({ outlineStyle: 'none' } as object),
                 {
-                  backgroundColor: theme.brandLight,
                   borderColor: tab === 'account' ? theme.brand : 'transparent',
                   opacity: pressed ? 0.78 : 1,
                 },
               ]}
             >
-              {state.profile.name.trim() ? (
-                <Text style={[styles.headerAvatarInitial, { color: theme.brand }]}>
-                  {state.profile.name.trim()[0].toUpperCase()}
-                </Text>
-              ) : (
-                <User size={16} color={theme.brand} strokeWidth={2.2} />
-              )}
+              <KoraAvatar
+                size={33}
+                avatarUrl={state.profile.avatarUrl}
+                name={state.profile.name}
+                theme={theme}
+              />
             </Pressable>
           </View>
         </View>
@@ -718,6 +718,7 @@ const styles = StyleSheet.create({
     borderWidth: 1.5,
     alignItems: 'center',
     justifyContent: 'center',
+    overflow: 'hidden',
   },
   headerAvatarInitial: {
     fontFamily: FONTS.bold,

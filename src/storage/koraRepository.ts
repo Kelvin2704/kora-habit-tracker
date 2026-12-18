@@ -71,6 +71,11 @@ function normalizeState(raw: Partial<AppState> | null | undefined): AppState {
     profile: {
       name: typeof raw.profile?.name === 'string' ? raw.profile.name : '',
       focusGoal: raw.profile?.focusGoal ?? 'balance',
+      avatarUrl:
+        typeof raw.profile?.avatarUrl === 'string'
+          ? raw.profile.avatarUrl
+          : undefined,
+      bio: typeof raw.profile?.bio === 'string' ? raw.profile.bio : '',
       onboardingCompleted: Boolean(raw.profile?.onboardingCompleted),
       createdAt: profileCreatedAt,
     },
@@ -83,6 +88,10 @@ function normalizeState(raw: Partial<AppState> | null | undefined): AppState {
       userEmail:
         typeof raw.guestAccount?.userEmail === 'string'
           ? raw.guestAccount.userEmail
+          : undefined,
+      avatarUrl:
+        typeof raw.guestAccount?.avatarUrl === 'string'
+          ? raw.guestAccount.avatarUrl
           : undefined,
       promptDismissedUntil:
         typeof raw.guestAccount?.promptDismissedUntil === 'string'

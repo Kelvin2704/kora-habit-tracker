@@ -124,7 +124,9 @@ interface KoraContextValue {
   deleteHabit: (habitId: string) => void;
   completeOnboarding: (payload: OnboardingPayload) => void;
   replayOnboarding: () => void;
-  updateProfile: (partial: Partial<Pick<UserProfile, 'name' | 'focusGoal'>>) => void;
+  updateProfile: (
+    partial: Partial<Pick<UserProfile, 'name' | 'focusGoal' | 'avatarUrl' | 'bio'>>
+  ) => void;
   markNotificationRead: (id: string) => void;
   markAllNotificationsRead: () => void;
   clearNotifications: () => void;
@@ -296,6 +298,7 @@ export const KoraProvider: React.FC<{ children: React.ReactNode }> = ({ children
     id: string;
     email?: string;
     displayName?: string;
+    avatarUrl?: string;
   } | null>(null);
   const [isSyncingCloud, setIsSyncingCloud] = useState(false);
   const [webPushStatus, setWebPushStatus] = useState<WebPushStateStatus>('unsupported');
@@ -1068,7 +1071,9 @@ export const KoraProvider: React.FC<{ children: React.ReactNode }> = ({ children
   }, [state, persist]);
 
   const updateProfile = useCallback(
-    (partial: Partial<Pick<UserProfile, 'name' | 'focusGoal'>>) => {
+    (
+      partial: Partial<Pick<UserProfile, 'name' | 'focusGoal' | 'avatarUrl' | 'bio'>>
+    ) => {
       const dict = getDict(state.settings.language);
       const nextState: AppState = {
         ...state,
@@ -1077,6 +1082,8 @@ export const KoraProvider: React.FC<{ children: React.ReactNode }> = ({ children
           ...partial,
           name:
             partial.name !== undefined ? partial.name.trim() : state.profile.name,
+          bio:
+            partial.bio !== undefined ? partial.bio.trim() : state.profile.bio,
         },
       };
       persist(nextState);
@@ -1432,6 +1439,7 @@ export const KoraProvider: React.FC<{ children: React.ReactNode }> = ({ children
       userId: string,
       email: string | undefined,
       fallbackName: string | undefined,
+      fallbackAvatarUrl: string | undefined,
       showSuccessToast: boolean
     ) => {
       setIsSyncingCloud(true);
@@ -1440,7 +1448,8 @@ export const KoraProvider: React.FC<{ children: React.ReactNode }> = ({ children
           userId,
           email,
           stateRef.current,
-          fallbackName
+          fallbackName,
+          fallbackAvatarUrl
         );
         if (res.error) {
           if (showSuccessToast) showToast(res.error);
@@ -1469,7 +1478,16 @@ export const KoraProvider: React.FC<{ children: React.ReactNode }> = ({ children
     let active = true;
 
     const handleUser = (
-      user: { id: string; email?: string; user_metadata?: { full_name?: string; name?: string } } | null,
+      user: {
+        id: string;
+        email?: string;
+        user_metadata?: {
+          full_name?: string;
+          name?: string;
+          avatar_url?: string;
+          picture?: string;
+        };
+      } | null,
       explicitSignIn: boolean
     ) => {
       if (!active) return;
@@ -1480,7 +1498,9 @@ export const KoraProvider: React.FC<{ children: React.ReactNode }> = ({ children
       }
       const displayName =
         user.user_metadata?.full_name || user.user_metadata?.name;
-      setCloudUser({ id: user.id, email: user.email, displayName });
+      const avatarUrl =
+        user.user_metadata?.avatar_url || user.user_metadata?.picture;
+      setCloudUser({ id: user.id, email: user.email, displayName, avatarUrl });
       if (lastSyncedUserIdRef.current !== user.id) {
         lastSyncedUserIdRef.current = user.id;
         const wasGuestBefore = !stateRef.current.guestAccount?.isSignedIn;
@@ -1488,6 +1508,7 @@ export const KoraProvider: React.FC<{ children: React.ReactNode }> = ({ children
           user.id,
           user.email,
           displayName,
+          avatarUrl,
           explicitSignIn || wasGuestBefore
         );
       }
@@ -1553,6 +1574,7 @@ export const KoraProvider: React.FC<{ children: React.ReactNode }> = ({ children
       cloudUser.id,
       cloudUser.email,
       cloudUser.displayName,
+      cloudUser.avatarUrl,
       true
     );
   }, [cloudUser, runCloudSyncForSession]);

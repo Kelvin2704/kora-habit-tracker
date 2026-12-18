@@ -7,9 +7,10 @@ import {
   StyleSheet,
   Text,
   TextInput,
+  useWindowDimensions,
   View,
 } from 'react-native';
-import { ChevronLeft, LogIn, ShieldCheck } from 'lucide-react-native';
+import { ChevronLeft, Eye, EyeOff, LogIn, ShieldCheck } from 'lucide-react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useKora } from '../store/useKoraStore';
 import {
@@ -23,6 +24,7 @@ import { getDict } from '../i18n/translations';
 import { GOOGLE_CLIENT_ID } from '../lib/supabase';
 import { SegmentedControl } from '../components/SegmentedControl';
 import { KoraLogo } from '../components/KoraLogo';
+import { AuthVisualBanner } from '../components/KoraArtwork';
 
 interface AuthScreenProps {
   onBack: () => void;
@@ -70,11 +72,14 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onBack }) => {
   const lang = state.settings.language;
   const dict = getDict(lang);
   const glassCard = getGlassCardStyle(theme);
+  const { width } = useWindowDimensions();
+  const isWide = width >= 720;
 
   const [mode, setMode] = useState<'signin' | 'signup'>('signin');
   const [name, setName] = useState(state.profile.name);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [feedback, setFeedback] = useState<{
     kind: 'error' | 'info';
@@ -203,29 +208,20 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onBack }) => {
     }
   };
 
-  return (
-    <ScrollView
-      contentContainerStyle={styles.scrollContent}
-      showsVerticalScrollIndicator={false}
-      keyboardShouldPersistTaps="handled"
-    >
-      <Pressable
-        onPress={onBack}
-        style={({ pressed }) => [
-          styles.backLink,
-          WEB_EASE_TRANSITION,
-          Platform.OS === 'web' && ({ outlineStyle: 'none' } as object),
-          { opacity: pressed ? 0.65 : 1 },
-        ]}
-      >
-        <ChevronLeft size={18} color={theme.brand} strokeWidth={2.3} />
-        <Text style={[styles.backLinkText, { color: theme.brand }]}>
-          {dict.backToAccount}
-        </Text>
-      </Pressable>
+  const visualBanner = (
+    <AuthVisualBanner
+      compact={!isWide}
+      badgeText={dict.authVisualBadge}
+      title={dict.authVisualTitle}
+      subtitle={dict.authVisualSub}
+      steps={[dict.authVisualStep1, dict.authVisualStep2, dict.authVisualStep3]}
+    />
+  );
 
+  const authFormContent = (
+    <>
       <View style={styles.hero}>
-        <KoraLogo size={46} />
+        <KoraLogo size={40} />
         <Text style={[styles.title, { color: theme.textPrimary }]}>
           {mode === 'signin' ? dict.authScreenTitleSignIn : dict.authScreenTitleSignUp}
         </Text>
@@ -234,52 +230,26 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onBack }) => {
         </Text>
       </View>
 
-      <View
-        style={[
-          styles.card,
-          { backgroundColor: theme.card },
-          !theme.isDark && !theme.isGlass && styles.cardShadow,
-          glassCard,
+      <SegmentedControl<'signin' | 'signup'>
+        theme={theme}
+        value={mode}
+        onChange={(nextMode) => {
+          setMode(nextMode);
+          setFeedback(null);
+        }}
+        options={[
+          { value: 'signin', label: dict.authSignInTab },
+          { value: 'signup', label: dict.authSignUpTab },
         ]}
-      >
-        <SegmentedControl<'signin' | 'signup'>
-          theme={theme}
-          value={mode}
-          onChange={(nextMode) => {
-            setMode(nextMode);
-            setFeedback(null);
-          }}
-          options={[
-            { value: 'signin', label: dict.authSignInTab },
-            { value: 'signup', label: dict.authSignUpTab },
-          ]}
-        />
+      />
 
-        {mode === 'signup' && (
-          <TextInput
-            value={name}
-            onChangeText={setName}
-            placeholder={dict.authNamePlaceholder}
-            placeholderTextColor={theme.textSecondary}
-            maxLength={32}
-            style={[
-              styles.input,
-              {
-                backgroundColor: theme.surfaceSubtle,
-                color: theme.textPrimary,
-              },
-            ]}
-          />
-        )}
-
+      {mode === 'signup' && (
         <TextInput
-          value={email}
-          onChangeText={setEmail}
-          placeholder={dict.authEmailPlaceholder}
+          value={name}
+          onChangeText={setName}
+          placeholder={dict.authNamePlaceholder}
           placeholderTextColor={theme.textSecondary}
-          keyboardType="email-address"
-          autoCapitalize="none"
-          autoCorrect={false}
+          maxLength={32}
           style={[
             styles.input,
             {
@@ -288,117 +258,208 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onBack }) => {
             },
           ]}
         />
+      )}
 
+      <TextInput
+        value={email}
+        onChangeText={setEmail}
+        placeholder={dict.authEmailPlaceholder}
+        placeholderTextColor={theme.textSecondary}
+        keyboardType="email-address"
+        autoCapitalize="none"
+        autoCorrect={false}
+        style={[
+          styles.input,
+          {
+            backgroundColor: theme.surfaceSubtle,
+            color: theme.textPrimary,
+          },
+        ]}
+      />
+
+      <View
+        style={[
+          styles.passwordWrap,
+          { backgroundColor: theme.surfaceSubtle },
+        ]}
+      >
         <TextInput
           value={password}
           onChangeText={setPassword}
           placeholder={dict.authPasswordPlaceholder}
           placeholderTextColor={theme.textSecondary}
-          secureTextEntry
+          secureTextEntry={!showPassword}
           autoCapitalize="none"
           onSubmitEditing={handleEmailSubmit}
-          style={[
-            styles.input,
-            {
-              backgroundColor: theme.surfaceSubtle,
-              color: theme.textPrimary,
-            },
-          ]}
+          style={[styles.passwordInput, { color: theme.textPrimary }]}
         />
+        <Pressable
+          onPress={() => setShowPassword((prev) => !prev)}
+          hitSlop={8}
+          accessibilityRole="button"
+          style={[
+            styles.eyeBtn,
+            Platform.OS === 'web' && ({ outlineStyle: 'none' } as object),
+          ]}
+        >
+          {showPassword ? (
+            <EyeOff size={18} color={theme.textSecondary} strokeWidth={2} />
+          ) : (
+            <Eye size={18} color={theme.textSecondary} strokeWidth={2} />
+          )}
+        </Pressable>
+      </View>
 
-        {feedback && (
-          <Text
-            style={[
-              styles.feedbackText,
-              { color: feedback.kind === 'error' ? theme.danger : theme.brand },
-            ]}
-          >
-            {feedback.text}
-          </Text>
-        )}
+      {feedback && (
+        <Text
+          style={[
+            styles.feedbackText,
+            { color: feedback.kind === 'error' ? theme.danger : theme.brand },
+          ]}
+        >
+          {feedback.text}
+        </Text>
+      )}
 
+      <Pressable
+        accessibilityRole="button"
+        disabled={loading}
+        onPress={handleEmailSubmit}
+        style={({ pressed }) => [
+          WEB_EASE_TRANSITION,
+          Platform.OS === 'web' && ({ outlineStyle: 'none' } as object),
+          { opacity: loading ? 0.65 : pressed ? 0.88 : 1 },
+        ]}
+      >
+        <LinearGradient
+          colors={['#0F766E', '#10B981']}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 1, y: 1 }}
+          style={styles.primaryBtn}
+        >
+          {loading ? (
+            <ActivityIndicator size="small" color="#FFFFFF" />
+          ) : (
+            <>
+              <LogIn size={16} color="#FFFFFF" strokeWidth={2.3} />
+              <Text style={styles.primaryText}>
+                {mode === 'signin'
+                  ? dict.authSubmitSignIn
+                  : dict.authSubmitSignUp}
+              </Text>
+            </>
+          )}
+        </LinearGradient>
+      </Pressable>
+
+      {/* Divider */}
+      <View style={styles.dividerRow}>
+        <View style={[styles.dividerLine, { backgroundColor: theme.surfaceSubtle }]} />
+        <Text style={[styles.dividerLabel, { color: theme.textSecondary }]}>
+          {dict.authOrDivider}
+        </Text>
+        <View style={[styles.dividerLine, { backgroundColor: theme.surfaceSubtle }]} />
+      </View>
+
+      {/* Google Sign-In: Native GIS on own origin when GOOGLE_CLIENT_ID is set, OAuth fallback otherwise */}
+      {Platform.OS === 'web' && GOOGLE_CLIENT_ID ? (
+        <View style={styles.gisContainer}>
+          {React.createElement('div', {
+            ref: (el: HTMLDivElement | null) => {
+              gisHostRef.current = el;
+            },
+            style: {
+              display: 'flex',
+              justifyContent: 'center',
+              width: '100%',
+            },
+          })}
+          {!gisReady && (
+            <ActivityIndicator size="small" color={theme.brand} />
+          )}
+        </View>
+      ) : (
         <Pressable
           accessibilityRole="button"
           disabled={loading}
-          onPress={handleEmailSubmit}
+          onPress={handleFallbackGoogle}
           style={({ pressed }) => [
+            styles.googleBtn,
             WEB_EASE_TRANSITION,
             Platform.OS === 'web' && ({ outlineStyle: 'none' } as object),
-            { opacity: loading ? 0.65 : pressed ? 0.88 : 1 },
+            getOutlinedBrandStyle(theme),
+            { opacity: loading ? 0.65 : pressed ? 0.78 : 1 },
           ]}
         >
-          <LinearGradient
-            colors={['#0F766E', '#10B981']}
-            start={{ x: 0, y: 0 }}
-            end={{ x: 1, y: 1 }}
-            style={styles.primaryBtn}
-          >
-            {loading ? (
-              <ActivityIndicator size="small" color="#FFFFFF" />
-            ) : (
-              <>
-                <LogIn size={16} color="#FFFFFF" strokeWidth={2.3} />
-                <Text style={styles.primaryText}>
-                  {mode === 'signin'
-                    ? dict.authSubmitSignIn
-                    : dict.authSubmitSignUp}
-                </Text>
-              </>
-            )}
-          </LinearGradient>
+          <Text style={[styles.googleBtnText, { color: theme.brand }]}>
+            {dict.promptPrimaryCta}
+          </Text>
+        </Pressable>
+      )}
+    </>
+  );
+
+  return (
+    <ScrollView
+      contentContainerStyle={styles.scrollContent}
+      showsVerticalScrollIndicator={false}
+      keyboardShouldPersistTaps="handled"
+    >
+      <View
+        style={[
+          styles.outerShell,
+          { maxWidth: isWide ? 880 : 460 },
+        ]}
+      >
+        <Pressable
+          onPress={onBack}
+          style={({ pressed }) => [
+            styles.backLink,
+            WEB_EASE_TRANSITION,
+            Platform.OS === 'web' && ({ outlineStyle: 'none' } as object),
+            { opacity: pressed ? 0.65 : 1 },
+          ]}
+        >
+          <ChevronLeft size={18} color={theme.brand} strokeWidth={2.3} />
+          <Text style={[styles.backLinkText, { color: theme.brand }]}>
+            {dict.backToAccount}
+          </Text>
         </Pressable>
 
-        {/* Divider */}
-        <View style={styles.dividerRow}>
-          <View style={[styles.dividerLine, { backgroundColor: theme.surfaceSubtle }]} />
-          <Text style={[styles.dividerLabel, { color: theme.textSecondary }]}>
-            {dict.authOrDivider}
-          </Text>
-          <View style={[styles.dividerLine, { backgroundColor: theme.surfaceSubtle }]} />
-        </View>
-
-        {/* Google Sign-In: Native GIS on own origin when GOOGLE_CLIENT_ID is set, OAuth fallback otherwise */}
-        {Platform.OS === 'web' && GOOGLE_CLIENT_ID ? (
-          <View style={styles.gisContainer}>
-            {React.createElement('div', {
-              ref: (el: HTMLDivElement | null) => {
-                gisHostRef.current = el;
-              },
-              style: {
-                display: 'flex',
-                justifyContent: 'center',
-                width: '100%',
-              },
-            })}
-            {!gisReady && (
-              <ActivityIndicator size="small" color={theme.brand} />
-            )}
-          </View>
-        ) : (
-          <Pressable
-            accessibilityRole="button"
-            disabled={loading}
-            onPress={handleFallbackGoogle}
-            style={({ pressed }) => [
-              styles.googleBtn,
-              WEB_EASE_TRANSITION,
-              Platform.OS === 'web' && ({ outlineStyle: 'none' } as object),
-              getOutlinedBrandStyle(theme),
-              { opacity: loading ? 0.65 : pressed ? 0.78 : 1 },
+        {isWide ? (
+          <View
+            style={[
+              styles.splitShell,
+              { backgroundColor: theme.card },
+              !theme.isDark && !theme.isGlass && styles.cardShadow,
+              glassCard,
             ]}
           >
-            <Text style={[styles.googleBtnText, { color: theme.brand }]}>
-              {dict.promptPrimaryCta}
-            </Text>
-          </Pressable>
+            <View style={styles.splitLeftCol}>{visualBanner}</View>
+            <View style={styles.splitRightCol}>{authFormContent}</View>
+          </View>
+        ) : (
+          <View style={styles.mobileStack}>
+            {visualBanner}
+            <View
+              style={[
+                styles.card,
+                { backgroundColor: theme.card },
+                !theme.isDark && !theme.isGlass && styles.cardShadow,
+                glassCard,
+              ]}
+            >
+              {authFormContent}
+            </View>
+          </View>
         )}
-      </View>
 
-      <View style={styles.noteRow}>
-        <ShieldCheck size={15} color={theme.brand} strokeWidth={2.1} />
-        <Text style={[styles.noteText, { color: theme.textSecondary }]}>
-          {dict.authLocalKeepNote}
-        </Text>
+        <View style={styles.noteRow}>
+          <ShieldCheck size={15} color={theme.brand} strokeWidth={2.1} />
+          <Text style={[styles.noteText, { color: theme.textSecondary }]}>
+            {dict.authLocalKeepNote}
+          </Text>
+        </View>
       </View>
     </ScrollView>
   );
@@ -408,7 +469,32 @@ const styles = StyleSheet.create({
   scrollContent: {
     paddingHorizontal: 16,
     paddingBottom: 120,
-    gap: 16,
+  },
+  outerShell: {
+    width: '100%',
+    alignSelf: 'center',
+    gap: 14,
+  },
+  mobileStack: {
+    gap: 14,
+  },
+  splitShell: {
+    flexDirection: 'row',
+    borderRadius: 24,
+    padding: 12,
+    gap: 12,
+    overflow: 'hidden',
+  },
+  splitLeftCol: {
+    flex: 1.04,
+    minHeight: 460,
+  },
+  splitRightCol: {
+    flex: 1,
+    paddingHorizontal: 20,
+    paddingVertical: 18,
+    justifyContent: 'center',
+    gap: 12,
   },
   backLink: {
     flexDirection: 'row',
@@ -423,20 +509,20 @@ const styles = StyleSheet.create({
   },
   hero: {
     alignItems: 'center',
-    gap: 8,
-    paddingVertical: 4,
+    gap: 6,
+    paddingVertical: 2,
   },
   title: {
     fontFamily: FONTS.bold,
-    fontSize: 22,
+    fontSize: 21,
     textAlign: 'center',
   },
   subtitle: {
     fontFamily: FONTS.regular,
-    fontSize: 13.5,
-    lineHeight: 20,
+    fontSize: 13,
+    lineHeight: 19,
     textAlign: 'center',
-    maxWidth: 340,
+    maxWidth: 320,
   },
   card: {
     borderRadius: RADII.card,
@@ -456,6 +542,23 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     fontFamily: FONTS.medium,
     fontSize: 14.5,
+  },
+  passwordWrap: {
+    height: 46,
+    borderRadius: RADII.input,
+    paddingLeft: 14,
+    paddingRight: 10,
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  passwordInput: {
+    flex: 1,
+    height: '100%',
+    fontFamily: FONTS.medium,
+    fontSize: 14.5,
+  },
+  eyeBtn: {
+    padding: 6,
   },
   feedbackText: {
     fontFamily: FONTS.medium,

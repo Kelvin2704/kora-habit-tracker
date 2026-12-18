@@ -16,6 +16,8 @@ interface DbProfileRow {
   user_id: string;
   display_name: string;
   focus_goal: string;
+  avatar_url?: string | null;
+  bio?: string | null;
   onboarding_completed: boolean;
   theme_mode: string;
   liquid_glass: boolean;
@@ -208,7 +210,8 @@ export async function syncLocalToCloud(
   userId: string,
   userEmail: string | undefined,
   localState: AppState,
-  fallbackDisplayName?: string
+  fallbackDisplayName?: string,
+  fallbackAvatarUrl?: string
 ): Promise<{ mergedState: AppState; syncedHabitCount: number; error?: string }> {
   if (!supabase) {
     return { mergedState: localState, syncedHabitCount: 0, error: 'Supabase not configured' };
@@ -320,6 +323,15 @@ export async function syncLocalToCloud(
       remoteProfile?.display_name?.trim() ||
       fallbackDisplayName?.trim() ||
       '';
+    const resolvedAvatarUrl =
+      localState.profile.avatarUrl?.trim() ||
+      remoteProfile?.avatar_url?.trim() ||
+      fallbackAvatarUrl?.trim() ||
+      undefined;
+    const resolvedBio =
+      localState.profile.bio?.trim() ||
+      remoteProfile?.bio?.trim() ||
+      '';
     const resolvedGoal = (localState.profile.focusGoal ||
       remoteProfile?.focus_goal ||
       'balance') as FocusGoal;
@@ -345,6 +357,8 @@ export async function syncLocalToCloud(
         user_id: userId,
         display_name: resolvedName,
         focus_goal: resolvedGoal,
+        avatar_url: resolvedAvatarUrl ?? null,
+        bio: resolvedBio,
         onboarding_completed: resolvedOnboarding,
         theme_mode: resolvedThemeMode,
         liquid_glass: localState.settings.liquidGlass,
@@ -369,6 +383,8 @@ export async function syncLocalToCloud(
         ...localState.profile,
         name: resolvedName,
         focusGoal: resolvedGoal,
+        avatarUrl: resolvedAvatarUrl,
+        bio: resolvedBio,
         onboardingCompleted: resolvedOnboarding,
         createdAt: resolvedCreatedAt,
       },
@@ -383,6 +399,7 @@ export async function syncLocalToCloud(
         ...(localState.guestAccount ?? {}),
         isSignedIn: true,
         userEmail,
+        avatarUrl: fallbackAvatarUrl?.trim() || localState.guestAccount?.avatarUrl,
       },
     };
 
@@ -454,6 +471,8 @@ export async function pushProfileSettingsToCloud(
         user_id: userId,
         display_name: state.profile.name.trim(),
         focus_goal: state.profile.focusGoal,
+        avatar_url: state.profile.avatarUrl ?? null,
+        bio: state.profile.bio?.trim() ?? '',
         onboarding_completed: state.profile.onboardingCompleted,
         theme_mode: state.settings.themeMode ?? 'system',
         liquid_glass: state.settings.liquidGlass,
