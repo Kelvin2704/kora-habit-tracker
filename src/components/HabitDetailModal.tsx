@@ -307,7 +307,7 @@ export const HabitDetailModal: React.FC<HabitDetailModalProps> = ({
                   style={{ flex: 1 }}
                 >
                   <LinearGradient
-                    colors={lockedUntil ? [theme.surfaceSubtle, theme.surfaceSubtle] : isDone ? [theme.mint, theme.mint] : ['#0F766E', '#10B981']}
+                    colors={lockedUntil ? [theme.surfaceSubtle, theme.surfaceSubtle] : isDone ? [theme.mint, theme.mint] : ['#E45735', '#F97316']}
                     start={{ x: 0, y: 0 }}
                     end={{ x: 1, y: 1 }}
                     style={styles.primaryCta}
@@ -378,8 +378,8 @@ const styles = StyleSheet.create({
   sheet: {
     width: '100%',
     maxWidth: 440,
-    borderTopLeftRadius: 24,
-    borderTopRightRadius: 24,
+    borderTopLeftRadius: RADII.sheet,
+    borderTopRightRadius: RADII.sheet,
     paddingHorizontal: 16,
     paddingTop: 16,
     paddingBottom: 0,

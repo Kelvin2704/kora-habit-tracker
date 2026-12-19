@@ -1063,7 +1063,7 @@ export const HabitEditorModal: React.FC<HabitEditorModalProps> = ({
               style={{ opacity: name.trim() && !timeError ? 1 : 0.5 }}
             >
               <LinearGradient
-                colors={['#0F766E', '#10B981']}
+                colors={['#E45735', '#F97316']}
                 start={{ x: 0, y: 0 }}
                 end={{ x: 1, y: 1 }}
                 style={styles.saveBtn}
@@ -1085,8 +1085,8 @@ const styles = StyleSheet.create({
     justifyContent: 'flex-end',
   },
   sheet: {
-    borderTopLeftRadius: 24,
-    borderTopRightRadius: 24,
+    borderTopLeftRadius: RADII.sheet,
+    borderTopRightRadius: RADII.sheet,
     paddingHorizontal: 16,
     paddingTop: 16,
     paddingBottom: 0,
@@ -1111,9 +1111,9 @@ const styles = StyleSheet.create({
     fontSize: 20,
   },
   closeBtn: {
-    width: 36,
-    height: 36,
-    borderRadius: 12,
+    width: 34,
+    height: 34,
+    borderRadius: 999,
     alignItems: 'center',
     justifyContent: 'center',
   },

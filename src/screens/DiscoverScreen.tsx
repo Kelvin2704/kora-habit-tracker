@@ -45,7 +45,7 @@ import {
   MicroPod,
   PodChallengeDays,
 } from '../types/habit';
-import { SegmentedControl } from '../components/SegmentedControl';
+import { FolderTabsSheet } from '../components/FolderTabsSheet';
 import { HabitIcon } from '../components/HabitIcon';
 import { KoraAvatar } from '../components/KoraArtwork';
 
@@ -273,10 +273,10 @@ export const DiscoverScreen: React.FC<DiscoverScreenProps> = ({
         </Text>
       </View>
 
-      {/* Sub-Tabs: Blueprints | Micro-Pods */}
-      <SegmentedControl<DiscoverSubTab>
+      {/* Connected Folder Tabs: Blueprints | Micro-Pods */}
+      <FolderTabsSheet<DiscoverSubTab>
         theme={theme}
-        value={subTab}
+        activeKey={subTab}
         onChange={(nextTab) => {
           setSubTab(nextTab);
           if (nextTab === 'blueprints' && communityBlueprints.length === 0) {
@@ -285,18 +285,17 @@ export const DiscoverScreen: React.FC<DiscoverScreenProps> = ({
             void refreshPods();
           }
         }}
-        options={[
-          { value: 'blueprints', label: dict.tabDiscoverBlueprints },
+        tabs={[
+          { key: 'blueprints', label: dict.tabDiscoverBlueprints },
           {
-            value: 'pods',
+            key: 'pods',
             label:
               myPods.length > 0
                 ? `${dict.tabDiscoverPods} (${myPods.length})`
                 : dict.tabDiscoverPods,
           },
         ]}
-      />
-
+      >
       {subTab === 'blueprints' ? (
         <View style={styles.sectionStack}>
           {/* Focus Goal Filters */}
@@ -319,14 +318,12 @@ export const DiscoverScreen: React.FC<DiscoverScreenProps> = ({
                     styles.filterChip,
                     WEB_EASE_TRANSITION,
                     WEB_OUTLINE_NONE,
-                    active
-                      ? getOutlinedBrandStyle(theme)
-                      : {
-                          backgroundColor: theme.surfaceSubtle,
-                          borderColor: 'transparent',
-                          borderWidth: 1.25,
-                        },
-                    { opacity: pressed ? 0.78 : 1 },
+                    {
+                      backgroundColor: active
+                        ? theme.brandLight
+                        : theme.surfaceSubtle,
+                      opacity: pressed ? 0.78 : 1,
+                    },
                   ]}
                 >
                   <Text
@@ -346,9 +343,8 @@ export const DiscoverScreen: React.FC<DiscoverScreenProps> = ({
             <View
               style={[
                 styles.emptyCard,
-                { backgroundColor: theme.card },
+                { backgroundColor: theme.isDark ? '#241F21' : '#FCFBF9' },
                 !theme.isDark && !theme.isGlass && styles.softShadow,
-                glassCard,
               ]}
             >
               <ActivityIndicator size="small" color={theme.brand} />
@@ -357,9 +353,8 @@ export const DiscoverScreen: React.FC<DiscoverScreenProps> = ({
             <View
               style={[
                 styles.emptyCard,
-                { backgroundColor: theme.card },
+                { backgroundColor: theme.isDark ? '#241F21' : '#FCFBF9' },
                 !theme.isDark && !theme.isGlass && styles.softShadow,
-                glassCard,
               ]}
             >
               <Text style={[styles.emptyTitle, { color: theme.textPrimary }]}>
@@ -394,9 +389,8 @@ export const DiscoverScreen: React.FC<DiscoverScreenProps> = ({
                     key={bp.id}
                     style={[
                       styles.blueprintCard,
-                      { backgroundColor: theme.card },
+                      { backgroundColor: theme.isDark ? '#241F21' : '#FCFBF9' },
                       !theme.isDark && !theme.isGlass && styles.softShadow,
-                      glassCard,
                     ]}
                   >
                     <View style={styles.bpAuthorHeader}>
@@ -478,7 +472,7 @@ export const DiscoverScreen: React.FC<DiscoverScreenProps> = ({
                           WEB_OUTLINE_NONE,
                           alreadyAdopted
                             ? { backgroundColor: theme.surfaceSubtle }
-                            : getOutlinedBrandStyle(theme),
+                            : { backgroundColor: theme.brandLight },
                           { opacity: pressed ? 0.78 : 1 },
                         ]}
                       >
@@ -528,9 +522,8 @@ export const DiscoverScreen: React.FC<DiscoverScreenProps> = ({
             <View
               style={[
                 styles.emptyCard,
-                { backgroundColor: theme.card },
+                { backgroundColor: theme.isDark ? '#241F21' : '#FCFBF9' },
                 !theme.isDark && !theme.isGlass && styles.softShadow,
-                glassCard,
               ]}
             >
               <View
@@ -568,9 +561,8 @@ export const DiscoverScreen: React.FC<DiscoverScreenProps> = ({
               <View
                 style={[
                   styles.podToolbarCard,
-                  { backgroundColor: theme.card },
+                  { backgroundColor: theme.isDark ? '#241F21' : '#FCFBF9' },
                   !theme.isDark && !theme.isGlass && styles.softShadow,
-                  glassCard,
                 ]}
               >
                 <TextInput
@@ -600,7 +592,7 @@ export const DiscoverScreen: React.FC<DiscoverScreenProps> = ({
                     styles.toolbarOutlineBtn,
                     WEB_EASE_TRANSITION,
                     WEB_OUTLINE_NONE,
-                    getOutlinedBrandStyle(theme),
+                    { backgroundColor: theme.brandLight },
                     {
                       opacity:
                         !inviteInput.trim() || joiningCode
@@ -624,7 +616,7 @@ export const DiscoverScreen: React.FC<DiscoverScreenProps> = ({
                   ]}
                 >
                   <LinearGradient
-                    colors={['#0F766E', '#10B981']}
+                    colors={['#E45735', '#F97316']}
                     start={{ x: 0, y: 0 }}
                     end={{ x: 1, y: 1 }}
                     style={styles.toolbarPrimaryBtn}
@@ -646,9 +638,8 @@ export const DiscoverScreen: React.FC<DiscoverScreenProps> = ({
                 <View
                   style={[
                     styles.emptyCard,
-                    { backgroundColor: theme.card },
+                    { backgroundColor: theme.isDark ? '#241F21' : '#FCFBF9' },
                     !theme.isDark && !theme.isGlass && styles.softShadow,
-                    glassCard,
                   ]}
                 >
                   <ActivityIndicator size="small" color={theme.brand} />
@@ -657,9 +648,8 @@ export const DiscoverScreen: React.FC<DiscoverScreenProps> = ({
                 <View
                   style={[
                     styles.emptyCard,
-                    { backgroundColor: theme.card },
+                    { backgroundColor: theme.isDark ? '#241F21' : '#FCFBF9' },
                     !theme.isDark && !theme.isGlass && styles.softShadow,
-                    glassCard,
                   ]}
                 >
                   <Text style={[styles.emptyTitle, { color: theme.textPrimary }]}>
@@ -689,11 +679,10 @@ export const DiscoverScreen: React.FC<DiscoverScreenProps> = ({
                           WEB_EASE_TRANSITION,
                           WEB_OUTLINE_NONE,
                           {
-                            backgroundColor: theme.card,
+                            backgroundColor: theme.isDark ? '#241F21' : '#FCFBF9',
                             opacity: pressed ? 0.92 : 1,
                           },
                           !theme.isDark && !theme.isGlass && styles.softShadow,
-                          glassCard,
                         ]}
                       >
                         <View style={styles.podHeaderRow}>
@@ -831,9 +820,8 @@ export const DiscoverScreen: React.FC<DiscoverScreenProps> = ({
                           key={pod.id}
                           style={[
                             styles.openPodCard,
-                            { backgroundColor: theme.card },
+                            { backgroundColor: theme.isDark ? '#241F21' : '#FCFBF9' },
                             !theme.isDark && !theme.isGlass && styles.softShadow,
-                            glassCard,
                           ]}
                         >
                           <View
@@ -913,6 +901,7 @@ export const DiscoverScreen: React.FC<DiscoverScreenProps> = ({
           )}
         </View>
       )}
+      </FolderTabsSheet>
 
       {/* Modal: Pick a Habit to Create a New Micro-Pod */}
       <Modal
@@ -1155,7 +1144,7 @@ export const DiscoverScreen: React.FC<DiscoverScreenProps> = ({
                   ]}
                 >
                   <LinearGradient
-                    colors={['#0F766E', '#10B981']}
+                    colors={['#E45735', '#F97316']}
                     start={{ x: 0, y: 0 }}
                     end={{ x: 1, y: 1 }}
                     style={styles.modalPrimaryBtn}
@@ -1352,7 +1341,7 @@ export const DiscoverScreen: React.FC<DiscoverScreenProps> = ({
                     ]}
                   >
                     <LinearGradient
-                      colors={['#0F766E', '#10B981']}
+                      colors={['#E45735', '#F97316']}
                       start={{ x: 0, y: 0 }}
                       end={{ x: 1, y: 1 }}
                       style={styles.modalPrimaryBtn}
@@ -1675,8 +1664,8 @@ const styles = StyleSheet.create({
     justifyContent: 'flex-end',
   },
   modalSheet: {
-    borderTopLeftRadius: 24,
-    borderTopRightRadius: 24,
+    borderTopLeftRadius: RADII.sheet,
+    borderTopRightRadius: RADII.sheet,
     paddingHorizontal: 16,
     paddingBottom: 0,
     paddingTop: 10,

@@ -68,7 +68,7 @@ export const CloudSyncChoiceModal: React.FC = () => {
             ]}
           >
             <LinearGradient
-              colors={['#0F766E', '#10B981']}
+              colors={['#E45735', '#F97316']}
               start={{ x: 0, y: 0 }}
               end={{ x: 1, y: 1 }}
               style={styles.primaryOption}

@@ -144,7 +144,7 @@ export const HabitCareModal: React.FC<HabitCareModalProps> = ({
                   ]}
                 >
                   <LinearGradient
-                    colors={['#0F766E', '#10B981']}
+                    colors={['#E45735', '#F97316']}
                     start={{ x: 0, y: 0 }}
                     end={{ x: 1, y: 1 }}
                     style={styles.primaryBtn}
@@ -263,7 +263,7 @@ export const HabitCareModal: React.FC<HabitCareModalProps> = ({
                   ]}
                 >
                   <LinearGradient
-                    colors={['#0F766E', '#10B981']}
+                    colors={['#E45735', '#F97316']}
                     start={{ x: 0, y: 0 }}
                     end={{ x: 1, y: 1 }}
                     style={styles.primaryBtn}
@@ -306,8 +306,8 @@ const styles = StyleSheet.create({
     width: '100%',
     maxWidth: 480,
     alignSelf: 'center',
-    borderTopLeftRadius: 24,
-    borderTopRightRadius: 24,
+    borderTopLeftRadius: RADII.sheet,
+    borderTopRightRadius: RADII.sheet,
     padding: 16,
     paddingBottom: 24,
     gap: 12,

@@ -51,7 +51,9 @@ export function SegmentedControl<T extends string>({
       onLayout={handleLayout}
       style={[
         styles.container,
-        { backgroundColor: theme.surfaceSubtle },
+        {
+          backgroundColor: theme.surfaceSubtle,
+        },
       ]}
     >
       {itemWidth > 0 && (
@@ -97,7 +99,7 @@ const styles = StyleSheet.create({
   container: {
     flexDirection: 'row',
     padding: 4,
-    borderRadius: 14,
+    borderRadius: 999,
     position: 'relative',
   },
   thumb: {
@@ -105,11 +107,11 @@ const styles = StyleSheet.create({
     top: 4,
     bottom: 4,
     left: 4,
-    borderRadius: 10,
+    borderRadius: 999,
     shadowColor: '#1C1917',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.08,
-    shadowRadius: 6,
+    shadowRadius: 8,
     elevation: 2,
   },
   btn: {

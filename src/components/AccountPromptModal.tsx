@@ -123,7 +123,7 @@ export const AccountPromptModal: React.FC<AccountPromptModalProps> = ({
             ]}
           >
             <LinearGradient
-              colors={['#0F766E', '#10B981']}
+              colors={['#E45735', '#F97316']}
               start={{ x: 0, y: 0 }}
               end={{ x: 1, y: 1 }}
               style={styles.primaryBtn}
@@ -161,8 +161,8 @@ const styles = StyleSheet.create({
     justifyContent: 'flex-end',
   },
   sheet: {
-    borderTopLeftRadius: 24,
-    borderTopRightRadius: 24,
+    borderTopLeftRadius: RADII.sheet,
+    borderTopRightRadius: RADII.sheet,
     padding: 16,
     paddingBottom: 24,
     alignItems: 'center',
@@ -180,7 +180,7 @@ const styles = StyleSheet.create({
     top: 16,
     width: 34,
     height: 34,
-    borderRadius: 12,
+    borderRadius: 999,
     alignItems: 'center',
     justifyContent: 'center',
   },

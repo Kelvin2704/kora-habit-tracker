@@ -6,6 +6,7 @@ export interface ThemePalette {
   isGlass: boolean;
   bg: string;
   bgGradient: [string, string, string];
+  auroraGradient: [string, string, string];
   card: string;
   surfaceSubtle: string;
   surfaceHover: string;
@@ -13,6 +14,7 @@ export interface ThemePalette {
   glassHighlight: string;
   textPrimary: string;
   textSecondary: string;
+  ink: string;
   brand: string;
   brandLight: string;
   mint: string;
@@ -29,83 +31,89 @@ export interface ThemePalette {
 export const LIGHT_THEME: ThemePalette = {
   isDark: false,
   isGlass: false,
-  bg: '#FAF7F2',
-  bgGradient: ['#FAF7F2', '#FAF7F2', '#FAF7F2'],
+  bg: '#FAF8F5',
+  bgGradient: ['#FBD9C2', '#F7D7E3', '#FAF8F5'],
+  auroraGradient: ['#FBD9C2', '#F8DCE6', '#FAF8F5'],
   card: '#FFFFFF',
-  surfaceSubtle: '#F2ECE3',
-  surfaceHover: '#E7DFD3',
+  surfaceSubtle: '#F5F1EC',
+  surfaceHover: '#EAE3DA',
   glassBorder: 'transparent',
   glassHighlight: 'transparent',
   textPrimary: '#1C1917',
   textSecondary: '#78716C',
-  brand: '#0F766E',
-  brandLight: 'rgba(15, 118, 110, 0.10)',
+  ink: '#1C1917',
+  brand: '#E45735',
+  brandLight: 'rgba(228, 87, 53, 0.11)',
   mint: '#10B981',
   mintSoft: 'rgba(16, 185, 129, 0.14)',
   amber: '#D97706',
   amberSoft: 'rgba(245, 158, 11, 0.13)',
-  creamAccent: '#F6F1E9',
-  navBg: 'rgba(255, 253, 249, 0.88)',
-  lineMuted: '#E3DBD0',
+  creamAccent: '#F8F3ED',
+  navBg: 'rgba(28, 25, 23, 0.94)',
+  lineMuted: 'rgba(28, 25, 23, 0.065)',
   danger: '#E11D48',
-  heat: ['#EDE6DB', '#A7F3D0', '#34D399', '#10B981', '#0F766E'],
+  heat: ['#EFEAE3', '#FDE0CF', '#FBB694', '#F07552', '#D94826'],
 };
 
 export const DARK_THEME: ThemePalette = {
   isDark: true,
   isGlass: false,
-  bg: '#0D1117',
-  bgGradient: ['#0D1117', '#0D1117', '#0D1117'],
-  card: '#161C24',
-  surfaceSubtle: '#1F2732',
-  surfaceHover: '#2A3442',
+  bg: '#121011',
+  bgGradient: ['#2B1B18', '#221721', '#121011'],
+  auroraGradient: ['#2E1C18', '#241720', '#121011'],
+  card: '#1C191A',
+  surfaceSubtle: '#262123',
+  surfaceHover: '#322B2E',
   glassBorder: 'transparent',
   glassHighlight: 'transparent',
-  textPrimary: '#F9FAFB',
-  textSecondary: '#9CA3AF',
-  brand: '#14B8A6',
-  brandLight: 'rgba(20, 184, 166, 0.16)',
+  textPrimary: '#FAF8F5',
+  textSecondary: '#A8A29E',
+  ink: '#FAF8F5',
+  brand: '#FF7A59',
+  brandLight: 'rgba(255, 122, 89, 0.17)',
   mint: '#10B981',
   mintSoft: 'rgba(16, 185, 129, 0.16)',
   amber: '#F59E0B',
   amberSoft: 'rgba(245, 158, 11, 0.14)',
-  creamAccent: '#1C232D',
-  navBg: 'rgba(22, 28, 36, 0.88)',
-  lineMuted: '#2A3442',
+  creamAccent: '#231E20',
+  navBg: 'rgba(28, 25, 27, 0.94)',
+  lineMuted: 'rgba(255, 255, 255, 0.08)',
   danger: '#FB7185',
-  heat: ['#1F2732', '#064E3B', '#047857', '#10B981', '#34D399'],
+  heat: ['#262123', '#52251B', '#8C3826', '#D95A3A', '#FF7A59'],
 };
 
 export const LIQUID_GLASS_LIGHT_THEME: ThemePalette = {
   ...LIGHT_THEME,
   isGlass: true,
-  bg: '#EDF3F1',
-  bgGradient: ['#E5F2EE', '#F6F1E9', '#E7F0F7'],
-  card: 'rgba(255, 255, 255, 0.56)',
-  surfaceSubtle: 'rgba(255, 255, 255, 0.44)',
-  surfaceHover: 'rgba(255, 255, 255, 0.72)',
-  glassBorder: 'rgba(255, 255, 255, 0.82)',
-  glassHighlight: 'rgba(255, 255, 255, 0.92)',
-  creamAccent: 'rgba(255, 255, 255, 0.48)',
-  navBg: 'rgba(255, 255, 255, 0.52)',
-  lineMuted: 'rgba(120, 113, 108, 0.28)',
-  heat: ['rgba(255,255,255,0.55)', '#A7F3D0', '#34D399', '#10B981', '#0F766E'],
+  bg: '#F8EFEA',
+  bgGradient: ['#FCDFD0', '#F8DCE6', '#FAF7F4'],
+  auroraGradient: ['#FBD9C2', '#F8DCE6', '#FAF7F4'],
+  card: 'rgba(255, 255, 255, 0.66)',
+  surfaceSubtle: 'rgba(255, 255, 255, 0.50)',
+  surfaceHover: 'rgba(255, 255, 255, 0.78)',
+  glassBorder: 'rgba(255, 255, 255, 0.85)',
+  glassHighlight: 'rgba(255, 255, 255, 0.95)',
+  creamAccent: 'rgba(255, 255, 255, 0.54)',
+  navBg: 'rgba(28, 25, 23, 0.86)',
+  lineMuted: 'rgba(28, 25, 23, 0.08)',
+  heat: ['rgba(255,255,255,0.6)', '#FDE0CF', '#FBB694', '#F07552', '#D94826'],
 };
 
 export const LIQUID_GLASS_DARK_THEME: ThemePalette = {
   ...DARK_THEME,
   isGlass: true,
-  bg: '#081216',
-  bgGradient: ['#07191C', '#0C1524', '#121728'],
+  bg: '#100D0F',
+  bgGradient: ['#2B1815', '#211524', '#100D0F'],
+  auroraGradient: ['#2E1916', '#241524', '#100D0F'],
   card: 'rgba(255, 255, 255, 0.085)',
   surfaceSubtle: 'rgba(255, 255, 255, 0.06)',
   surfaceHover: 'rgba(255, 255, 255, 0.14)',
-  glassBorder: 'rgba(255, 255, 255, 0.18)',
-  glassHighlight: 'rgba(255, 255, 255, 0.28)',
+  glassBorder: 'rgba(255, 255, 255, 0.16)',
+  glassHighlight: 'rgba(255, 255, 255, 0.26)',
   creamAccent: 'rgba(255, 255, 255, 0.07)',
-  navBg: 'rgba(18, 28, 38, 0.58)',
-  lineMuted: 'rgba(255, 255, 255, 0.18)',
-  heat: ['rgba(255,255,255,0.08)', '#064E3B', '#047857', '#10B981', '#34D399'],
+  navBg: 'rgba(28, 24, 26, 0.74)',
+  lineMuted: 'rgba(255, 255, 255, 0.12)',
+  heat: ['rgba(255,255,255,0.08)', '#52251B', '#8C3826', '#D95A3A', '#FF7A59'],
 };
 
 export function getThemePalette(isDark: boolean, isGlass: boolean): ThemePalette {
@@ -169,10 +177,31 @@ export const FONTS = {
 } as const;
 
 export const RADII = {
-  card: 20,
-  input: 12,
+  card: 28,
+  hero: 32,
+  sheet: 30,
+  input: 18,
   pill: 999,
 } as const;
+
+/** Tactile soft pebble elevation (skipped when glass style supplies its own shadow). */
+export function getPebbleShadowStyle(theme: ThemePalette): ViewStyle {
+  if (theme.isGlass) return {};
+  if (Platform.OS === 'web') {
+    return {
+      boxShadow: theme.isDark
+        ? '0 8px 24px rgba(0, 0, 0, 0.35)'
+        : '0 6px 20px rgba(28, 25, 23, 0.055), 0 1px 3px rgba(28, 25, 23, 0.04)',
+    } as ViewStyle;
+  }
+  return {
+    shadowColor: theme.isDark ? '#000000' : '#1C1917',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: theme.isDark ? 0.32 : 0.055,
+    shadowRadius: 12,
+    elevation: 3,
+  };
+}
 
 /** Unified XS badge geometry (25px height) used across all status/count pills. */
 export const BADGE_XS: ViewStyle = {

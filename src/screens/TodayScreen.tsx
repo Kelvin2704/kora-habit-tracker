@@ -11,14 +11,14 @@ import {
   View,
 } from 'react-native';
 import Svg, { Circle } from 'react-native-svg';
-import { Calendar as CalendarIcon, Plus, Users } from 'lucide-react-native';
+import { Calendar as CalendarIcon, Layers, List, Plus, Users } from 'lucide-react-native';
 import { useKora } from '../store/useKoraStore';
 import {
   BADGE_XS,
   BADGE_XS_TEXT,
   FONTS,
   getGlassCardStyle,
-  getOutlinedBrandStyle,
+  getPebbleShadowStyle,
   RADII,
   ThemePalette,
   WEB_EASE_TRANSITION,
@@ -43,8 +43,9 @@ import {
   parseHHMM,
 } from '../utils/schedule';
 import { CalendarHeader } from '../components/CalendarHeader';
+import { FolderTabOption, FolderTabsSheet } from '../components/FolderTabsSheet';
+import { StackHabitItem, SwipeableHabitDeck } from '../components/SwipeableHabitDeck';
 import { TimelineHabitRow } from '../components/TimelineHabitRow';
-import { MiniFlame } from '../components/KoraLogo';
 
 interface TodayScreenProps {
   onOpenHabitDetail: (habitId: string) => void;
@@ -230,13 +231,15 @@ export const TodayScreen: React.FC<TodayScreenProps> = ({
   const glassCard = getGlassCardStyle(theme);
   const compact = useWindowDimensions().width < 380;
   const [todayFilter, setTodayFilter] = useState<'all' | 'personal' | 'pod'>('all');
+  const [soloTab, setSoloTab] = useState<'upcoming' | 'done'>('upcoming');
+  const [statusFilter, setStatusFilter] = useState<'all' | 'pending' | 'done'>('all');
+  const [viewMode, setViewMode] = useState<'timeline' | 'stack'>('timeline');
   const selectedDate = parseDateKey(selectedDateKey);
   const isToday = selectedDateKey === getTodayKey();
   const isFuture = isFutureDate(selectedDateKey);
   const isPast = isPastDate(selectedDateKey);
   const dateLabel = formatShortDate(selectedDate, lang);
   const stats = getDayStats(selectedDateKey);
-  const streak = getOverallStreak();
   const scheduled = getScheduledHabitsForDate(selectedDateKey);
 
   const findLinkedPod = (habit: Habit) =>
@@ -294,6 +297,62 @@ export const TodayScreen: React.FC<TodayScreenProps> = ({
     parseHHMM(a.time, 480) - parseHHMM(b.time, 480)
   );
 
+  const orderedWithState = ordered.map((item) => ({
+    ...item,
+    itemIsDone:
+      !isFuture &&
+      (item.slot
+        ? item.log.value >= item.slot.target
+        : isHabitCompleted(item.habit, item.log)),
+  }));
+  const isSoloFolderMode = myPods.length === 0;
+  const soloUpcomingItems = orderedWithState.filter((item) => !item.itemIsDone);
+  const soloDoneItems = orderedWithState.filter((item) => item.itemIsDone);
+  const tabPendingCount = soloUpcomingItems.length;
+  const tabDoneCount = soloDoneItems.length;
+  const visibleOrdered = isSoloFolderMode
+    ? soloTab === 'upcoming'
+      ? soloUpcomingItems
+      : soloDoneItems
+    : statusFilter === 'all'
+    ? orderedWithState
+    : orderedWithState.filter((item) =>
+        statusFilter === 'done' ? item.itemIsDone : !item.itemIsDone
+      );
+
+  const folderTabs: FolderTabOption<string>[] = isSoloFolderMode
+    ? [
+        {
+          key: 'upcoming',
+          label: `${dict.todayTabUpcoming} (${soloUpcomingItems.length})`,
+        },
+        {
+          key: 'done',
+          label: `${dict.todayTabDone} (${soloDoneItems.length})`,
+        },
+      ]
+    : [
+        {
+          key: 'all',
+          label: `${dict.todayFilterAll} (${scheduled.length})`,
+        },
+        {
+          key: 'personal',
+          label: `${dict.todayFilterPersonal} (${personalCount})`,
+        },
+        {
+          key: 'pod',
+          label: `${dict.todayFilterPod} (${podCount})`,
+          icon: (
+            <Users
+              size={12}
+              color={activeFilter === 'pod' ? theme.brand : theme.textSecondary}
+              strokeWidth={2.2}
+            />
+          ),
+        },
+      ];
+
   let lastPeriod: TimeOfDay | null = null;
   let nowMarkerInserted = false;
   let firstPendingFound = false;
@@ -314,15 +373,36 @@ export const TodayScreen: React.FC<TodayScreenProps> = ({
       contentContainerStyle={styles.scrollContent}
       showsVerticalScrollIndicator={false}
     >
-      {/* Summary Header Card with Animated Progress Ring & Overview Progress Line */}
+      {/* Borderless Summary Hero Card with Animated Progress Ring */}
       <View
         style={[
           styles.summaryCard,
-          { backgroundColor: theme.card },
-          !theme.isDark && !theme.isGlass && styles.cardShadow,
+          {
+            backgroundColor: theme.isDark
+              ? theme.card
+              : 'rgba(255, 255, 255, 0.88)',
+          },
+          getPebbleShadowStyle(theme),
           glassCard,
         ]}
       >
+        <View
+          pointerEvents="none"
+          style={[
+            styles.summaryBubbleTop,
+            {
+              backgroundColor:
+                stats.pct >= 100 ? theme.mintSoft : theme.brandLight,
+            },
+          ]}
+        />
+        <View
+          pointerEvents="none"
+          style={[
+            styles.summaryBubbleBottom,
+            { backgroundColor: theme.amberSoft },
+          ]}
+        />
         <View style={styles.summaryTopRow}>
           <View style={styles.summaryLeft}>
             <Text style={[styles.dateLabel, { color: isToday ? theme.brand : theme.textSecondary }]}>
@@ -333,31 +413,23 @@ export const TodayScreen: React.FC<TodayScreenProps> = ({
               {headerHeadline}
             </Text>
 
-            <View style={styles.streakRow}>
-              {isFuture ? (
-                <Text style={[styles.previewNote, { color: theme.textSecondary }]}>
-                  {dict.schedulePreview}
-                </Text>
-              ) : isPast ? (
-                <Text style={[styles.previewNote, { color: theme.textSecondary }]}>
-                  {dict.historyPreview}
-                </Text>
-              ) : (
-                <>
-                  <View style={styles.streakPill}>
-                    <MiniFlame size={15} color={theme.amber} />
-                    <Text style={[styles.streakText, { color: theme.amber }]}>
-                      {dict.dayStreak(streak)}
-                    </Text>
-                  </View>
-                  {stats.skipped > 0 && (
-                    <Text style={[styles.restText, { color: theme.textSecondary }]}>
-                      {dict.restCount(stats.skipped)}
-                    </Text>
-                  )}
-                </>
-              )}
-            </View>
+            {(isFuture || isPast || stats.skipped > 0) && (
+              <View style={styles.streakRow}>
+                {isFuture ? (
+                  <Text style={[styles.previewNote, { color: theme.textSecondary }]}>
+                    {dict.schedulePreview}
+                  </Text>
+                ) : isPast ? (
+                  <Text style={[styles.previewNote, { color: theme.textSecondary }]}>
+                    {dict.historyPreview}
+                  </Text>
+                ) : (
+                  <Text style={[styles.restText, { color: theme.textSecondary }]}>
+                    {dict.restCount(stats.skipped)}
+                  </Text>
+                )}
+              </View>
+            )}
           </View>
 
           {isFuture ? (
@@ -387,63 +459,13 @@ export const TodayScreen: React.FC<TodayScreenProps> = ({
       {/* Navigable Calendar Strip + Expandable Month */}
       <CalendarHeader />
 
-      {/* Personal vs Group Filter (shown when user has at least 1 Micro-Pod) */}
-      {myPods.length > 0 && scheduled.length > 0 && (
-        <View style={styles.filterRow}>
-          {(
-            [
-              { key: 'all', label: `${dict.todayFilterAll} (${scheduled.length})` },
-              { key: 'personal', label: `${dict.todayFilterPersonal} (${personalCount})` },
-              { key: 'pod', label: `${dict.todayFilterPod} (${podCount})`, icon: true },
-            ] as const
-          ).map((chip) => {
-            const active = activeFilter === chip.key;
-            return (
-              <Pressable
-                key={chip.key}
-                onPress={() => setTodayFilter(chip.key)}
-                style={({ pressed }) => [
-                  styles.filterChip,
-                  WEB_EASE_TRANSITION,
-                  Platform.OS === 'web' && ({ outlineStyle: 'none' } as object),
-                  active
-                    ? getOutlinedBrandStyle(theme)
-                    : {
-                        backgroundColor: theme.surfaceSubtle,
-                        borderWidth: 1,
-                        borderColor: 'transparent',
-                      },
-                  { opacity: pressed ? 0.78 : 1 },
-                ]}
-              >
-                {'icon' in chip && chip.icon && (
-                  <Users
-                    size={12}
-                    color={active ? theme.brand : theme.textSecondary}
-                    strokeWidth={2.2}
-                  />
-                )}
-                <Text
-                  style={[
-                    styles.filterChipText,
-                    { color: active ? theme.brand : theme.textSecondary },
-                  ]}
-                >
-                  {chip.label}
-                </Text>
-              </Pressable>
-            );
-          })}
-        </View>
-      )}
-
-      {/* Vertical Progress Line Timeline */}
+      {/* Connected Folder Tabs + White Timeline Sheet */}
       {scheduled.length === 0 ? (
         <View
           style={[
             styles.emptyCard,
             { backgroundColor: theme.card },
-            !theme.isDark && !theme.isGlass && styles.cardShadow,
+            getPebbleShadowStyle(theme),
             glassCard,
           ]}
         >
@@ -460,8 +482,10 @@ export const TodayScreen: React.FC<TodayScreenProps> = ({
                 style={({ pressed }) => [
                   styles.emptySecondaryBtn,
                   WEB_EASE_TRANSITION,
-                  getOutlinedBrandStyle(theme),
-                  { opacity: pressed ? 0.78 : 1 },
+                  {
+                    backgroundColor: theme.brandLight,
+                    opacity: pressed ? 0.78 : 1,
+                  },
                 ]}
               >
                 <Text style={[styles.emptySecondaryText, { color: theme.brand }]}>
@@ -500,81 +524,343 @@ export const TodayScreen: React.FC<TodayScreenProps> = ({
             </View>
           )}
         </View>
-      ) : filteredScheduled.length === 0 ? (
-        <View
-          style={[
-            styles.emptyCard,
-            { backgroundColor: theme.card },
-            !theme.isDark && !theme.isGlass && styles.cardShadow,
-            glassCard,
-          ]}
-        >
-          <Text style={[styles.emptyTitle, { color: theme.textPrimary }]}>
-            {activeFilter === 'pod' ? dict.todayFilterPod : dict.todayFilterPersonal}
-          </Text>
-          <Text style={[styles.emptySub, { color: theme.textSecondary }]}>
-            {dict.noHabitsPastSub}
-          </Text>
-          <View style={styles.emptyActions}>
-            <Pressable
-              onPress={() => setTodayFilter('all')}
-              style={({ pressed }) => [
-                styles.emptySecondaryBtn,
-                WEB_EASE_TRANSITION,
-                getOutlinedBrandStyle(theme),
-                Platform.OS === 'web' && ({ outlineStyle: 'none' } as object),
-                { opacity: pressed ? 0.78 : 1 },
-              ]}
-            >
-              <Text style={[styles.emptySecondaryText, { color: theme.brand }]}>
-                {dict.todayFilterAll} ({scheduled.length})
-              </Text>
-            </Pressable>
-          </View>
-        </View>
       ) : (
-        <View>
-          <View style={styles.sectionHeader}>
-            <Text style={[styles.sectionTitle, { color: theme.textPrimary }]}>
-              {isFuture ? dict.plannedSchedule : dict.dailyTimeline}
-            </Text>
-            <Text style={[styles.sectionCount, { color: theme.textSecondary }]}>
-              {isFuture
-                ? dict.plannedCount(filteredScheduled.length)
-                : `${stats.completed}/${stats.activeTotal}`}
-            </Text>
-          </View>
+        <FolderTabsSheet
+          tabs={folderTabs}
+          activeKey={isSoloFolderMode ? soloTab : activeFilter}
+          onChange={(nextKey) => {
+            if (isSoloFolderMode) {
+              setSoloTab(nextKey as 'upcoming' | 'done');
+            } else {
+              setTodayFilter(nextKey as 'all' | 'personal' | 'pod');
+            }
+          }}
+          theme={theme}
+        >
+          {(isSoloFolderMode ? scheduled.length > 0 : orderedWithState.length > 0) && (
+            <View style={styles.sheetToolbarRow}>
+              {!isSoloFolderMode ? (
+                <View style={styles.statusFilterGroup}>
+                  {(
+                    [
+                      { key: 'all', label: dict.filterStatusAll },
+                      { key: 'pending', label: `${dict.filterStatusPending} (${tabPendingCount})` },
+                      { key: 'done', label: `${dict.filterStatusDone} (${tabDoneCount})` },
+                    ] as const
+                  ).map((st) => {
+                    const active = statusFilter === st.key;
+                    return (
+                      <Pressable
+                        key={st.key}
+                        onPress={() => setStatusFilter(st.key)}
+                        style={({ pressed }) => [
+                          styles.statusChip,
+                          WEB_EASE_TRANSITION,
+                          Platform.OS === 'web' && ({ outlineStyle: 'none' } as object),
+                          {
+                            backgroundColor: active
+                              ? theme.brandLight
+                              : theme.surfaceSubtle,
+                            opacity: pressed ? 0.78 : 1,
+                          },
+                        ]}
+                      >
+                        <Text
+                          style={[
+                            styles.statusChipText,
+                            {
+                              color: active ? theme.brand : theme.textSecondary,
+                              fontFamily: active ? FONTS.bold : FONTS.medium,
+                            },
+                          ]}
+                        >
+                          {st.label}
+                        </Text>
+                      </Pressable>
+                    );
+                  })}
+                </View>
+              ) : (
+                <Text style={[styles.sheetToolbarLabel, { color: theme.textSecondary }]}>
+                  {viewMode === 'stack' ? dict.todayViewStack : dict.dailyTimeline} · {visibleOrdered.length}
+                </Text>
+              )}
 
-          {ordered.map(({ habit, log, slot, period, unassigned }) => {
-            const isDone = !isFuture && (slot ? log.value >= slot.target : isHabitCompleted(habit, log));
-            const isSkipped = !isFuture && log.skipped;
-            const lockedUntil = isToday ? getHabitLockedUntil(habit, nowStr, slot?.time) : null;
-            const isNextUp =
-              isToday && !isDone && !isSkipped && !lockedUntil && !firstPendingFound;
-            if (isNextUp) firstPendingFound = true;
+              <View
+                style={[
+                  styles.viewModeSwitch,
+                  { backgroundColor: theme.surfaceSubtle },
+                ]}
+              >
+                <Pressable
+                  accessibilityLabel={dict.todayViewTimeline}
+                  onPress={() => setViewMode('timeline')}
+                  style={({ pressed }) => [
+                    styles.viewModeBtn,
+                    WEB_EASE_TRANSITION,
+                    Platform.OS === 'web' && ({ outlineStyle: 'none' } as object),
+                    viewMode === 'timeline' && { backgroundColor: theme.ink },
+                    { opacity: pressed ? 0.78 : 1 },
+                  ]}
+                >
+                  <List
+                    size={15}
+                    color={
+                      viewMode === 'timeline'
+                        ? theme.isDark
+                          ? '#1C1917'
+                          : '#FFFFFF'
+                        : theme.textSecondary
+                    }
+                    strokeWidth={2.2}
+                  />
+                </Pressable>
+                <Pressable
+                  accessibilityLabel={dict.todayViewStack}
+                  onPress={() => setViewMode('stack')}
+                  style={({ pressed }) => [
+                    styles.viewModeBtn,
+                    WEB_EASE_TRANSITION,
+                    Platform.OS === 'web' && ({ outlineStyle: 'none' } as object),
+                    viewMode === 'stack' && { backgroundColor: theme.ink },
+                    { opacity: pressed ? 0.78 : 1 },
+                  ]}
+                >
+                  <Layers
+                    size={15}
+                    color={
+                      viewMode === 'stack'
+                        ? theme.isDark
+                          ? '#1C1917'
+                          : '#FFFFFF'
+                        : theme.textSecondary
+                    }
+                    strokeWidth={2.2}
+                  />
+                </Pressable>
+              </View>
+            </View>
+          )}
+          {visibleOrdered.length === 0 ? (
+            <View style={styles.sheetEmptyInner}>
+              <Text style={[styles.emptyTitle, { color: theme.textPrimary }]}>
+                {isSoloFolderMode
+                  ? soloTab === 'upcoming'
+                    ? dict.allDone(userName)
+                    : dict.noHabits
+                  : statusFilter === 'pending' && tabPendingCount === 0 && tabDoneCount > 0
+                  ? dict.allDone(userName)
+                  : activeFilter === 'pod'
+                  ? dict.todayFilterPod
+                  : dict.todayFilterPersonal}
+              </Text>
+              <Text style={[styles.emptySub, { color: theme.textSecondary }]}>
+                {isSoloFolderMode && soloTab === 'upcoming' && soloDoneItems.length > 0
+                  ? `${stats.completed}/${stats.activeTotal}`
+                  : statusFilter === 'pending' && tabPendingCount === 0 && tabDoneCount > 0
+                  ? `${tabDoneCount} ${dict.filterStatusDone.toLowerCase()}`
+                  : dict.noHabitsPastSub}
+              </Text>
+              <View style={styles.emptyActions}>
+                <Pressable
+                  onPress={() =>
+                    isSoloFolderMode
+                      ? setSoloTab(soloTab === 'upcoming' ? 'done' : 'upcoming')
+                      : statusFilter !== 'all'
+                      ? setStatusFilter('all')
+                      : setTodayFilter('all')
+                  }
+                  style={({ pressed }) => [
+                    styles.emptySecondaryBtn,
+                    WEB_EASE_TRANSITION,
+                    {
+                      backgroundColor: theme.surfaceSubtle,
+                      opacity: pressed ? 0.78 : 1,
+                    },
+                  ]}
+                >
+                  <Text style={[styles.emptySecondaryText, { color: theme.brand }]}>
+                    {isSoloFolderMode
+                      ? soloTab === 'upcoming'
+                        ? `${dict.todayTabDone} (${soloDoneItems.length})`
+                        : `${dict.todayTabUpcoming} (${soloUpcomingItems.length})`
+                      : statusFilter !== 'all'
+                      ? dict.filterStatusAll
+                      : `${dict.todayFilterAll} (${scheduled.length})`}
+                  </Text>
+                </Pressable>
+              </View>
+            </View>
+          ) : viewMode === 'stack' ? (
+            <View>
+              <SwipeableHabitDeck
+                items={visibleOrdered as StackHabitItem[]}
+                isToday={isToday}
+                isFuture={isFuture}
+                isPast={isPast}
+                nowStr={nowStr}
+                theme={theme}
+                language={lang}
+                getHabitStreak={getHabitStreak}
+                getPodBadgeText={(habit) => {
+                  const lp = findLinkedPod(habit);
+                  if (!lp) return undefined;
+                  const c = lp.members.filter(
+                    (m) => m.todayStatus === 'done' || m.todayStatus === 'rest'
+                  ).length;
+                  return `${c}/${lp.members.length}`;
+                }}
+                onPressPodBadge={(habit) => {
+                  const lp = findLinkedPod(habit);
+                  if (lp && onOpenPodDetail) onOpenPodDetail(lp.id);
+                }}
+                onToggleCheckin={(item) =>
+                  item.slot
+                    ? changeHabitSlot(item.habit.id, item.slot.time, 'toggle')
+                    : toggleCheckin(item.habit.id)
+                }
+                onIncrement={(item) =>
+                  item.slot
+                    ? changeHabitSlot(item.habit.id, item.slot.time, 1)
+                    : incrementHabit(item.habit.id, 1)
+                }
+                onOpenDetail={onOpenHabitDetail}
+                onOpenQuickActions={onOpenQuickActions}
+              />
+              {!isPast && (!isSoloFolderMode || soloTab === 'upcoming') && (
+                <Pressable
+                  onPress={onOpenCreateHabit}
+                  style={({ pressed }) => [
+                    styles.stackAddBtn,
+                    {
+                      backgroundColor: theme.surfaceSubtle,
+                      opacity: pressed ? 0.72 : 1,
+                    },
+                  ]}
+                >
+                  <Plus size={14} color={theme.textSecondary} strokeWidth={2.5} />
+                  <Text style={[styles.addSlotText, { color: theme.textSecondary }]}>
+                    {dict.addHabitSlot}
+                  </Text>
+                </Pressable>
+              )}
+            </View>
+          ) : (
+              <>
+                {visibleOrdered.map(({ habit, log, slot, period, unassigned, itemIsDone }) => {
+                  const isDone = itemIsDone;
+                  const isSkipped = !isFuture && log.skipped;
+                  const lockedUntil = isToday ? getHabitLockedUntil(habit, nowStr, slot?.time) : null;
+                  const isNextUp =
+                    isToday && !isDone && !isSkipped && !lockedUntil && !firstPendingFound;
+                  if (isNextUp) firstPendingFound = true;
 
-            const showNowBefore =
-              isToday &&
-              !nowMarkerInserted &&
-              !!lockedUntil;
-            if (showNowBefore) nowMarkerInserted = true;
+                  const showNowBefore =
+                    isToday &&
+                    !nowMarkerInserted &&
+                    !!lockedUntil;
+                  if (showNowBefore) nowMarkerInserted = true;
 
-            const showPeriodHeader = period !== lastPeriod;
-            if (showPeriodHeader) lastPeriod = period;
+                  const showPeriodHeader = period !== lastPeriod;
+                  if (showPeriodHeader) lastPeriod = period;
 
-            const linkedPod = findLinkedPod(habit);
-            const podDoneCount = linkedPod
-              ? linkedPod.members.filter(
-                  (m) => m.todayStatus === 'done' || m.todayStatus === 'rest'
-                ).length
-              : 0;
-            const podBadgeText = linkedPod
-              ? `${podDoneCount}/${linkedPod.members.length}`
-              : undefined;
+                  const linkedPod = findLinkedPod(habit);
+                  const podDoneCount = linkedPod
+                    ? linkedPod.members.filter(
+                        (m) => m.todayStatus === 'done' || m.todayStatus === 'rest'
+                      ).length
+                    : 0;
+                  const podBadgeText = linkedPod
+                    ? `${podDoneCount}/${linkedPod.members.length}`
+                    : undefined;
 
-            return (
-              <React.Fragment key={`${habit.id}:${slot?.time ?? 'daily'}`}>
-                {showNowBefore && (
+                  return (
+                    <React.Fragment key={`${habit.id}:${slot?.time ?? 'daily'}`}>
+                      {showNowBefore && (
+                        <View style={[styles.nowRow, compact && styles.compactTimelineIndent]}>
+                          <Text
+                            style={[
+                              styles.nowTimeLabel,
+                              compact && styles.compactTimeLabel,
+                              { color: theme.amber },
+                            ]}
+                          >
+                            {nowStr}
+                          </Text>
+                          <View
+                            style={[
+                              styles.nowDashedTrack,
+                              compact && styles.compactTrackLeft,
+                              { borderColor: theme.lineMuted },
+                            ]}
+                          />
+                          <View
+                            style={[
+                              styles.nowDot,
+                              compact && styles.compactNowDot,
+                              { backgroundColor: theme.amber },
+                            ]}
+                          />
+                          <View
+                            style={[
+                              BADGE_XS,
+                              { backgroundColor: theme.amberSoft },
+                            ]}
+                          >
+                            <Text style={[BADGE_XS_TEXT, styles.nowText, { color: theme.amber }]}>
+                              {dict.nowLabel}
+                            </Text>
+                          </View>
+                          <View
+                            style={[styles.nowLine, { backgroundColor: theme.amberSoft }]}
+                          />
+                        </View>
+                      )}
+
+                      {showPeriodHeader && (
+                        <AnimatedPeriodRow
+                          label={getTimeOfDayLabel(lang, period).toUpperCase()}
+                          filled={isDone}
+                          compact={compact}
+                          theme={theme}
+                        />
+                      )}
+
+                      <TimelineHabitRow
+                        habit={habit}
+                        log={log}
+                        slot={slot}
+                        lockedUntil={lockedUntil}
+                        slotHasUnassignedProgress={unassigned}
+                        isDone={isDone}
+                        isSkipped={isSkipped}
+                        isNextUp={isNextUp}
+                        isFuture={isFuture}
+                        isPast={isPast}
+                        streak={slot ? 0 : getHabitStreak(habit)}
+                        podBadgeText={podBadgeText}
+                        onPressPodBadge={
+                          linkedPod && onOpenPodDetail
+                            ? () => onOpenPodDetail(linkedPod.id)
+                            : undefined
+                        }
+                        theme={theme}
+                        language={lang}
+                        onPressCard={() => onOpenHabitDetail(habit.id)}
+                        onToggleCheckin={() => slot
+                          ? changeHabitSlot(habit.id, slot.time, 'toggle')
+                          : toggleCheckin(habit.id, 'timeline')}
+                        onIncrement={() => slot
+                          ? changeHabitSlot(habit.id, slot.time, 1)
+                          : incrementHabit(habit.id, 1)}
+                        onToggleSkip={() => toggleSkipHabit(habit.id)}
+                        onOpenOptions={() => onOpenQuickActions(habit, slot)}
+                      />
+                    </React.Fragment>
+                  );
+                })}
+
+                {isToday && !nowMarkerInserted && (!isSoloFolderMode || soloTab === 'upcoming') && (
                   <View style={[styles.nowRow, compact && styles.compactTimelineIndent]}>
                     <Text
                       style={[
@@ -600,10 +886,7 @@ export const TodayScreen: React.FC<TodayScreenProps> = ({
                       ]}
                     />
                     <View
-                      style={[
-                        BADGE_XS,
-                        { backgroundColor: theme.amberSoft },
-                      ]}
+                      style={[BADGE_XS, { backgroundColor: theme.amberSoft }]}
                     >
                       <Text style={[BADGE_XS_TEXT, styles.nowText, { color: theme.amber }]}>
                         {dict.nowLabel}
@@ -615,126 +898,47 @@ export const TodayScreen: React.FC<TodayScreenProps> = ({
                   </View>
                 )}
 
-                {showPeriodHeader && (
-                  <AnimatedPeriodRow
-                    label={getTimeOfDayLabel(lang, period).toUpperCase()}
-                    filled={isDone}
-                    compact={compact}
-                    theme={theme}
-                  />
+                {/* Add habit slot at bottom of timeline (shown on Today & Future) */}
+                {!isPast && (!isSoloFolderMode || soloTab === 'upcoming') && (
+                  <View style={[styles.addSlotRow, compact && styles.compactTimelineIndent]}>
+                    <View
+                      style={[
+                        styles.addSlotTrack,
+                        compact && styles.compactTrackLeft,
+                        { borderColor: theme.lineMuted },
+                      ]}
+                    />
+                    <Pressable
+                      onPress={onOpenCreateHabit}
+                      style={[
+                        styles.addSlotNode,
+                        compact && styles.compactAddSlotNode,
+                        { backgroundColor: theme.ink },
+                      ]}
+                    >
+                      <Plus size={12} color={theme.card} strokeWidth={3} />
+                    </Pressable>
+                    <Pressable
+                      onPress={onOpenCreateHabit}
+                      style={({ pressed }) => [
+                        styles.addSlotBtn,
+                        {
+                          backgroundColor: theme.surfaceSubtle,
+                          opacity: pressed ? 0.72 : 1,
+                        },
+                      ]}
+                    >
+                      <Text
+                        style={[styles.addSlotText, { color: theme.textSecondary }]}
+                      >
+                        + {dict.addHabitSlot}
+                      </Text>
+                    </Pressable>
+                  </View>
                 )}
-
-                <TimelineHabitRow
-                  habit={habit}
-                  log={log}
-                  slot={slot}
-                  lockedUntil={lockedUntil}
-                  slotHasUnassignedProgress={unassigned}
-                  isDone={isDone}
-                  isSkipped={isSkipped}
-                  isNextUp={isNextUp}
-                  isFuture={isFuture}
-                  isPast={isPast}
-                  streak={slot ? 0 : getHabitStreak(habit)}
-                  podBadgeText={podBadgeText}
-                  onPressPodBadge={
-                    linkedPod && onOpenPodDetail
-                      ? () => onOpenPodDetail(linkedPod.id)
-                      : undefined
-                  }
-                  theme={theme}
-                  language={lang}
-                  onPressCard={() => onOpenHabitDetail(habit.id)}
-                  onToggleCheckin={() => slot
-                    ? changeHabitSlot(habit.id, slot.time, 'toggle')
-                    : toggleCheckin(habit.id, 'timeline')}
-                  onIncrement={() => slot
-                    ? changeHabitSlot(habit.id, slot.time, 1)
-                    : incrementHabit(habit.id, 1)}
-                  onToggleSkip={() => toggleSkipHabit(habit.id)}
-                  onOpenOptions={() => onOpenQuickActions(habit, slot)}
-                />
-              </React.Fragment>
-            );
-          })}
-
-          {isToday && !nowMarkerInserted && (
-            <View style={[styles.nowRow, compact && styles.compactTimelineIndent]}>
-              <Text
-                style={[
-                  styles.nowTimeLabel,
-                  compact && styles.compactTimeLabel,
-                  { color: theme.amber },
-                ]}
-              >
-                {nowStr}
-              </Text>
-              <View
-                style={[
-                  styles.nowDashedTrack,
-                  compact && styles.compactTrackLeft,
-                  { borderColor: theme.lineMuted },
-                ]}
-              />
-              <View
-                style={[
-                  styles.nowDot,
-                  compact && styles.compactNowDot,
-                  { backgroundColor: theme.amber },
-                ]}
-              />
-              <View
-                style={[BADGE_XS, { backgroundColor: theme.amberSoft }]}
-              >
-                <Text style={[BADGE_XS_TEXT, styles.nowText, { color: theme.amber }]}>
-                  {dict.nowLabel}
-                </Text>
-              </View>
-              <View
-                style={[styles.nowLine, { backgroundColor: theme.amberSoft }]}
-              />
-            </View>
+              </>
           )}
-
-          {/* Add habit slot at bottom of timeline (shown on Today & Future) */}
-          {!isPast && (
-            <View style={[styles.addSlotRow, compact && styles.compactTimelineIndent]}>
-              <View
-                style={[
-                  styles.addSlotTrack,
-                  compact && styles.compactTrackLeft,
-                  { borderColor: theme.lineMuted },
-                ]}
-              />
-              <Pressable
-                onPress={onOpenCreateHabit}
-                style={[
-                  styles.addSlotNode,
-                  compact && styles.compactAddSlotNode,
-                  { backgroundColor: theme.textPrimary },
-                ]}
-              >
-                <Plus size={12} color={theme.card} strokeWidth={3} />
-              </Pressable>
-              <Pressable
-                onPress={onOpenCreateHabit}
-                style={({ pressed }) => [
-                  styles.addSlotBtn,
-                  {
-                    borderColor: theme.lineMuted,
-                    opacity: pressed ? 0.7 : 1,
-                  },
-                ]}
-              >
-                <Text
-                  style={[styles.addSlotText, { color: theme.textSecondary }]}
-                >
-                  + {dict.addHabitSlot}
-                </Text>
-              </Pressable>
-            </View>
-          )}
-        </View>
+        </FolderTabsSheet>
       )}
     </ScrollView>
   );
@@ -747,8 +951,28 @@ const styles = StyleSheet.create({
     gap: 16,
   },
   summaryCard: {
-    borderRadius: RADII.card,
-    padding: 16,
+    borderRadius: RADII.hero,
+    padding: 18,
+    overflow: 'hidden',
+    position: 'relative',
+  },
+  summaryBubbleTop: {
+    position: 'absolute',
+    top: -42,
+    right: -32,
+    width: 128,
+    height: 128,
+    borderRadius: 64,
+    opacity: 0.75,
+  },
+  summaryBubbleBottom: {
+    position: 'absolute',
+    bottom: -48,
+    left: -34,
+    width: 108,
+    height: 108,
+    borderRadius: 54,
+    opacity: 0.42,
   },
   summaryTopRow: {
     flexDirection: 'row',
@@ -873,25 +1097,86 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontVariant: ['tabular-nums'],
   },
+  sheetToolbarRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+    marginBottom: 10,
+    paddingHorizontal: 2,
+  },
+  sheetToolbarLabel: {
+    fontFamily: FONTS.semiBold,
+    fontSize: 12,
+    fontVariant: ['tabular-nums'],
+  },
+  statusFilterGroup: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    flexShrink: 1,
+    flexWrap: 'wrap',
+  },
+  statusChip: {
+    paddingHorizontal: 9,
+    height: 28,
+    borderRadius: 999,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  statusChipText: {
+    fontSize: 11.5,
+    fontVariant: ['tabular-nums'],
+  },
+  viewModeSwitch: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    padding: 3,
+    borderRadius: 999,
+    gap: 2,
+    flexShrink: 0,
+  },
+  viewModeBtn: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  stackAddBtn: {
+    marginTop: 8,
+    paddingVertical: 12,
+    borderRadius: 18,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+  },
+  sheetEmptyInner: {
+    paddingVertical: 22,
+    paddingHorizontal: 12,
+    alignItems: 'center',
+    gap: 6,
+  },
   periodRow: {
     position: 'relative',
-    paddingLeft: 84,
-    paddingTop: 8,
+    paddingLeft: 52,
+    paddingTop: 6,
     paddingBottom: 6,
   },
   compactTimelineIndent: {
-    paddingLeft: 76,
+    paddingLeft: 46,
   },
   periodMintTrack: {
     position: 'absolute',
-    left: 59,
+    left: 41,
     top: 0,
     bottom: 0,
     width: 2,
     overflow: 'hidden',
   },
   compactTrackLeft: {
-    left: 53,
+    left: 36,
   },
   periodMintFill: {
     width: 2,
@@ -904,7 +1189,7 @@ const styles = StyleSheet.create({
   },
   nowRow: {
     position: 'relative',
-    paddingLeft: 84,
+    paddingLeft: 52,
     paddingVertical: 6,
     flexDirection: 'row',
     alignItems: 'center',
@@ -913,19 +1198,19 @@ const styles = StyleSheet.create({
   nowTimeLabel: {
     position: 'absolute',
     left: 0,
-    width: 38,
+    width: 34,
     textAlign: 'right',
     fontFamily: FONTS.bold,
-    fontSize: 11,
+    fontSize: 10.5,
     fontVariant: ['tabular-nums'],
   },
   compactTimeLabel: {
-    width: 34,
-    fontSize: 10.5,
+    width: 30,
+    fontSize: 10,
   },
   nowDashedTrack: {
     position: 'absolute',
-    left: 59,
+    left: 41,
     top: 0,
     bottom: 0,
     width: 2,
@@ -934,13 +1219,13 @@ const styles = StyleSheet.create({
   },
   nowDot: {
     position: 'absolute',
-    left: 55,
+    left: 37,
     width: 10,
     height: 10,
     borderRadius: 5,
   },
   compactNowDot: {
-    left: 49,
+    left: 32,
   },
   nowText: {
     fontVariant: ['tabular-nums'],
@@ -951,12 +1236,12 @@ const styles = StyleSheet.create({
   },
   addSlotRow: {
     position: 'relative',
-    paddingLeft: 84,
+    paddingLeft: 52,
     paddingTop: 4,
   },
   addSlotTrack: {
     position: 'absolute',
-    left: 59,
+    left: 41,
     top: 0,
     height: 24,
     width: 2,
@@ -965,7 +1250,7 @@ const styles = StyleSheet.create({
   },
   addSlotNode: {
     position: 'absolute',
-    left: 50,
+    left: 32,
     top: 14,
     width: 20,
     height: 20,
@@ -974,14 +1259,12 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   compactAddSlotNode: {
-    left: 44,
+    left: 27,
   },
   addSlotBtn: {
     width: '100%',
     paddingVertical: 13,
     borderRadius: 18,
-    borderWidth: 1.5,
-    borderStyle: 'dashed',
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -1016,7 +1299,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: 6,
     paddingVertical: 12,
-    borderRadius: 12,
+    borderRadius: RADII.pill,
   },
   emptyPrimaryText: {
     color: '#FFFFFF',
@@ -1027,7 +1310,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     paddingVertical: 11,
-    borderRadius: 12,
+    borderRadius: RADII.pill,
   },
   emptySecondaryText: {
     fontFamily: FONTS.bold,

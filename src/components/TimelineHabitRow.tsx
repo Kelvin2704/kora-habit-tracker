@@ -15,9 +15,8 @@ import {
   BADGE_XS,
   BADGE_XS_TEXT,
   FONTS,
-  getGlassCardStyle,
-  getOutlinedBrandStyle,
   getPastel,
+  getPebbleShadowStyle,
   RADII,
   ThemePalette,
   WEB_EASE_TRANSITION,
@@ -57,6 +56,7 @@ export const TimelineHabitRow: React.FC<TimelineHabitRowProps> = ({
   slotHasUnassignedProgress,
   isDone,
   isSkipped,
+  isNextUp,
   isFuture,
   isPast,
   streak,
@@ -138,87 +138,82 @@ export const TimelineHabitRow: React.FC<TimelineHabitRowProps> = ({
     ? `${habit.target} ${habit.unit}`
     : `${habit.duration || 15} ${dict.minUnit}`;
 
-  const renderIconNode = () => {
-    const badgeBorderColor = theme.isGlass
-      ? theme.isDark
-        ? '#0B161B'
-        : '#EEF4F1'
-      : theme.bg;
-    const baseMaskBg = theme.isDark ? '#161C24' : '#FFFFFF';
-
-    let overlayBg = 'transparent';
-    let iconColor = pastel.fg;
-    let iconOpacity = 1;
-    let useShadow = !theme.isDark;
-    let statusBadge: React.ReactNode = null;
-
-    if (isFuture) {
-      overlayBg = theme.isDark ? '#161C24' : '#EDE7DE';
-      iconColor = theme.textSecondary;
-      iconOpacity = 0.7;
-      useShadow = false;
-    } else if (isDone) {
-      // Keep the habit's own richer pastel tint when completed (check indicator lives on the right)
-      overlayBg = pastel.bgStrong;
-      iconColor = pastel.fg;
-      iconOpacity = 1;
-      useShadow = false;
-    } else if (isSkipped) {
-      overlayBg = theme.isDark ? '#161C24' : '#EDE7DE';
-      iconColor = theme.textSecondary;
-      useShadow = false;
-      statusBadge = (
-        <View
-          style={[
-            styles.nodeStatusBadge,
-            { backgroundColor: theme.amber, borderColor: badgeBorderColor },
-          ]}
-        >
-          <Moon size={8} color="#FFFFFF" strokeWidth={2.5} />
-        </View>
-      );
-    } else if (isPast) {
-      overlayBg = theme.isDark ? '#161C24' : '#EDE7DE';
-      iconColor = theme.textSecondary;
-      useShadow = false;
-    } else if (isTimeLocked) {
-      overlayBg = theme.isDark ? '#161C24' : '#EDE7DE';
-      iconColor = theme.textSecondary;
-      useShadow = false;
-      statusBadge = (
-        <View
-          style={[
-            styles.nodeStatusBadge,
-            { backgroundColor: theme.textSecondary, borderColor: badgeBorderColor },
-          ]}
-        >
-          <Lock size={8} color="#FFFFFF" strokeWidth={2.5} />
-        </View>
-      );
-    }
+  const renderRailDot = () => {
+    const dotBg = isDone
+      ? '#22C55E'
+      : isSkipped
+      ? theme.amber
+      : theme.card;
+    const dotBorder = isDone
+      ? '#22C55E'
+      : isSkipped
+      ? theme.amber
+      : isNextUp
+      ? theme.brand
+      : theme.isDark
+      ? '#3F3A3E'
+      : '#D8CFC4';
 
     return (
-      <View style={[styles.iconNodeWrap, compact && styles.compactIconNodeWrap]}>
-        <View
+      <View
+        style={[
+          styles.railDotWrap,
+          compact && styles.compactRailDotWrap,
+        ]}
+        pointerEvents="none"
+      >
+        <Animated.View
           style={[
-            styles.iconNodeCircle,
-            compact && styles.compactIconNodeCircle,
-            useShadow && styles.iconNodeShadow,
-            { backgroundColor: baseMaskBg },
+            styles.railDot,
+            {
+              backgroundColor: dotBg,
+              borderColor: dotBorder,
+              transform: [{ scale: nodeScale }],
+            },
           ]}
-        >
+        />
+      </View>
+    );
+  };
+
+  const renderInternalIcon = () => {
+    const boxBg = isDone
+      ? pastel.bgStrong
+      : isSkipped || isFuture || isPast
+      ? theme.surfaceHover
+      : pastel.bg;
+    const iconColor = isSkipped || isFuture || isPast ? theme.textSecondary : pastel.fg;
+
+    return (
+      <View
+        style={[
+          styles.internalIconBox,
+          compact && styles.compactInternalIconBox,
+          WEB_EASE_TRANSITION,
+          { backgroundColor: boxBg },
+        ]}
+      >
+        <HabitIcon name={habit.icon} size={compact ? 17 : 18} color={iconColor} />
+        {isSkipped && (
           <View
             style={[
-              styles.iconNodeCircle,
-              compact && styles.compactIconNodeCircle,
-              WEB_EASE_TRANSITION,
-              { backgroundColor: overlayBg, opacity: iconOpacity },
+              styles.nodeStatusBadge,
+              { backgroundColor: theme.amber, borderColor: theme.card },
             ]}
           >
-            <HabitIcon name={habit.icon} size={compact ? 16 : 17} color={iconColor} />
+            <Moon size={8} color="#FFFFFF" strokeWidth={2.5} />
           </View>
-        </View>
-        {statusBadge}
+        )}
+        {!isSkipped && isTimeLocked && (
+          <View
+            style={[
+              styles.nodeStatusBadge,
+              { backgroundColor: theme.textSecondary, borderColor: theme.card },
+            ]}
+          >
+            <Lock size={8} color="#FFFFFF" strokeWidth={2.5} />
+          </View>
+        )}
       </View>
     );
   };
@@ -451,8 +446,8 @@ export const TimelineHabitRow: React.FC<TimelineHabitRowProps> = ({
         />
       </View>
 
-      {/* Pastel Habit Icon Node on the Time Rail */}
-      {renderIconNode()}
+      {/* Minimal Status Dot on the Time Rail */}
+      {renderRailDot()}
 
       <Pressable
         onPress={onPressCard}
@@ -462,22 +457,23 @@ export const TimelineHabitRow: React.FC<TimelineHabitRowProps> = ({
           webCardTransition,
           Platform.OS === 'web' && ({ outlineStyle: 'none' } as object),
           {
-            backgroundColor: theme.card,
-            opacity: isSkipped ? 0.6 : isPast && !isDone ? 0.85 : pressed ? 0.94 : 1,
+            backgroundColor:
+              isDone && !isSkipped
+                ? pastel.bg
+                : isNextUp
+                ? theme.card
+                : theme.surfaceSubtle,
+            opacity: isSkipped ? 0.65 : isPast && !isDone ? 0.85 : pressed ? 0.94 : 1,
             transform: [{ scale: pressed ? 0.985 : 1 }],
           },
-          !theme.isDark && !theme.isGlass && styles.cardShadow,
-          getGlassCardStyle(theme),
-          Boolean(podBadgeText) && {
-            borderLeftWidth: 3,
-            borderLeftColor: theme.brand,
-          },
+          isNextUp && getPebbleShadowStyle(theme),
         ]}
       >
         <View style={styles.cardMain}>
+          {renderInternalIcon()}
           <View style={styles.titleBlock}>
             <Text
-              numberOfLines={1}
+              numberOfLines={2}
               style={[
                 styles.habitTitle,
                 { color: theme.textPrimary, opacity: isDone ? 0.68 : 1 },
@@ -504,7 +500,7 @@ export const TimelineHabitRow: React.FC<TimelineHabitRowProps> = ({
                   style={({ pressed }) => [
                     styles.podInlinePill,
                     WEB_EASE_TRANSITION,
-                    getOutlinedBrandStyle(theme),
+                    { backgroundColor: theme.brandLight },
                     Platform.OS === 'web' && ({ outlineStyle: 'none' } as object),
                     { opacity: pressed && onPressPodBadge ? 0.72 : 1 },
                   ]}
@@ -568,33 +564,33 @@ export const TimelineHabitRow: React.FC<TimelineHabitRowProps> = ({
 const styles = StyleSheet.create({
   rowContainer: {
     position: 'relative',
-    paddingLeft: 84,
+    paddingLeft: 52,
     paddingBottom: 10,
   },
   compactRowContainer: {
-    paddingLeft: 76,
+    paddingLeft: 46,
   },
   timeCol: {
     position: 'absolute',
     left: 0,
     top: 19,
-    width: 38,
+    width: 34,
     textAlign: 'right',
     fontFamily: FONTS.semiBold,
-    fontSize: 11.5,
+    fontSize: 10.5,
     fontVariant: ['tabular-nums'],
   },
   compactTimeCol: {
-    width: 34,
-    fontSize: 10.5,
+    width: 30,
+    fontSize: 10,
   },
   timeColAnytime: {
-    fontSize: 10,
+    fontSize: 9,
     fontFamily: FONTS.medium,
   },
   dashedTrack: {
     position: 'absolute',
-    left: 59,
+    left: 41,
     top: 0,
     bottom: 0,
     width: 2,
@@ -602,11 +598,11 @@ const styles = StyleSheet.create({
     borderStyle: 'dashed',
   },
   compactTrackLeft: {
-    left: 53,
+    left: 36,
   },
   mintTrackContainer: {
     position: 'absolute',
-    left: 59,
+    left: 41,
     top: 0,
     bottom: 0,
     width: 2,
@@ -616,53 +612,60 @@ const styles = StyleSheet.create({
     width: 2,
     borderRadius: 1,
   },
-  iconNodeWrap: {
+  railDotWrap: {
     position: 'absolute',
-    left: 42,
-    top: 10,
+    left: 36.5,
+    top: 22,
     zIndex: 2,
   },
-  compactIconNodeWrap: {
-    left: 37,
+  compactRailDotWrap: {
+    left: 31.5,
   },
-  iconNodeCircle: {
+  railDot: {
+    width: 11,
+    height: 11,
+    borderRadius: 6,
+    borderWidth: 2,
+  },
+  internalIconBox: {
     width: 36,
     height: 36,
-    borderRadius: 18,
+    borderRadius: 12,
     alignItems: 'center',
     justifyContent: 'center',
+    position: 'relative',
+    flexShrink: 0,
   },
-  compactIconNodeCircle: {
-    width: 34,
-    height: 34,
-    borderRadius: 17,
-  },
-  iconNodeShadow: {
-    shadowColor: '#1C1917',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.06,
-    shadowRadius: 4,
-    elevation: 1,
+  compactInternalIconBox: {
+    width: 33,
+    height: 33,
+    borderRadius: 11,
   },
   nodeStatusBadge: {
     position: 'absolute',
-    right: -2,
-    bottom: -2,
-    width: 14,
-    height: 14,
-    borderRadius: 7,
+    right: -3,
+    bottom: -3,
+    width: 15,
+    height: 15,
+    borderRadius: 8,
     borderWidth: 1.5,
     alignItems: 'center',
     justifyContent: 'center',
   },
   card: {
-    borderRadius: RADII.card,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
+    borderRadius: 22,
+    paddingHorizontal: 11,
+    paddingVertical: 10.5,
   },
   compactCard: {
     paddingHorizontal: 10,
-    paddingVertical: 9,
+    paddingVertical: 9.5,
+  },
+  podAccentBar: {
+    width: 3.5,
+    height: 22,
+    borderRadius: 999,
+    flexShrink: 0,
   },
   cardShadow: {
     shadowColor: '#1C1917',
@@ -675,7 +678,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    gap: 8,
+    gap: 10,
   },
   titleBlock: {
     flex: 1,
@@ -728,17 +731,17 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   checkCircleDone: {
-    width: 24,
-    height: 24,
-    borderRadius: 12,
+    width: 26,
+    height: 26,
+    borderRadius: 13,
     alignItems: 'center',
     justifyContent: 'center',
   },
   checkCirclePending: {
-    width: 24,
-    height: 24,
-    borderRadius: 12,
-    borderWidth: 1.5,
+    width: 26,
+    height: 26,
+    borderRadius: 13,
+    borderWidth: 1.75,
   },
   counterMinimalRow: {
     flexDirection: 'row',
@@ -779,8 +782,8 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   barTrack: {
-    height: 3.5,
-    borderRadius: 3,
+    height: 4.5,
+    borderRadius: 999,
     overflow: 'hidden',
     marginTop: 8,
   },

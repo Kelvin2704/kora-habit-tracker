@@ -19,7 +19,7 @@ import {
 import { getDict, getTimeOfDayLabel } from '../i18n/translations';
 import { Habit, TimeOfDay } from '../types/habit';
 import { HABIT_TEMPLATES } from '../data/templates';
-import { SegmentedControl } from '../components/SegmentedControl';
+import { FolderTabsSheet } from '../components/FolderTabsSheet';
 import { HabitIcon } from '../components/HabitIcon';
 import { MiniFlame } from '../components/KoraLogo';
 
@@ -97,22 +97,21 @@ export const HabitsScreen: React.FC<HabitsScreenProps> = ({
         </Text>
       </View>
 
-      {/* Active / Paused Segmented Control */}
-      <SegmentedControl<HabitsTab>
+      {/* Active / Archived Connected Folder Tabs + Sheet */}
+      <FolderTabsSheet<HabitsTab>
         theme={theme}
-        value={subTab}
+        activeKey={subTab}
         onChange={setSubTab}
-        options={[
-          { value: 'active', label: `${dict.tabActive} (${activeHabits.length})` },
+        tabs={[
+          { key: 'active', label: `${dict.tabActive} (${activeHabits.length})` },
           {
-            value: 'archived',
+            key: 'archived',
             label: `${dict.tabArchived} (${archivedHabits.length})`,
           },
         ]}
-      />
-
-      {subTab === 'active' ? (
-        <>
+      >
+        {subTab === 'active' ? (
+        <View style={styles.sheetSectionGap}>
           {/* Time of Day Filter Chips */}
           <ScrollView
             horizontal
@@ -131,14 +130,12 @@ export const HabitsScreen: React.FC<HabitsScreenProps> = ({
                     styles.filterChip,
                     WEB_EASE_TRANSITION,
                     WEB_OUTLINE_NONE,
-                    active
-                      ? getOutlinedBrandStyle(theme)
-                      : {
-                          backgroundColor: theme.surfaceSubtle,
-                          borderColor: 'transparent',
-                          borderWidth: 1.25,
-                        },
-                    { opacity: pressed ? 0.78 : 1 },
+                    {
+                      backgroundColor: active
+                        ? theme.brandLight
+                        : theme.surfaceSubtle,
+                      opacity: pressed ? 0.78 : 1,
+                    },
                   ]}
                 >
                   <Text
@@ -159,9 +156,7 @@ export const HabitsScreen: React.FC<HabitsScreenProps> = ({
             <View
               style={[
                 styles.emptyCard,
-                { backgroundColor: theme.card },
-                !theme.isDark && !theme.isGlass && styles.softShadow,
-              getGlassCardStyle(theme),
+                { backgroundColor: theme.surfaceSubtle },
               ]}
             >
               <Text style={[styles.emptyTitle, { color: theme.textPrimary }]}>
@@ -203,12 +198,10 @@ export const HabitsScreen: React.FC<HabitsScreenProps> = ({
                       styles.habitCard,
                       WEB_EASE_TRANSITION,
                       {
-                        backgroundColor: theme.card,
+                        backgroundColor: theme.surfaceSubtle,
                         opacity: pressed ? 0.9 : 1,
                         transform: [{ scale: pressed ? 0.985 : 1 }],
                       },
-                      !theme.isDark && !theme.isGlass && styles.softShadow,
-                      getGlassCardStyle(theme),
                     ]}
                   >
                     <View
@@ -296,9 +289,7 @@ export const HabitsScreen: React.FC<HabitsScreenProps> = ({
                     key={tpl.templateId}
                     style={[
                       styles.tplCard,
-                      { backgroundColor: theme.card },
-                      !theme.isDark && !theme.isGlass && styles.softShadow,
-              getGlassCardStyle(theme),
+                      { backgroundColor: theme.surfaceSubtle },
                     ]}
                   >
                     <View
@@ -328,7 +319,7 @@ export const HabitsScreen: React.FC<HabitsScreenProps> = ({
                         styles.addTplBtn,
                         WEB_EASE_TRANSITION,
                         isAdded
-                          ? { backgroundColor: theme.surfaceSubtle }
+                          ? { backgroundColor: theme.card }
                           : getOutlinedBrandStyle(theme),
                         { opacity: pressed ? 0.72 : 1 },
                       ]}
@@ -365,13 +356,12 @@ export const HabitsScreen: React.FC<HabitsScreenProps> = ({
               })}
             </View>
           </View>
-        </>
+        </View>
       ) : archivedHabits.length === 0 ? (
         <View
           style={[
             styles.emptyCard,
-            { backgroundColor: theme.card },
-            !theme.isDark && styles.softShadow,
+            { backgroundColor: theme.surfaceSubtle },
           ]}
         >
           <Text style={[styles.emptyTitle, { color: theme.textPrimary }]}>
@@ -392,9 +382,7 @@ export const HabitsScreen: React.FC<HabitsScreenProps> = ({
                 style={({ pressed }) => [
                   styles.habitCard,
                   WEB_EASE_TRANSITION,
-                  { backgroundColor: theme.card, opacity: pressed ? 0.9 : 1 },
-                  !theme.isDark && !theme.isGlass && styles.softShadow,
-                  getGlassCardStyle(theme),
+                  { backgroundColor: theme.surfaceSubtle, opacity: pressed ? 0.9 : 1 },
                 ]}
               >
                 <View
@@ -438,6 +426,7 @@ export const HabitsScreen: React.FC<HabitsScreenProps> = ({
           })}
         </View>
       )}
+      </FolderTabsSheet>
     </ScrollView>
   );
 };
@@ -482,6 +471,9 @@ const styles = StyleSheet.create({
   },
   list: {
     gap: 10,
+  },
+  sheetSectionGap: {
+    gap: 12,
   },
   habitCard: {
     borderRadius: RADII.card,
@@ -548,7 +540,7 @@ const styles = StyleSheet.create({
   moreBtn: {
     width: 34,
     height: 36,
-    borderRadius: 12,
+    borderRadius: 999,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -589,9 +581,9 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    paddingHorizontal: 14,
+    paddingHorizontal: 16,
     paddingVertical: 10,
-    borderRadius: 12,
+    borderRadius: RADII.pill,
   },
   emptyBtnText: {
     fontFamily: FONTS.bold,

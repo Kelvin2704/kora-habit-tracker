@@ -1,6 +1,9 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
+  Animated,
+  Easing,
+  LayoutChangeEvent,
   Platform,
   Pressable,
   StyleSheet,
@@ -21,13 +24,19 @@ import {
   Bell,
   Calendar,
   Compass,
+  Flame,
   ListChecks,
   Plus,
 } from 'lucide-react-native';
 
 import { KoraProvider, useKora } from './src/store/useKoraStore';
 import { initPwaInstallListener } from './src/lib/pwa';
-import { FONTS, getGlassCardStyle, WEB_EASE_TRANSITION } from './src/theme/tokens';
+import {
+  FONTS,
+  getGlassCardStyle,
+  getPebbleShadowStyle,
+  WEB_EASE_TRANSITION,
+} from './src/theme/tokens';
 import { getDict } from './src/i18n/translations';
 import { CommunityBlueprint, Habit, TabKey } from './src/types/habit';
 import type { HabitSlot } from './src/utils/schedule';
@@ -66,11 +75,13 @@ const KoraShell: React.FC = () => {
     celebration,
     canCreateMoreHabits,
     requestAccountPrompt,
+    getOverallStreak,
   } = useKora();
 
   const insets = useSafeAreaInsets();
   const dict = getDict(state.settings.language);
   const glassCard = getGlassCardStyle(theme);
+  const overallStreak = getOverallStreak();
 
   const [tab, setTab] = useState<TabKey>('today');
   const [accountView, setAccountView] = useState<
@@ -94,6 +105,51 @@ const KoraShell: React.FC = () => {
   const [notifOpen, setNotifOpen] = useState(false);
   const [undoFocused, setUndoFocused] = useState(false);
   const showQuickUndo = quickCompletionName !== null && celebration?.kind !== 'streak';
+
+  const navLayoutsRef = useRef<Partial<Record<TabKey, { x: number; width: number }>>>({});
+  const navPillX = useRef(new Animated.Value(0)).current;
+  const navPillW = useRef(new Animated.Value(0)).current;
+  const navPillReadyRef = useRef(false);
+  const [navSliderReady, setNavSliderReady] = useState(false);
+
+  const animateNavPill = (x: number, width: number, immediate: boolean) => {
+    if (immediate) {
+      navPillX.setValue(x);
+      navPillW.setValue(width);
+      navPillReadyRef.current = true;
+      setNavSliderReady(true);
+      return;
+    }
+    Animated.parallel([
+      Animated.timing(navPillX, {
+        toValue: x,
+        duration: 280,
+        easing: Easing.inOut(Easing.cubic),
+        useNativeDriver: false,
+      }),
+      Animated.timing(navPillW, {
+        toValue: width,
+        duration: 280,
+        easing: Easing.inOut(Easing.cubic),
+        useNativeDriver: false,
+      }),
+    ]).start();
+  };
+
+  useEffect(() => {
+    const rect = navLayoutsRef.current[tab];
+    if (rect) {
+      animateNavPill(rect.x, rect.width, !navPillReadyRef.current);
+    }
+  }, [tab]);
+
+  const handleNavItemLayout = (key: TabKey, e: LayoutChangeEvent) => {
+    const { x, width } = e.nativeEvent.layout;
+    navLayoutsRef.current[key] = { x, width };
+    if (key === tab) {
+      animateNavPill(x, width, !navPillReadyRef.current);
+    }
+  };
 
   const { width: windowWidth } = useWindowDimensions();
   const isWideAuth = tab === 'account' && accountView === 'auth' && windowWidth >= 760;
@@ -209,7 +265,7 @@ const KoraShell: React.FC = () => {
   const webFabShadow =
     Platform.OS === 'web'
       ? ({
-          boxShadow: '0 8px 18px rgba(15, 118, 110, 0.34)',
+          boxShadow: '0 10px 22px rgba(228, 87, 53, 0.34)',
         } as object)
       : undefined;
 
@@ -219,6 +275,20 @@ const KoraShell: React.FC = () => {
       style={[styles.root, { backgroundColor: theme.bg }]}
     >
       <StatusBar style={theme.isDark ? 'light' : 'dark'} />
+
+      {/* Top Sunset Apricot -> Soft Rose -> Cream Aurora Gradient */}
+      <LinearGradient
+        colors={[
+          theme.auroraGradient[0],
+          theme.auroraGradient[1],
+          theme.isDark ? 'rgba(19, 17, 18, 0)' : 'rgba(250, 248, 245, 0)',
+        ]}
+        locations={[0, 0.42, 1]}
+        start={{ x: 0.5, y: 0 }}
+        end={{ x: 0.5, y: 1 }}
+        pointerEvents="none"
+        style={styles.auroraTopBackdrop}
+      />
 
       {/* Liquid Glass Ambient Backdrop */}
       {theme.isGlass && (
@@ -266,18 +336,18 @@ const KoraShell: React.FC = () => {
       )}
 
       <View style={[styles.mobileShell, { maxWidth: isWideAuth ? 880 : 440 }]}>
-        {/* Top Header */}
+        {/* Top Floating Editorial Header */}
         <View
           style={[
             styles.header,
             isWideAuth && styles.centeredBarMax,
-            { backgroundColor: theme.isGlass ? 'transparent' : theme.bg },
+            { backgroundColor: 'transparent' },
           ]}
         >
-          <View style={styles.brandGroup}>
+          <View style={styles.brandRow}>
             <KoraLogo size={30} />
             <View style={{ flexShrink: 1 }}>
-              <Text style={[styles.wordmark, { color: theme.textPrimary }]}>
+              <Text style={[styles.wordmark, { color: theme.ink }]}>
                 kora
               </Text>
               <Text
@@ -290,29 +360,61 @@ const KoraShell: React.FC = () => {
           </View>
 
           <View style={styles.headerActions}>
-            {/* Notification Bell on Header */}
+            {/* External Streak Pill (taps into Insights) */}
+            <Pressable
+              onPress={() => {
+                setAccountView('insights');
+                setTab('account');
+              }}
+              accessibilityLabel={dict.dayStreak(overallStreak)}
+              style={({ pressed }) => [
+                styles.headerStreakPill,
+                WEB_EASE_TRANSITION,
+                Platform.OS === 'web' && ({ outlineStyle: 'none' } as object),
+                {
+                  backgroundColor: theme.isDark
+                    ? 'rgba(255, 255, 255, 0.12)'
+                    : 'rgba(255, 255, 255, 0.90)',
+                  transform: [{ scale: pressed ? 0.94 : 1 }],
+                  opacity: pressed ? 0.86 : 1,
+                },
+                getPebbleShadowStyle(theme),
+                glassCard,
+              ]}
+            >
+              <Flame size={15} color={theme.amber} strokeWidth={2.4} />
+              <Text style={[styles.headerStreakText, { color: theme.ink }]}>
+                {overallStreak}
+              </Text>
+            </Pressable>
+
+            {/* Rounded Tactile Notification Bell Orb */}
             <Pressable
               onPress={() => setNotifOpen(true)}
               accessibilityLabel={dict.notifTitle}
               style={({ pressed }) => [
                 styles.headerIconBtn,
                 WEB_EASE_TRANSITION,
+                Platform.OS === 'web' && ({ outlineStyle: 'none' } as object),
                 {
-                  backgroundColor: theme.card,
-                  opacity: pressed ? 0.75 : 1,
+                  backgroundColor: theme.isDark
+                    ? 'rgba(255, 255, 255, 0.12)'
+                    : 'rgba(255, 255, 255, 0.90)',
+                  transform: [{ scale: pressed ? 0.93 : 1 }],
+                  opacity: pressed ? 0.82 : 1,
                 },
-                !theme.isDark && !theme.isGlass && styles.softShadow,
+                getPebbleShadowStyle(theme),
                 glassCard,
               ]}
             >
-              <Bell size={17} color={theme.textSecondary} strokeWidth={2} />
+              <Bell size={18} color={theme.ink} strokeWidth={2} />
               {unreadNotifications > 0 && (
                 <View
                   style={[
                     styles.bellBadge,
                     {
-                      backgroundColor: theme.amber,
-                      borderColor: theme.isGlass ? theme.bg : theme.card,
+                      backgroundColor: theme.brand,
+                      borderColor: theme.card,
                     },
                   ]}
                 >
@@ -403,7 +505,7 @@ const KoraShell: React.FC = () => {
             ))}
         </View>
 
-        {/* Clean 5-Item Floating Glass Footer Navigation */}
+        {/* Asymmetric Split-Island Navigation Dock */}
         <View
           pointerEvents="box-none"
           style={[
@@ -412,178 +514,138 @@ const KoraShell: React.FC = () => {
             { paddingBottom: Math.max(insets.bottom, 12) },
           ]}
         >
-          <View style={styles.navShell}>
-            {/* Clipped rounded pill surface behind nav items — zero square artifacts */}
-            <View
-              pointerEvents="none"
-              style={[
-                styles.navPillBg,
+          <View style={styles.splitDockRow} pointerEvents="box-none">
+            {/* Left Floating Charcoal Dock (4 Tabs, Active Expands to Crisp Ivory Pill) */}
+            <View style={styles.navDockWrap}>
+              <View
+                pointerEvents="none"
+                style={[
+                  styles.navPillBg,
+                  {
+                    backgroundColor: theme.navBg,
+                  },
+                  Platform.OS !== 'web' && styles.navPillShadowNative,
+                  webGlassStyle,
+                ]}
+              />
+
+              <View style={styles.navRow}>
+                {navSliderReady && (
+                  <Animated.View
+                    pointerEvents="none"
+                    style={[
+                      styles.navSlidingPill,
+                      {
+                        left: navPillX,
+                        width: navPillW,
+                        backgroundColor: '#FFFFFF',
+                      },
+                    ]}
+                  />
+                )}
+                {(
+                  [
+                    { key: 'today', label: dict.navToday, Icon: Calendar },
+                    { key: 'habits', label: dict.navHabits, Icon: ListChecks },
+                    { key: 'discover', label: dict.navDiscover, Icon: Compass },
+                    { key: 'account', label: dict.navAccount, Icon: null },
+                  ] as const
+                ).map((item) => {
+                  const isActive = tab === item.key;
+                  const onPressTab = () => {
+                    if (item.key === 'discover') setSelectedPodId(null);
+                    if (item.key === 'account') setAccountView('profile');
+                    setTab(item.key);
+                  };
+
+                  return (
+                    <Pressable
+                      key={item.key}
+                      onLayout={(e) => handleNavItemLayout(item.key, e)}
+                      onPress={onPressTab}
+                      accessibilityLabel={item.label}
+                      style={({ pressed }) => [
+                        isActive ? styles.navPillActiveWrap : styles.navCircleIdle,
+                        WEB_EASE_TRANSITION,
+                        Platform.OS === 'web' && ({ outlineStyle: 'none' } as object),
+                        !isActive && pressed && { backgroundColor: 'rgba(255,255,255,0.12)' },
+                        { opacity: pressed ? 0.85 : 1, zIndex: 2 },
+                      ]}
+                    >
+                      {isActive ? (
+                        <View
+                          style={[
+                            styles.navPillActiveInner,
+                            {
+                              backgroundColor: !navSliderReady ? '#FFFFFF' : 'transparent',
+                            },
+                          ]}
+                        >
+                          {item.Icon ? (
+                            <item.Icon size={17} color={theme.brand} strokeWidth={2.3} />
+                          ) : (
+                            <KoraAvatar
+                              size={19}
+                              avatarUrl={state.profile.avatarUrl}
+                              name={state.profile.name}
+                              theme={theme}
+                              borderColor={theme.brand}
+                              borderWidth={1.5}
+                            />
+                          )}
+                          <Text
+                            numberOfLines={1}
+                            style={[styles.navPillActiveLabel, { color: '#1C1917' }]}
+                          >
+                            {item.label}
+                          </Text>
+                        </View>
+                      ) : item.Icon ? (
+                        <item.Icon
+                          size={19}
+                          color="rgba(255, 255, 255, 0.68)"
+                          strokeWidth={1.9}
+                        />
+                      ) : (
+                        <KoraAvatar
+                          size={22}
+                          avatarUrl={state.profile.avatarUrl}
+                          name={state.profile.name}
+                          theme={theme}
+                          borderColor="rgba(255, 255, 255, 0.28)"
+                          borderWidth={1.2}
+                        />
+                      )}
+                    </Pressable>
+                  );
+                })}
+              </View>
+            </View>
+
+            {/* Right Detached Tactile Coral Orb (+) */}
+            <Pressable
+              onPress={openCreateModal}
+              accessibilityLabel={dict.newHabit}
+              style={({ pressed }) => [
+                styles.fabOuterOrb,
+                WEB_EASE_TRANSITION,
+                Platform.OS === 'web' && ({ outlineStyle: 'none' } as object),
                 {
-                  backgroundColor: theme.isGlass
-                    ? theme.navBg
-                    : Platform.OS === 'web'
-                    ? theme.isDark
-                      ? 'rgba(22, 28, 36, 0.86)'
-                      : 'rgba(255, 253, 249, 0.88)'
-                    : theme.navBg,
-                  borderColor: theme.isGlass
-                    ? theme.glassBorder
-                    : theme.isDark
-                    ? 'rgba(255,255,255,0.08)'
-                    : 'rgba(120,113,108,0.12)',
+                  transform: [{ scale: pressed ? 0.92 : 1 }],
                 },
-                Platform.OS !== 'web' && styles.navPillShadowNative,
-                webGlassStyle,
+                Platform.OS !== 'web' && styles.fabShadowNative,
+                webFabShadow,
               ]}
             >
-              {Platform.OS !== 'web' && (
-                <BlurView
-                  intensity={Platform.OS === 'ios' ? 60 : 85}
-                  tint={theme.isDark ? 'dark' : 'light'}
-                  style={StyleSheet.absoluteFill}
-                />
-              )}
-            </View>
-
-            {/* Symmetrical 5 Nav Items: 2 Left · Center + · 2 Right */}
-            <View style={styles.navRow}>
-              <Pressable
-                onPress={() => setTab('today')}
-                style={({ pressed }) => [
-                  styles.navTab,
-                  { opacity: pressed ? 0.7 : 1 },
-                ]}
+              <LinearGradient
+                colors={['#E45735', '#F97316']}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 1, y: 1 }}
+                style={styles.fabGradient}
               >
-                <Calendar
-                  size={19}
-                  color={tab === 'today' ? theme.brand : theme.textSecondary}
-                  strokeWidth={tab === 'today' ? 2.3 : 1.9}
-                />
-                <Text
-                  numberOfLines={1}
-                  style={[
-                    styles.navLabel,
-                    {
-                      color:
-                        tab === 'today' ? theme.brand : theme.textSecondary,
-                    },
-                  ]}
-                >
-                  {dict.navToday}
-                </Text>
-              </Pressable>
-
-              <Pressable
-                onPress={() => setTab('habits')}
-                style={({ pressed }) => [
-                  styles.navTab,
-                  { opacity: pressed ? 0.7 : 1 },
-                ]}
-              >
-                <ListChecks
-                  size={19}
-                  color={tab === 'habits' ? theme.brand : theme.textSecondary}
-                  strokeWidth={tab === 'habits' ? 2.3 : 1.9}
-                />
-                <Text
-                  numberOfLines={1}
-                  style={[
-                    styles.navLabel,
-                    {
-                      color:
-                        tab === 'habits' ? theme.brand : theme.textSecondary,
-                    },
-                  ]}
-                >
-                  {dict.navHabits}
-                </Text>
-              </Pressable>
-
-              {/* Center Floating + Action */}
-              <View style={styles.fabSlot}>
-                <Pressable
-                  onPress={openCreateModal}
-                  accessibilityLabel={dict.newHabit}
-                  style={({ pressed }) => [
-                    styles.fabButton,
-                    Platform.OS !== 'web' && styles.fabShadowNative,
-                    webFabShadow,
-                    { transform: [{ scale: pressed ? 0.94 : 1 }] },
-                  ]}
-                >
-                  <LinearGradient
-                    colors={['#0F766E', '#10B981']}
-                    start={{ x: 0, y: 0 }}
-                    end={{ x: 1, y: 1 }}
-                    style={styles.fabGradient}
-                  >
-                    <Plus size={25} color="#FFFFFF" strokeWidth={2.5} />
-                  </LinearGradient>
-                </Pressable>
-              </View>
-
-              <Pressable
-                onPress={() => {
-                  setSelectedPodId(null);
-                  setTab('discover');
-                }}
-                style={({ pressed }) => [
-                  styles.navTab,
-                  { opacity: pressed ? 0.7 : 1 },
-                ]}
-              >
-                <Compass
-                  size={19}
-                  color={tab === 'discover' ? theme.brand : theme.textSecondary}
-                  strokeWidth={tab === 'discover' ? 2.3 : 1.9}
-                />
-                <Text
-                  numberOfLines={1}
-                  style={[
-                    styles.navLabel,
-                    {
-                      color:
-                        tab === 'discover' ? theme.brand : theme.textSecondary,
-                    },
-                  ]}
-                >
-                  {dict.navDiscover}
-                </Text>
-              </Pressable>
-
-              <Pressable
-                onPress={() => {
-                  setTab('account');
-                  setAccountView('profile');
-                }}
-                style={({ pressed }) => [
-                  styles.navTab,
-                  WEB_EASE_TRANSITION,
-                  { opacity: pressed ? 0.7 : 1 },
-                ]}
-              >
-                <KoraAvatar
-                  size={21}
-                  avatarUrl={state.profile.avatarUrl}
-                  name={state.profile.name}
-                  theme={theme}
-                  borderColor={tab === 'account' ? theme.brand : theme.lineMuted}
-                  borderWidth={tab === 'account' ? 1.5 : 1}
-                />
-                <Text
-                  numberOfLines={1}
-                  style={[
-                    styles.navLabel,
-                    {
-                      color:
-                        tab === 'account' ? theme.brand : theme.textSecondary,
-                    },
-                  ]}
-                >
-                  {dict.navAccount}
-                </Text>
-              </Pressable>
-            </View>
+                <Plus size={24} color="#FFFFFF" strokeWidth={2.6} />
+              </LinearGradient>
+            </Pressable>
           </View>
         </View>
 
@@ -740,6 +802,13 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     overflow: 'hidden',
   },
+  auroraTopBackdrop: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    height: 460,
+  },
   orbTopLeft: {
     position: 'absolute',
     top: -60,
@@ -776,24 +845,37 @@ const styles = StyleSheet.create({
   },
   header: {
     paddingHorizontal: 16,
-    paddingTop: 8,
-    paddingBottom: 12,
+    paddingTop: 10,
+    paddingBottom: 8,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: 10,
   },
-  brandGroup: {
+  brandRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
-    flex: 1,
+    gap: 9,
+    flexShrink: 1,
+  },
+  headerStreakPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    height: 40,
+    paddingHorizontal: 13,
+    borderRadius: 999,
+  },
+  headerStreakText: {
+    fontFamily: FONTS.bold,
+    fontSize: 13.5,
+    fontVariant: ['tabular-nums'],
   },
   wordmark: {
     fontFamily: FONTS.bold,
-    fontSize: 20,
+    fontSize: 17,
     letterSpacing: -0.4,
-    lineHeight: 22,
+    lineHeight: 19,
   },
   tagline: {
     fontFamily: FONTS.medium,
@@ -806,9 +888,9 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   headerIconBtn: {
-    width: 36,
-    height: 36,
-    borderRadius: 12,
+    width: 40,
+    height: 40,
+    borderRadius: 20,
     alignItems: 'center',
     justifyContent: 'center',
     position: 'relative',
@@ -867,9 +949,15 @@ const styles = StyleSheet.create({
     left: undefined,
     right: undefined,
   },
-  navShell: {
+  splitDockRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
+  navDockWrap: {
+    flex: 1,
     position: 'relative',
-    height: 62,
+    height: 60,
     justifyContent: 'center',
   },
   navPillBg: {
@@ -878,8 +966,7 @@ const styles = StyleSheet.create({
     right: 0,
     bottom: 0,
     left: 0,
-    borderRadius: 28,
-    borderWidth: 1,
+    borderRadius: 999,
     overflow: 'hidden',
   },
   navPillShadowNative: {
@@ -892,43 +979,67 @@ const styles = StyleSheet.create({
   navRow: {
     flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'space-between',
     paddingHorizontal: 8,
-    height: 62,
+    height: 60,
+    gap: 4,
+    position: 'relative',
   },
-  navTab: {
+  navSlidingPill: {
+    position: 'absolute',
+    top: 8,
+    height: 44,
+    borderRadius: 22,
+    zIndex: 1,
+  },
+  navCircleIdle: {
+    width: 42,
+    height: 42,
+    borderRadius: 21,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  navPillActiveWrap: {
     flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: 6,
-    gap: 3,
-  },
-  navLabel: {
-    fontFamily: FONTS.semiBold,
-    fontSize: 10,
-  },
-  fabSlot: {
-    width: 64,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  fabButton: {
-    width: 52,
-    height: 52,
-    borderRadius: 18,
-    marginTop: -22,
+    maxWidth: 140,
+    height: 44,
+    borderRadius: 22,
     overflow: 'hidden',
   },
+  navPillActiveInner: {
+    flex: 1,
+    height: '100%',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    paddingHorizontal: 12,
+    borderRadius: 22,
+  },
+  navPillActiveLabel: {
+    color: '#FFFFFF',
+    fontFamily: FONTS.bold,
+    fontSize: 12,
+    flexShrink: 1,
+  },
+  fabOuterOrb: {
+    width: 58,
+    height: 58,
+    borderRadius: 29,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   fabShadowNative: {
-    shadowColor: '#0F766E',
+    shadowColor: '#E45735',
     shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.34,
+    shadowOpacity: 0.28,
     shadowRadius: 14,
     elevation: 8,
   },
   fabGradient: {
     width: '100%',
     height: '100%',
-    borderRadius: 18,
+    borderRadius: 999,
     alignItems: 'center',
     justifyContent: 'center',
   },

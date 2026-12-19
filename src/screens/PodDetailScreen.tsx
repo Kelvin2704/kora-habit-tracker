@@ -46,9 +46,9 @@ import {
   renderPodSummaryPngBlob,
   triggerWebBlobDownload,
 } from '../utils/podExport';
+import { FolderTabsSheet } from '../components/FolderTabsSheet';
 import { HabitIcon } from '../components/HabitIcon';
 import { KoraAvatar } from '../components/KoraArtwork';
-import { SegmentedControl } from '../components/SegmentedControl';
 
 type PodDetailTab = 'members' | 'stats';
 
@@ -549,20 +549,20 @@ export const PodDetailScreen: React.FC<PodDetailScreenProps> = ({
         </View>
       </View>
 
-      {/* Segmented Switch: Members (Standings + Notes + Cheers) | Stats (Charts + Export/Share) */}
-      <SegmentedControl<PodDetailTab>
+      {/* Folder Tabs Switch: Members (Standings + Notes + Cheers) | Stats (Charts + Export/Share) */}
+      <FolderTabsSheet<PodDetailTab>
         theme={theme}
-        value={detailTab}
+        activeKey={detailTab}
         onChange={setDetailTab}
-        options={[
+        tabs={[
           {
-            value: 'members',
+            key: 'members',
             label: `${dict.podsTabMembers} (${pod.members.length})`,
           },
-          { value: 'stats', label: dict.podsTabStats },
+          { key: 'stats', label: dict.podsTabStats },
         ]}
-      />
-
+      >
+      <View style={styles.sheetInnerStack}>
       {detailTab === 'members' ? (
         <>
           {/* Standings Leaderboard & Members + 7-Day Rhythm Dots */}
@@ -579,9 +579,7 @@ export const PodDetailScreen: React.FC<PodDetailScreenProps> = ({
       <View
         style={[
           styles.membersCard,
-          { backgroundColor: theme.card },
-          !theme.isDark && !theme.isGlass && styles.softShadow,
-          glassCard,
+          { backgroundColor: theme.surfaceSubtle },
         ]}
       >
         {rankedMembers.map(({ member, rate7, rank }, idx) => {
@@ -793,15 +791,13 @@ export const PodDetailScreen: React.FC<PodDetailScreenProps> = ({
       <View
         style={[
           styles.card,
-          { backgroundColor: theme.card },
-          !theme.isDark && !theme.isGlass && styles.softShadow,
-          glassCard,
+          { backgroundColor: theme.surfaceSubtle },
         ]}
       >
         <View
           style={[
             styles.journalComposerBox,
-            { backgroundColor: theme.surfaceSubtle },
+            { backgroundColor: theme.card },
           ]}
         >
           <TextInput
@@ -984,9 +980,7 @@ export const PodDetailScreen: React.FC<PodDetailScreenProps> = ({
       <View
         style={[
           styles.card,
-          { backgroundColor: theme.card },
-          !theme.isDark && !theme.isGlass && styles.softShadow,
-          glassCard,
+          { backgroundColor: theme.surfaceSubtle },
         ]}
       >
         {pod.todayCheers.length === 0 ? (
@@ -1106,9 +1100,7 @@ export const PodDetailScreen: React.FC<PodDetailScreenProps> = ({
           <View
             style={[
               styles.kpiGridCard,
-              { backgroundColor: theme.card },
-              !theme.isDark && !theme.isGlass && styles.softShadow,
-              glassCard,
+              { backgroundColor: theme.surfaceSubtle },
             ]}
           >
             <View style={styles.kpiGridRow}>
@@ -1116,7 +1108,7 @@ export const PodDetailScreen: React.FC<PodDetailScreenProps> = ({
                 style={[
                   styles.kpiCell,
                   styles.kpiCellRightBorder,
-                  { borderColor: theme.surfaceSubtle },
+                  { borderColor: theme.card },
                 ]}
               >
                 <Text style={[styles.kpiVal, { color: theme.brand }]}>
@@ -1171,9 +1163,7 @@ export const PodDetailScreen: React.FC<PodDetailScreenProps> = ({
           <View
             style={[
               styles.card,
-              { backgroundColor: theme.card },
-              !theme.isDark && !theme.isGlass && styles.softShadow,
-              glassCard,
+              { backgroundColor: theme.surfaceSubtle },
             ]}
           >
             <View style={styles.barChartRow}>
@@ -1204,7 +1194,7 @@ export const PodDetailScreen: React.FC<PodDetailScreenProps> = ({
                     <View
                       style={[
                         styles.barTrackVertical,
-                        { backgroundColor: theme.surfaceSubtle },
+                        { backgroundColor: theme.card },
                       ]}
                     >
                       <View
@@ -1246,15 +1236,13 @@ export const PodDetailScreen: React.FC<PodDetailScreenProps> = ({
           <View
             style={[
               styles.card,
-              { backgroundColor: theme.card },
-              !theme.isDark && !theme.isGlass && styles.softShadow,
-              glassCard,
+              { backgroundColor: theme.surfaceSubtle },
             ]}
           >
             <View
               style={[
                 styles.splitBarTrack,
-                { backgroundColor: theme.surfaceSubtle },
+                { backgroundColor: theme.card },
               ]}
             >
               {todayDoneOnly > 0 && (
@@ -1329,9 +1317,7 @@ export const PodDetailScreen: React.FC<PodDetailScreenProps> = ({
           <View
             style={[
               styles.card,
-              { backgroundColor: theme.card },
-              !theme.isDark && !theme.isGlass && styles.softShadow,
-              glassCard,
+              { backgroundColor: theme.surfaceSubtle },
             ]}
           >
             {rankedMembers.map(({ member, doneDays7, rate7, rank }) => {
@@ -1358,7 +1344,7 @@ export const PodDetailScreen: React.FC<PodDetailScreenProps> = ({
                   <View
                     style={[
                       styles.compareTrack,
-                      { backgroundColor: theme.surfaceSubtle },
+                      { backgroundColor: theme.card },
                     ]}
                   >
                     <View
@@ -1377,6 +1363,8 @@ export const PodDetailScreen: React.FC<PodDetailScreenProps> = ({
           </View>
         </>
       )}
+      </View>
+      </FolderTabsSheet>
 
       {/* Bottom Neutral Ghost Leave / Delete Action */}
       <View style={styles.bottomActions}>
@@ -1532,6 +1520,9 @@ const styles = StyleSheet.create({
   scrollContent: {
     paddingHorizontal: 16,
     paddingBottom: 120,
+    gap: 12,
+  },
+  sheetInnerStack: {
     gap: 12,
   },
   header: {

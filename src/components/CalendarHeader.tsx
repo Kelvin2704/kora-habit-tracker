@@ -20,6 +20,7 @@ import {
   FONTS,
   getGlassCardStyle,
   getOutlinedBrandStyle,
+  RADII,
   WEB_EASE_TRANSITION,
 } from '../theme/tokens';
 import { getDict } from '../i18n/translations';
@@ -329,34 +330,48 @@ export const CalendarHeader: React.FC = () => {
               { opacity: pressed ? 0.78 : 1 },
             ]}
           >
-            <Text
-              style={[
-                styles.weekdayLabel,
-                { color: isSelected ? theme.brand : theme.textSecondary },
-              ]}
-            >
-              {weekdayLabels[i]}
-            </Text>
             <View
               style={[
-                styles.weekCircle,
+                styles.dayCapsule,
                 WEB_EASE_TRANSITION,
                 {
-                  backgroundColor: isSelected ? theme.brand : theme.card,
+                  backgroundColor: isSelected
+                    ? theme.ink
+                    : theme.isDark
+                    ? 'rgba(255, 255, 255, 0.08)'
+                    : 'rgba(255, 255, 255, 0.68)',
                 },
-                !isSelected && getGlassCardStyle(theme),
-                !isSelected &&
-                  isTodayCell && {
-                    borderWidth: 1.5,
-                    borderColor: theme.brand,
-                  },
-                !theme.isDark && !theme.isGlass && styles.circleShadow,
+                !isSelected && !theme.isDark && styles.circleShadow,
               ]}
             >
               <Text
                 style={[
+                  styles.weekdayLabel,
+                  {
+                    color: isSelected
+                      ? theme.isDark
+                        ? '#1C1917'
+                        : 'rgba(255, 255, 255, 0.78)'
+                      : isTodayCell
+                      ? theme.brand
+                      : theme.textSecondary,
+                  },
+                ]}
+              >
+                {weekdayLabels[i]}
+              </Text>
+              <Text
+                style={[
                   styles.dayNum,
-                  { color: isSelected ? '#FFFFFF' : theme.textPrimary },
+                  {
+                    color: isSelected
+                      ? theme.isDark
+                        ? '#1C1917'
+                        : '#FFFFFF'
+                      : isTodayCell
+                      ? theme.brand
+                      : theme.textPrimary,
+                  },
                 ]}
               >
                 {d.getDate()}
@@ -418,11 +433,10 @@ export const CalendarHeader: React.FC = () => {
                     style={[
                       styles.monthCircle,
                       WEB_EASE_TRANSITION,
-                      isSelected && { backgroundColor: theme.brand },
+                      isSelected && { backgroundColor: theme.ink },
                       !isSelected &&
                         isTodayCell && {
-                          borderWidth: 1.5,
-                          borderColor: theme.brand,
+                          backgroundColor: theme.brandLight,
                         },
                     ]}
                   >
@@ -431,7 +445,13 @@ export const CalendarHeader: React.FC = () => {
                         styles.dayNum,
                         {
                           fontSize: 13,
-                          color: isSelected ? '#FFFFFF' : theme.textPrimary,
+                          color: isSelected
+                            ? theme.isDark
+                              ? '#1C1917'
+                              : '#FFFFFF'
+                            : isTodayCell
+                            ? theme.brand
+                            : theme.textPrimary,
                         },
                       ]}
                     >
@@ -595,8 +615,12 @@ export const CalendarHeader: React.FC = () => {
               style={({ pressed }) => [
                 BADGE_XS,
                 WEB_EASE_TRANSITION,
-                getOutlinedBrandStyle(theme),
-                { opacity: pressed ? 0.78 : 1 },
+                {
+                  backgroundColor: theme.isDark
+                    ? 'rgba(255, 255, 255, 0.14)'
+                    : 'rgba(255, 255, 255, 0.88)',
+                  opacity: pressed ? 0.78 : 1,
+                },
               ]}
             >
               <Text style={[BADGE_XS_TEXT, { color: theme.brand }]}>
@@ -610,11 +634,15 @@ export const CalendarHeader: React.FC = () => {
               styles.arrowBtn,
               WEB_EASE_TRANSITION,
               Platform.OS === 'web' && ({ outlineStyle: 'none' } as object),
-              { backgroundColor: theme.surfaceSubtle, opacity: pressed ? 0.75 : 1 },
-              theme.isGlass && { borderWidth: 1, borderColor: theme.glassBorder },
+              {
+                backgroundColor: theme.isDark
+                  ? 'rgba(255, 255, 255, 0.12)'
+                  : 'rgba(255, 255, 255, 0.76)',
+                opacity: pressed ? 0.75 : 1,
+              },
             ]}
           >
-            <ChevronLeft size={15} color={theme.textSecondary} strokeWidth={2.4} />
+            <ChevronLeft size={15} color={theme.ink} strokeWidth={2.4} />
           </Pressable>
           <Pressable
             onPress={() => shiftWeek(1)}
@@ -622,11 +650,15 @@ export const CalendarHeader: React.FC = () => {
               styles.arrowBtn,
               WEB_EASE_TRANSITION,
               Platform.OS === 'web' && ({ outlineStyle: 'none' } as object),
-              { backgroundColor: theme.surfaceSubtle, opacity: pressed ? 0.75 : 1 },
-              theme.isGlass && { borderWidth: 1, borderColor: theme.glassBorder },
+              {
+                backgroundColor: theme.isDark
+                  ? 'rgba(255, 255, 255, 0.12)'
+                  : 'rgba(255, 255, 255, 0.76)',
+                opacity: pressed ? 0.75 : 1,
+              },
             ]}
           >
-            <ChevronRight size={15} color={theme.textSecondary} strokeWidth={2.4} />
+            <ChevronRight size={15} color={theme.ink} strokeWidth={2.4} />
           </Pressable>
         </View>
       </View>
@@ -689,16 +721,16 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   arrowBtn: {
-    width: 28,
-    height: 28,
-    borderRadius: 9,
+    width: 30,
+    height: 30,
+    borderRadius: 999,
     alignItems: 'center',
     justifyContent: 'center',
   },
   closeBtn: {
     width: 32,
     height: 32,
-    borderRadius: 11,
+    borderRadius: 999,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -713,10 +745,18 @@ const styles = StyleSheet.create({
     gap: 5,
     paddingVertical: 2,
   },
+  dayCapsule: {
+    width: 40,
+    paddingVertical: 6,
+    borderRadius: 999,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 2,
+  },
   weekdayLabel: {
     fontFamily: FONTS.semiBold,
-    fontSize: 11,
-    letterSpacing: 0.4,
+    fontSize: 10.5,
+    letterSpacing: 0.3,
   },
   weekCircle: {
     width: 36,
@@ -752,8 +792,8 @@ const styles = StyleSheet.create({
   monthSheet: {
     width: '100%',
     maxWidth: 440,
-    borderTopLeftRadius: 24,
-    borderTopRightRadius: 24,
+    borderTopLeftRadius: RADII.sheet,
+    borderTopRightRadius: RADII.sheet,
     padding: 16,
     paddingBottom: 24,
     gap: 8,

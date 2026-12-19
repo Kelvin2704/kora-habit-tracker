@@ -114,8 +114,8 @@ export const ProfileCoverBanner: React.FC<{ isDark: boolean }> = ({ isDark }) =>
       <LinearGradient
         colors={
           isDark
-            ? ['#0D2F2F', '#134E4A', '#1E3A4C']
-            : ['#D5EFEA', '#E7F3F8', '#F6EFE3']
+            ? ['#2E1C19', '#4A241E', '#3A232D']
+            : ['#FAD6BE', '#FDE2E7', '#FFF5EB']
         }
         start={{ x: 0, y: 0 }}
         end={{ x: 1, y: 1 }}
@@ -130,12 +130,12 @@ export const ProfileCoverBanner: React.FC<{ isDark: boolean }> = ({ isDark }) =>
           <SvgGradient id="cloudGrad" x1="0" y1="0" x2="0" y2="1">
             <Stop
               offset="0"
-              stopColor={isDark ? '#2DD4BF' : '#FFFFFF'}
-              stopOpacity={isDark ? '0.14' : '0.72'}
+              stopColor={isDark ? '#FF7A59' : '#FFFFFF'}
+              stopOpacity={isDark ? '0.16' : '0.72'}
             />
             <Stop
               offset="1"
-              stopColor={isDark ? '#2DD4BF' : '#FFFFFF'}
+              stopColor={isDark ? '#FF7A59' : '#FFFFFF'}
               stopOpacity="0"
             />
           </SvgGradient>
@@ -144,8 +144,8 @@ export const ProfileCoverBanner: React.FC<{ isDark: boolean }> = ({ isDark }) =>
           cx="325"
           cy="34"
           r="28"
-          fill={isDark ? '#14B8A6' : '#FDE68A'}
-          opacity={isDark ? 0.16 : 0.42}
+          fill={isDark ? '#FF7A59' : '#FDBA74'}
+          opacity={isDark ? 0.18 : 0.45}
         />
         <Path
           d="M0 90 Q85 48 180 78 T400 66 L400 120 L0 120 Z"
@@ -153,7 +153,7 @@ export const ProfileCoverBanner: React.FC<{ isDark: boolean }> = ({ isDark }) =>
         />
         <Path
           d="M0 105 Q130 68 250 94 T400 84 L400 120 L0 120 Z"
-          fill={isDark ? 'rgba(20,184,166,0.12)' : 'rgba(255,255,255,0.55)'}
+          fill={isDark ? 'rgba(255,122,89,0.12)' : 'rgba(255,255,255,0.55)'}
         />
       </Svg>
     </View>
@@ -178,7 +178,7 @@ export const AuthVisualBanner: React.FC<AuthVisualBannerProps> = ({
   return (
     <View style={[styles.authBannerWrap, compact && styles.authBannerCompact]}>
       <LinearGradient
-        colors={['#0B4F4A', '#0F766E', '#10B981']}
+        colors={['#1C1917', '#7C2D12', '#E45735']}
         start={{ x: 0, y: 0 }}
         end={{ x: 1, y: 1 }}
         style={StyleSheet.absoluteFill}
@@ -250,7 +250,7 @@ export const AuthVisualBanner: React.FC<AuthVisualBannerProps> = ({
                 <Text
                   style={[
                     styles.authStepNumText,
-                    idx === 0 && { color: '#0F766E' },
+                    idx === 0 && { color: '#E45735' },
                   ]}
                 >
                   {idx + 1}

@@ -1011,7 +1011,6 @@ const styles = StyleSheet.create({
   },
   groupCard: {
     borderRadius: RADII.card,
-    borderWidth: 1,
     overflow: 'hidden',
   },
   cardShadow: {
@@ -1108,16 +1107,14 @@ const styles = StyleSheet.create({
   modalCard: {
     width: '100%',
     maxWidth: 440,
-    borderRadius: 22,
-    borderWidth: 1,
+    borderRadius: RADII.sheet,
     padding: 16,
     gap: 12,
   },
   confirmCard: {
     width: '100%',
     maxWidth: 380,
-    borderRadius: 22,
-    borderWidth: 1,
+    borderRadius: RADII.card,
     padding: 16,
     gap: 12,
   },
