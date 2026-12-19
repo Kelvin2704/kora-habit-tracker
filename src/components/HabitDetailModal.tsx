@@ -307,7 +307,7 @@ export const HabitDetailModal: React.FC<HabitDetailModalProps> = ({
                   style={{ flex: 1 }}
                 >
                   <LinearGradient
-                    colors={lockedUntil ? [theme.surfaceSubtle, theme.surfaceSubtle] : isDone ? [theme.mint, theme.mint] : ['#E45735', '#F97316']}
+                    colors={lockedUntil ? [theme.surfaceSubtle, theme.surfaceSubtle] : isDone ? [theme.mint, theme.mint] : theme.brandGradient}
                     start={{ x: 0, y: 0 }}
                     end={{ x: 1, y: 1 }}
                     style={styles.primaryCta}

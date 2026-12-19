@@ -27,6 +27,8 @@ export type TabKey = 'today' | 'habits' | 'discover' | 'account';
 
 export type ThemeMode = 'system' | 'light' | 'dark';
 
+export type ColorThemeId = 'apricot' | 'emerald' | 'lavender';
+
 export type FocusGoal = 'health' | 'focus' | 'mindfulness' | 'balance';
 
 export type HabitVisibility = 'private' | 'community';
@@ -133,6 +135,7 @@ export interface AppNotification {
 
 export interface AppSettings {
   themeMode?: ThemeMode;
+  colorTheme?: ColorThemeId;
   darkMode: boolean;
   liquidGlass: boolean;
   hapticsEnabled: boolean;

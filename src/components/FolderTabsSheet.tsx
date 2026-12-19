@@ -46,6 +46,11 @@ export function FolderTabsSheet<T extends string>({
   const slideX = useRef(new Animated.Value(0)).current;
   const slideW = useRef(new Animated.Value(0)).current;
   const leftFilletOpacity = useRef(new Animated.Value(0)).current;
+  const [sheetWidth, setSheetWidth] = useState(390);
+  const [leavingContent, setLeavingContent] = useState<React.ReactNode | null>(null);
+  const contentSlideX = useRef(new Animated.Value(0)).current;
+  const underOpacity = useRef(new Animated.Value(0)).current;
+  const underScale = useRef(new Animated.Value(1)).current;
   const readyRef = useRef(false);
   const [sliderReady, setSliderReady] = useState(false);
 
@@ -53,6 +58,8 @@ export function FolderTabsSheet<T extends string>({
     0,
     tabs.findIndex((t) => t.key === activeKey)
   );
+  const prevIdxRef = useRef(activeIdx);
+  const prevChildrenRef = useRef<React.ReactNode>(children);
 
   const animateSlider = (x: number, width: number, showLeftFillet: boolean, immediate: boolean) => {
     const targetFillet = showLeftFillet ? 1 : 0;
@@ -67,19 +74,19 @@ export function FolderTabsSheet<T extends string>({
     Animated.parallel([
       Animated.timing(slideX, {
         toValue: x,
-        duration: 260,
+        duration: 380,
         easing: Easing.inOut(Easing.cubic),
         useNativeDriver: false,
       }),
       Animated.timing(slideW, {
         toValue: width,
-        duration: 260,
+        duration: 380,
         easing: Easing.inOut(Easing.cubic),
         useNativeDriver: false,
       }),
       Animated.timing(leftFilletOpacity, {
         toValue: targetFillet,
-        duration: 220,
+        duration: 320,
         easing: Easing.inOut(Easing.cubic),
         useNativeDriver: false,
       }),
@@ -92,6 +99,48 @@ export function FolderTabsSheet<T extends string>({
       animateSlider(rect.x, rect.width, activeIdx > 0, !readyRef.current);
     }
   }, [activeKey, activeIdx]);
+
+  useEffect(() => {
+    if (prevIdxRef.current === activeIdx) {
+      prevChildrenRef.current = children;
+      return;
+    }
+    const dir = activeIdx > prevIdxRef.current ? 1 : -1;
+    const outgoing = prevChildrenRef.current;
+    prevIdxRef.current = activeIdx;
+    prevChildrenRef.current = children;
+
+    setLeavingContent(outgoing);
+    const travel = Math.max(260, sheetWidth);
+    contentSlideX.setValue(-dir * travel);
+    underOpacity.setValue(0.92);
+    underScale.setValue(1);
+
+    Animated.parallel([
+      Animated.timing(contentSlideX, {
+        toValue: 0,
+        duration: 480,
+        easing: Easing.inOut(Easing.cubic),
+        useNativeDriver: true,
+      }),
+      Animated.timing(underOpacity, {
+        toValue: 0.35,
+        duration: 450,
+        easing: Easing.inOut(Easing.cubic),
+        useNativeDriver: true,
+      }),
+      Animated.timing(underScale, {
+        toValue: 0.96,
+        duration: 480,
+        easing: Easing.inOut(Easing.cubic),
+        useNativeDriver: true,
+      }),
+    ]).start(({ finished }) => {
+      if (finished) {
+        setLeavingContent(null);
+      }
+    });
+  }, [activeIdx, children, sheetWidth, contentSlideX, underOpacity, underScale]);
 
   const handleTabLayout = (key: string, idx: number, e: LayoutChangeEvent) => {
     const { x, width } = e.nativeEvent.layout;
@@ -110,7 +159,7 @@ export function FolderTabsSheet<T extends string>({
             styles.tabTrack,
             {
               backgroundColor: theme.isDark
-                ? 'rgba(255, 255, 255, 0.08)'
+                ? 'rgba(255, 255, 255, 0.13)'
                 : 'rgba(255, 255, 255, 0.56)',
             },
           ]}
@@ -210,6 +259,10 @@ export function FolderTabsSheet<T extends string>({
 
       {/* Connected Borderless White Sheet (top-left square, top-right rounded) */}
       <View
+        onLayout={(e) => {
+          const w = Math.round(e.nativeEvent.layout.width);
+          if (w > 0 && w !== sheetWidth) setSheetWidth(w);
+        }}
         style={[
           styles.sheet,
           { backgroundColor: theme.card },
@@ -223,7 +276,34 @@ export function FolderTabsSheet<T extends string>({
           glassCard,
         ]}
       >
-        {children}
+        <View style={styles.sheetLayerHost}>
+          {leavingContent !== null && (
+            <Animated.View
+              pointerEvents="none"
+              style={[
+                StyleSheet.absoluteFill,
+                styles.sheetUnderlay,
+                {
+                  opacity: underOpacity,
+                  transform: [{ scale: underScale }],
+                },
+              ]}
+            >
+              {leavingContent}
+            </Animated.View>
+          )}
+          <Animated.View
+            style={[
+              styles.sheetOverlay,
+              {
+                backgroundColor: theme.isGlass ? 'transparent' : theme.card,
+                transform: [{ translateX: contentSlideX }],
+              },
+            ]}
+          >
+            {children}
+          </Animated.View>
+        </View>
       </View>
     </View>
   );
@@ -232,6 +312,7 @@ export function FolderTabsSheet<T extends string>({
 const styles = StyleSheet.create({
   section: {
     marginTop: 2,
+    marginHorizontal: -16,
   },
   headerRow: {
     flexDirection: 'row',
@@ -297,10 +378,12 @@ const styles = StyleSheet.create({
   sheet: {
     borderTopLeftRadius: 0,
     borderTopRightRadius: 26,
-    borderBottomLeftRadius: RADII.hero,
-    borderBottomRightRadius: RADII.hero,
-    paddingHorizontal: 13,
-    paddingVertical: 14,
+    borderBottomLeftRadius: RADII.card,
+    borderBottomRightRadius: RADII.card,
+    paddingHorizontal: 16,
+    paddingTop: 14,
+    paddingBottom: 20,
+    overflow: 'hidden',
     zIndex: 1,
   },
   sheetShadowNative: {
@@ -309,5 +392,14 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.05,
     shadowRadius: 16,
     elevation: 2,
+  },
+  sheetLayerHost: {
+    position: 'relative',
+  },
+  sheetUnderlay: {
+    zIndex: 1,
+  },
+  sheetOverlay: {
+    zIndex: 2,
   },
 });

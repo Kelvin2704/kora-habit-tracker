@@ -19,6 +19,7 @@ import {
   Download,
   Languages,
   Layers,
+  Palette,
   RotateCcw,
   Send,
   Smartphone,
@@ -40,13 +41,15 @@ import { useKora } from '../store/useKoraStore';
 import {
   BADGE_XS,
   BADGE_XS_TEXT,
+  COLOR_THEME_PRESETS,
   FONTS,
   RADII,
   WEB_EASE_TRANSITION,
+  getDarkRimStyle,
   getGlassCardStyle,
   getOutlinedBrandStyle,
 } from '../theme/tokens';
-import { Language, ThemeMode } from '../types/habit';
+import { ColorThemeId, Language, ThemeMode } from '../types/habit';
 
 interface SettingsScreenProps {
   onBack?: () => void;
@@ -61,6 +64,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({ onBack }) => {
     theme,
     nextReminder,
     setThemeMode,
+    setColorTheme,
     toggleLiquidGlass,
     toggleNotifications,
     triggerTestReminder,
@@ -83,6 +87,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({ onBack }) => {
   const dict = getDict(lang);
   const glassCard = getGlassCardStyle(theme);
   const themeMode: ThemeMode = state.settings.themeMode ?? 'system';
+  const colorThemeId: ColorThemeId = state.settings.colorTheme ?? 'apricot';
 
   const [backupModalOpen, setBackupModalOpen] = useState(false);
   const [backupTab, setBackupTab] = useState<'export' | 'import'>('export');
@@ -228,6 +233,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({ onBack }) => {
           styles.groupCard,
           { backgroundColor: theme.card, borderColor: theme.lineMuted },
           !theme.isDark && !theme.isGlass && styles.cardShadow,
+          getDarkRimStyle(theme),
           glassCard,
         ]}
       >
@@ -258,6 +264,72 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({ onBack }) => {
                 { value: 'dark', label: dict.themeDark },
               ]}
             />
+          </View>
+        </View>
+
+        <View
+          style={[styles.rowDivider, { backgroundColor: theme.lineMuted }]}
+        />
+
+        {/* Color Theme Presets (3 Curated Palettes) */}
+        <View style={styles.themeBlock}>
+          <View style={styles.rowMain}>
+            <View style={[styles.iconBox, { backgroundColor: iconBoxBg }]}>
+              <Palette size={16} color={theme.brand} strokeWidth={2.1} />
+            </View>
+            <View style={styles.rowTextWrap}>
+              <Text style={[styles.rowTitle, { color: theme.textPrimary }]}>
+                {dict.colorThemeLabel}
+              </Text>
+              <Text style={[styles.rowSub, { color: theme.textSecondary }]}>
+                {dict.colorThemeSub}
+              </Text>
+            </View>
+          </View>
+          <View style={[styles.themeSegmentWrap, styles.colorPresetRow]}>
+            {COLOR_THEME_PRESETS.map((preset) => {
+              const active = colorThemeId === preset.id;
+              const label =
+                preset.id === 'apricot'
+                  ? dict.colorThemeApricot
+                  : preset.id === 'emerald'
+                  ? dict.colorThemeEmerald
+                  : dict.colorThemeLavender;
+              return (
+                <Pressable
+                  key={preset.id}
+                  onPress={() => setColorTheme(preset.id)}
+                  style={({ pressed }) => [
+                    styles.colorPresetChip,
+                    WEB_EASE_TRANSITION,
+                    WEB_OUTLINE_NONE,
+                    {
+                      backgroundColor: active
+                        ? theme.brandLight
+                        : theme.surfaceSubtle,
+                      opacity: pressed ? 0.78 : 1,
+                    },
+                  ]}
+                >
+                  <View style={[styles.colorSwatchWrap, { backgroundColor: preset.accent }]}>
+                    <View
+                      style={[styles.colorSwatchDot, { backgroundColor: preset.primary }]}
+                    />
+                  </View>
+                  <Text
+                    style={[
+                      styles.colorPresetLabel,
+                      {
+                        color: active ? theme.brand : theme.textSecondary,
+                        fontFamily: active ? FONTS.bold : FONTS.medium,
+                      },
+                    ]}
+                  >
+                    {label}
+                  </Text>
+                </Pressable>
+              );
+            })}
           </View>
         </View>
 
@@ -350,6 +422,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({ onBack }) => {
           styles.groupCard,
           { backgroundColor: theme.card, borderColor: theme.lineMuted },
           !theme.isDark && !theme.isGlass && styles.cardShadow,
+          getDarkRimStyle(theme),
           glassCard,
         ]}
       >
@@ -546,6 +619,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({ onBack }) => {
           styles.groupCard,
           { backgroundColor: theme.card, borderColor: theme.lineMuted },
           !theme.isDark && !theme.isGlass && styles.cardShadow,
+          getDarkRimStyle(theme),
           glassCard,
         ]}
       >
@@ -1034,6 +1108,35 @@ const styles = StyleSheet.create({
   },
   themeSegmentWrap: {
     paddingLeft: 44,
+  },
+  colorPresetRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: 8,
+  },
+  colorPresetChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 7,
+    paddingHorizontal: 11,
+    paddingVertical: 8,
+    borderRadius: 999,
+  },
+  colorSwatchWrap: {
+    width: 18,
+    height: 18,
+    borderRadius: 9,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  colorSwatchDot: {
+    width: 10,
+    height: 10,
+    borderRadius: 5,
+  },
+  colorPresetLabel: {
+    fontSize: 12.5,
   },
   rowMain: {
     flexDirection: 'row',

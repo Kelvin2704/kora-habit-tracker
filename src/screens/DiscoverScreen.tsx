@@ -1,6 +1,8 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
+  Animated,
+  Easing,
   Modal,
   Platform,
   Pressable,
@@ -15,6 +17,8 @@ import {
   ChevronRight,
   Copy,
   Globe,
+  Layers,
+  List,
   Lock,
   Plus,
   RefreshCw,
@@ -45,9 +49,11 @@ import {
   MicroPod,
   PodChallengeDays,
 } from '../types/habit';
+import { AnimatedFilterStage } from '../components/AnimatedFilterStage';
 import { FolderTabsSheet } from '../components/FolderTabsSheet';
 import { HabitIcon } from '../components/HabitIcon';
 import { KoraAvatar } from '../components/KoraArtwork';
+import { SwipeableBlueprintDeck } from '../components/SwipeableBlueprintDeck';
 
 interface DiscoverScreenProps {
   initialSubTab?: 'blueprints' | 'pods';
@@ -107,6 +113,17 @@ export const DiscoverScreen: React.FC<DiscoverScreenProps> = ({
   }, [initialSubTab]);
   const [discoverCategory, setDiscoverCategory] =
     useState<DiscoverCategoryFilter>('All');
+  const [bpViewMode, setBpViewMode] = useState<'list' | 'stack'>('stack');
+  const bpSliderX = useRef(new Animated.Value(30)).current;
+
+  useEffect(() => {
+    Animated.timing(bpSliderX, {
+      toValue: bpViewMode === 'stack' ? 30 : 0,
+      duration: 340,
+      easing: Easing.inOut(Easing.cubic),
+      useNativeDriver: true,
+    }).start();
+  }, [bpViewMode, bpSliderX]);
   const [inviteInput, setInviteInput] = useState('');
   const [joiningCode, setJoiningCode] = useState(false);
   const [createModalOpen, setCreateModalOpen] = useState(false);
@@ -298,52 +315,131 @@ export const DiscoverScreen: React.FC<DiscoverScreenProps> = ({
       >
       {subTab === 'blueprints' ? (
         <View style={styles.sectionStack}>
-          {/* Focus Goal Filters */}
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={styles.filterRow}
-          >
-            {DISCOVER_CATEGORIES.map((cat) => {
-              const active = discoverCategory === cat;
-              const label =
-                cat === 'All'
-                  ? dict.allPeriods
-                  : getFocusGoalLabel(lang, cat);
-              return (
-                <Pressable
-                  key={cat}
-                  onPress={() => setDiscoverCategory(cat)}
-                  style={({ pressed }) => [
-                    styles.filterChip,
-                    WEB_EASE_TRANSITION,
-                    WEB_OUTLINE_NONE,
-                    {
-                      backgroundColor: active
-                        ? theme.brandLight
-                        : theme.surfaceSubtle,
-                      opacity: pressed ? 0.78 : 1,
-                    },
-                  ]}
-                >
-                  <Text
-                    style={[
-                      styles.filterChipText,
-                      { color: active ? theme.brand : theme.textSecondary },
+          {/* Focus Goal Filters + Icon-Only List/Stack Toggle on Same Row */}
+          <View style={styles.filterAndViewRow}>
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              style={{ flex: 1 }}
+              contentContainerStyle={styles.filterRow}
+            >
+              {DISCOVER_CATEGORIES.map((cat) => {
+                const active = discoverCategory === cat;
+                const label =
+                  cat === 'All'
+                    ? dict.allPeriods
+                    : getFocusGoalLabel(lang, cat);
+                return (
+                  <Pressable
+                    key={cat}
+                    onPress={() => setDiscoverCategory(cat)}
+                    style={({ pressed }) => [
+                      styles.filterChip,
+                      WEB_EASE_TRANSITION,
+                      WEB_OUTLINE_NONE,
+                      {
+                        backgroundColor: active
+                          ? theme.brandLight
+                          : theme.surfaceSubtle,
+                        opacity: pressed ? 0.78 : 1,
+                      },
                     ]}
                   >
-                    {label}
-                  </Text>
-                </Pressable>
-              );
-            })}
-          </ScrollView>
+                    <Text
+                      style={[
+                        styles.filterChipText,
+                        { color: active ? theme.brand : theme.textSecondary },
+                      ]}
+                    >
+                      {label}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </ScrollView>
 
+            <View
+              style={[
+                styles.viewModeSwitch,
+                { backgroundColor: theme.surfaceSubtle },
+              ]}
+            >
+              <Animated.View
+                pointerEvents="none"
+                style={[
+                  styles.viewModeSlider,
+                  {
+                    backgroundColor: theme.ink,
+                    transform: [{ translateX: bpSliderX }],
+                  },
+                ]}
+              />
+              <Pressable
+                accessibilityLabel={dict.todayViewTimeline}
+                onPress={() => setBpViewMode('list')}
+                style={({ pressed }) => [
+                  styles.viewModeBtn,
+                  WEB_EASE_TRANSITION,
+                  WEB_OUTLINE_NONE,
+                  { opacity: pressed ? 0.78 : 1, zIndex: 2 },
+                ]}
+              >
+                <List
+                  size={15}
+                  color={
+                    bpViewMode === 'list'
+                      ? theme.isDark
+                        ? '#1C1917'
+                        : '#FFFFFF'
+                      : theme.textSecondary
+                  }
+                  strokeWidth={2.2}
+                />
+              </Pressable>
+              <Pressable
+                accessibilityLabel={dict.todayViewStack}
+                onPress={() => setBpViewMode('stack')}
+                style={({ pressed }) => [
+                  styles.viewModeBtn,
+                  WEB_EASE_TRANSITION,
+                  WEB_OUTLINE_NONE,
+                  { opacity: pressed ? 0.78 : 1, zIndex: 2 },
+                ]}
+              >
+                <Layers
+                  size={15}
+                  color={
+                    bpViewMode === 'stack'
+                      ? theme.isDark
+                        ? '#1C1917'
+                        : '#FFFFFF'
+                      : theme.textSecondary
+                  }
+                  strokeWidth={2.2}
+                />
+              </Pressable>
+            </View>
+          </View>
+
+          <AnimatedFilterStage
+            filterKey={`${discoverCategory}:${bpViewMode}`}
+            orderIndex={
+              (bpViewMode === 'stack' ? 10 : 0) +
+              DISCOVER_CATEGORIES.indexOf(discoverCategory)
+            }
+            backgroundColor={theme.isGlass ? 'transparent' : theme.card}
+          >
           {isLoadingBlueprints && filteredBlueprints.length === 0 ? (
             <View
               style={[
                 styles.emptyCard,
-                { backgroundColor: theme.isDark ? '#241F21' : '#FCFBF9' },
+                {
+                  backgroundColor: theme.isDark ? theme.surfaceSubtle : theme.card,
+                  borderWidth: 1,
+                  borderColor: theme.isDark
+                    ? 'rgba(255, 255, 255, 0.12)'
+                    : 'rgba(28, 25, 23, 0.08)',
+                },
                 !theme.isDark && !theme.isGlass && styles.softShadow,
               ]}
             >
@@ -353,7 +449,13 @@ export const DiscoverScreen: React.FC<DiscoverScreenProps> = ({
             <View
               style={[
                 styles.emptyCard,
-                { backgroundColor: theme.isDark ? '#241F21' : '#FCFBF9' },
+                {
+                  backgroundColor: theme.isDark ? theme.surfaceSubtle : theme.card,
+                  borderWidth: 1,
+                  borderColor: theme.isDark
+                    ? 'rgba(255, 255, 255, 0.12)'
+                    : 'rgba(28, 25, 23, 0.08)',
+                },
                 !theme.isDark && !theme.isGlass && styles.softShadow,
               ]}
             >
@@ -364,6 +466,15 @@ export const DiscoverScreen: React.FC<DiscoverScreenProps> = ({
                 {dict.discoverEmptySub}
               </Text>
             </View>
+          ) : bpViewMode === 'stack' ? (
+            <SwipeableBlueprintDeck
+              items={filteredBlueprints}
+              adoptedIds={adoptedBlueprintIds}
+              activeMatchKeys={activeHabitMatchKeys}
+              theme={theme}
+              language={lang}
+              onCloneBlueprint={onCloneBlueprint}
+            />
           ) : (
             <View style={styles.list}>
               {filteredBlueprints.map((bp) => {
@@ -389,7 +500,13 @@ export const DiscoverScreen: React.FC<DiscoverScreenProps> = ({
                     key={bp.id}
                     style={[
                       styles.blueprintCard,
-                      { backgroundColor: theme.isDark ? '#241F21' : '#FCFBF9' },
+                      {
+                        backgroundColor: theme.isDark ? theme.surfaceSubtle : theme.card,
+                        borderWidth: 1,
+                        borderColor: theme.isDark
+                          ? 'rgba(255, 255, 255, 0.12)'
+                          : 'rgba(28, 25, 23, 0.085)',
+                      },
                       !theme.isDark && !theme.isGlass && styles.softShadow,
                     ]}
                   >
@@ -510,6 +627,7 @@ export const DiscoverScreen: React.FC<DiscoverScreenProps> = ({
               })}
             </View>
           )}
+          </AnimatedFilterStage>
         </View>
       ) : (
         /* Micro-Pods (3-5 Members Silent Check-in + 1-Tap Cheer) */
@@ -522,7 +640,13 @@ export const DiscoverScreen: React.FC<DiscoverScreenProps> = ({
             <View
               style={[
                 styles.emptyCard,
-                { backgroundColor: theme.isDark ? '#241F21' : '#FCFBF9' },
+                {
+                  backgroundColor: theme.isDark ? theme.surfaceSubtle : theme.card,
+                  borderWidth: 1,
+                  borderColor: theme.isDark
+                    ? 'rgba(255, 255, 255, 0.12)'
+                    : 'rgba(28, 25, 23, 0.085)',
+                },
                 !theme.isDark && !theme.isGlass && styles.softShadow,
               ]}
             >
@@ -561,7 +685,13 @@ export const DiscoverScreen: React.FC<DiscoverScreenProps> = ({
               <View
                 style={[
                   styles.podToolbarCard,
-                  { backgroundColor: theme.isDark ? '#241F21' : '#FCFBF9' },
+                  {
+                    backgroundColor: theme.isDark ? theme.surfaceSubtle : theme.card,
+                    borderWidth: 1,
+                    borderColor: theme.isDark
+                      ? 'rgba(255, 255, 255, 0.12)'
+                      : 'rgba(28, 25, 23, 0.085)',
+                  },
                   !theme.isDark && !theme.isGlass && styles.softShadow,
                 ]}
               >
@@ -578,7 +708,7 @@ export const DiscoverScreen: React.FC<DiscoverScreenProps> = ({
                   style={[
                     styles.inviteInput,
                     {
-                      backgroundColor: theme.surfaceSubtle,
+                      backgroundColor: theme.isDark ? theme.card : theme.surfaceSubtle,
                       color: theme.textPrimary,
                     },
                   ]}
@@ -616,7 +746,7 @@ export const DiscoverScreen: React.FC<DiscoverScreenProps> = ({
                   ]}
                 >
                   <LinearGradient
-                    colors={['#E45735', '#F97316']}
+                    colors={theme.brandGradient}
                     start={{ x: 0, y: 0 }}
                     end={{ x: 1, y: 1 }}
                     style={styles.toolbarPrimaryBtn}
@@ -638,7 +768,13 @@ export const DiscoverScreen: React.FC<DiscoverScreenProps> = ({
                 <View
                   style={[
                     styles.emptyCard,
-                    { backgroundColor: theme.isDark ? '#241F21' : '#FCFBF9' },
+                    {
+                      backgroundColor: theme.isDark ? theme.surfaceSubtle : theme.card,
+                      borderWidth: 1,
+                      borderColor: theme.isDark
+                        ? 'rgba(255, 255, 255, 0.12)'
+                        : 'rgba(28, 25, 23, 0.085)',
+                    },
                     !theme.isDark && !theme.isGlass && styles.softShadow,
                   ]}
                 >
@@ -648,7 +784,13 @@ export const DiscoverScreen: React.FC<DiscoverScreenProps> = ({
                 <View
                   style={[
                     styles.emptyCard,
-                    { backgroundColor: theme.isDark ? '#241F21' : '#FCFBF9' },
+                    {
+                      backgroundColor: theme.isDark ? theme.surfaceSubtle : theme.card,
+                      borderWidth: 1,
+                      borderColor: theme.isDark
+                        ? 'rgba(255, 255, 255, 0.12)'
+                        : 'rgba(28, 25, 23, 0.085)',
+                    },
                     !theme.isDark && !theme.isGlass && styles.softShadow,
                   ]}
                 >
@@ -679,7 +821,11 @@ export const DiscoverScreen: React.FC<DiscoverScreenProps> = ({
                           WEB_EASE_TRANSITION,
                           WEB_OUTLINE_NONE,
                           {
-                            backgroundColor: theme.isDark ? '#241F21' : '#FCFBF9',
+                            backgroundColor: theme.isDark ? theme.surfaceSubtle : theme.card,
+                            borderWidth: 1,
+                            borderColor: theme.isDark
+                              ? 'rgba(255, 255, 255, 0.12)'
+                              : 'rgba(28, 25, 23, 0.085)',
                             opacity: pressed ? 0.92 : 1,
                           },
                           !theme.isDark && !theme.isGlass && styles.softShadow,
@@ -820,7 +966,13 @@ export const DiscoverScreen: React.FC<DiscoverScreenProps> = ({
                           key={pod.id}
                           style={[
                             styles.openPodCard,
-                            { backgroundColor: theme.isDark ? '#241F21' : '#FCFBF9' },
+                            {
+                              backgroundColor: theme.isDark ? theme.surfaceSubtle : theme.card,
+                              borderWidth: 1,
+                              borderColor: theme.isDark
+                                ? 'rgba(255, 255, 255, 0.12)'
+                                : 'rgba(28, 25, 23, 0.085)',
+                            },
                             !theme.isDark && !theme.isGlass && styles.softShadow,
                           ]}
                         >
@@ -1144,7 +1296,7 @@ export const DiscoverScreen: React.FC<DiscoverScreenProps> = ({
                   ]}
                 >
                   <LinearGradient
-                    colors={['#E45735', '#F97316']}
+                    colors={theme.brandGradient}
                     start={{ x: 0, y: 0 }}
                     end={{ x: 1, y: 1 }}
                     style={styles.modalPrimaryBtn}
@@ -1341,7 +1493,7 @@ export const DiscoverScreen: React.FC<DiscoverScreenProps> = ({
                     ]}
                   >
                     <LinearGradient
-                      colors={['#E45735', '#F97316']}
+                      colors={theme.brandGradient}
                       start={{ x: 0, y: 0 }}
                       end={{ x: 1, y: 1 }}
                       style={styles.modalPrimaryBtn}
@@ -1404,9 +1556,39 @@ const styles = StyleSheet.create({
     letterSpacing: 0.2,
     paddingHorizontal: 2,
   },
+  filterAndViewRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
   filterRow: {
     gap: 8,
     paddingVertical: 2,
+  },
+  viewModeSwitch: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    padding: 3,
+    borderRadius: 999,
+    gap: 2,
+    flexShrink: 0,
+    position: 'relative',
+  },
+  viewModeSlider: {
+    position: 'absolute',
+    top: 3,
+    left: 3,
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    zIndex: 1,
+  },
+  viewModeBtn: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   filterChip: {
     paddingHorizontal: 14,

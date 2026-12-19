@@ -28,6 +28,7 @@ import {
   BADGE_XS,
   BADGE_XS_TEXT,
   FONTS,
+  getDarkRimStyle,
   getGlassCardStyle,
   getOutlinedBrandStyle,
   getPastel,
@@ -160,6 +161,7 @@ export const AccountScreen: React.FC<AccountScreenProps> = ({
           styles.heroCard,
           { backgroundColor: theme.card },
           !theme.isDark && !theme.isGlass && styles.cardShadow,
+          getDarkRimStyle(theme),
           glassCard,
         ]}
       >
@@ -337,6 +339,7 @@ export const AccountScreen: React.FC<AccountScreenProps> = ({
           styles.menuCard,
           { backgroundColor: theme.card },
           !theme.isDark && !theme.isGlass && styles.cardShadow,
+          getDarkRimStyle(theme),
           glassCard,
         ]}
       >
@@ -525,6 +528,7 @@ export const AccountScreen: React.FC<AccountScreenProps> = ({
           styles.menuCard,
           { backgroundColor: theme.card },
           !theme.isDark && !theme.isGlass && styles.cardShadow,
+          getDarkRimStyle(theme),
           glassCard,
         ]}
       >
@@ -926,7 +930,7 @@ export const AccountScreen: React.FC<AccountScreenProps> = ({
                 ]}
               >
                 <LinearGradient
-                  colors={['#E45735', '#F97316']}
+                  colors={theme.brandGradient}
                   start={{ x: 0, y: 0 }}
                   end={{ x: 1, y: 1 }}
                   style={styles.saveBtn}

@@ -112,6 +112,61 @@ const KoraShell: React.FC = () => {
   const navPillReadyRef = useRef(false);
   const [navSliderReady, setNavSliderReady] = useState(false);
 
+  const TAB_ORDER: Record<TabKey, number> = {
+    today: 0,
+    habits: 1,
+    discover: 2,
+    account: 3,
+  };
+  const prevTabRef = useRef<TabKey>('today');
+  const [visitedTabs, setVisitedTabs] = useState<TabKey[]>(['today']);
+  const [leavingTab, setLeavingTab] = useState<TabKey | null>(null);
+  const [screenStageWidth, setScreenStageWidth] = useState(440);
+  const screenSlideX = useRef(new Animated.Value(0)).current;
+  const underScreenOpacity = useRef(new Animated.Value(1)).current;
+  const underScreenScale = useRef(new Animated.Value(1)).current;
+
+  useEffect(() => {
+    setVisitedTabs((prev) => (prev.includes(tab) ? prev : [...prev, tab]));
+    if (prevTabRef.current === tab) return;
+
+    const outgoingTab = prevTabRef.current;
+    const dir = TAB_ORDER[tab] >= TAB_ORDER[outgoingTab] ? 1 : -1;
+    prevTabRef.current = tab;
+
+    setLeavingTab(outgoingTab);
+    const travel = Math.max(300, screenStageWidth);
+    // Outgoing page becomes underlay; incoming page slides smoothly on top in tab direction
+    screenSlideX.setValue(-dir * travel);
+    underScreenOpacity.setValue(1);
+    underScreenScale.setValue(1);
+
+    Animated.parallel([
+      Animated.timing(screenSlideX, {
+        toValue: 0,
+        duration: 560,
+        easing: Easing.inOut(Easing.cubic),
+        useNativeDriver: true,
+      }),
+      Animated.timing(underScreenOpacity, {
+        toValue: 0.4,
+        duration: 520,
+        easing: Easing.inOut(Easing.cubic),
+        useNativeDriver: true,
+      }),
+      Animated.timing(underScreenScale, {
+        toValue: 0.955,
+        duration: 560,
+        easing: Easing.inOut(Easing.cubic),
+        useNativeDriver: true,
+      }),
+    ]).start(({ finished }) => {
+      if (finished) {
+        setLeavingTab(null);
+      }
+    });
+  }, [tab, screenStageWidth, screenSlideX, underScreenOpacity, underScreenScale]);
+
   const animateNavPill = (x: number, width: number, immediate: boolean) => {
     if (immediate) {
       navPillX.setValue(x);
@@ -123,13 +178,13 @@ const KoraShell: React.FC = () => {
     Animated.parallel([
       Animated.timing(navPillX, {
         toValue: x,
-        duration: 280,
+        duration: 440,
         easing: Easing.inOut(Easing.cubic),
         useNativeDriver: false,
       }),
       Animated.timing(navPillW, {
         toValue: width,
-        duration: 280,
+        duration: 440,
         easing: Easing.inOut(Easing.cubic),
         useNativeDriver: false,
       }),
@@ -265,7 +320,13 @@ const KoraShell: React.FC = () => {
   const webFabShadow =
     Platform.OS === 'web'
       ? ({
-          boxShadow: '0 10px 22px rgba(228, 87, 53, 0.34)',
+          boxShadow: `0 10px 22px ${
+            theme.colorThemeId === 'emerald'
+              ? 'rgba(15, 118, 110, 0.34)'
+              : theme.colorThemeId === 'lavender'
+              ? 'rgba(109, 40, 217, 0.34)'
+              : 'rgba(228, 87, 53, 0.34)'
+          }`,
         } as object)
       : undefined;
 
@@ -345,7 +406,7 @@ const KoraShell: React.FC = () => {
           ]}
         >
           <View style={styles.brandRow}>
-            <KoraLogo size={30} />
+            <KoraLogo size={30} color={theme.brand} />
             <View style={{ flexShrink: 1 }}>
               <Text style={[styles.wordmark, { color: theme.ink }]}>
                 kora
@@ -427,82 +488,134 @@ const KoraShell: React.FC = () => {
           </View>
         </View>
 
-        {/* Active Screen */}
-        <View style={styles.screenWrap}>
-          {tab === 'today' && (
-            <TodayScreen
-              onOpenHabitDetail={setDetailHabitId}
-              onOpenCreateHabit={openCreateModal}
-              onOpenQuickActions={(habit, slot) => setQuickAction({ habit, slot })}
-              onOpenHabitsLibrary={() => setTab('habits')}
-              onOpenPodDetail={(podId) => {
-                setSelectedPodId(podId);
-                setTab('discover');
-              }}
-            />
-          )}
-          {tab === 'habits' && (
-            <HabitsScreen
-              onOpenHabitDetail={setDetailHabitId}
-              onOpenQuickActions={(habit) => setQuickAction({ habit })}
-              onOpenCreateHabit={openCreateModal}
-            />
-          )}
-          {tab === 'discover' &&
-            (selectedPodId ? (
-              <PodDetailScreen
-                podId={selectedPodId}
-                onBack={() => setSelectedPodId(null)}
-                onOpenHabitDetail={setDetailHabitId}
-              />
-            ) : (
-              <DiscoverScreen
-                initialSubTab={discoverSubTab}
-                onCloneBlueprint={openCloneBlueprintModal}
-                onOpenAuth={() => {
-                  setTab('account');
-                  setAccountView('auth');
-                }}
-                onOpenPodDetail={setSelectedPodId}
-              />
-            ))}
-          {tab === 'account' &&
-            (accountView === 'settings' ? (
-              <SettingsScreen onBack={() => setAccountView('profile')} />
-            ) : accountView === 'insights' ? (
-              <InsightsScreen
-                onBack={() => setAccountView('profile')}
-                onOpenHabitDetail={setDetailHabitId}
-                onOpenDayDetail={setDayDetailKey}
-              />
-            ) : accountView === 'podDetail' && accountPodId ? (
-              <PodDetailScreen
-                podId={accountPodId}
-                backLabel={dict.backToAccount}
-                onBack={() => {
-                  setAccountPodId(null);
-                  setAccountView('profile');
-                }}
-                onOpenHabitDetail={setDetailHabitId}
-              />
-            ) : accountView === 'auth' ? (
-              <AuthScreen onBack={() => setAccountView('profile')} />
-            ) : (
-              <AccountScreen
-                onOpenSettings={() => setAccountView('settings')}
-                onOpenInsights={() => setAccountView('insights')}
-                onOpenAuth={() => setAccountView('auth')}
-                onOpenPodDetail={(podId) => {
-                  setAccountPodId(podId);
-                  setAccountView('podDetail');
-                }}
-                onOpenDiscoverPods={() => {
-                  setDiscoverSubTab('pods');
-                  setSelectedPodId(null);
-                  setTab('discover');
-                }}
-              />
-            ))}
+        {/* Active Screen Stack (Underlay previous page + Sliding overlay incoming page) */}
+        <View
+          style={styles.screenWrap}
+          onLayout={(e) => {
+            const w = Math.round(e.nativeEvent.layout.width);
+            if (w > 0 && w !== screenStageWidth) setScreenStageWidth(w);
+          }}
+        >
+          {visitedTabs.map((key) => {
+            const isActive = key === tab;
+            const isLeaving = key === leavingTab;
+            const isVisible = isActive || isLeaving;
+
+            const screenNode =
+              key === 'today' ? (
+                <TodayScreen
+                  onOpenHabitDetail={setDetailHabitId}
+                  onOpenCreateHabit={openCreateModal}
+                  onOpenQuickActions={(habit, slot) => setQuickAction({ habit, slot })}
+                  onOpenHabitsLibrary={() => setTab('habits')}
+                  onOpenPodDetail={(podId) => {
+                    setSelectedPodId(podId);
+                    setTab('discover');
+                  }}
+                />
+              ) : key === 'habits' ? (
+                <HabitsScreen
+                  onOpenHabitDetail={setDetailHabitId}
+                  onOpenQuickActions={(habit) => setQuickAction({ habit })}
+                  onOpenCreateHabit={openCreateModal}
+                />
+              ) : key === 'discover' ? (
+                selectedPodId ? (
+                  <PodDetailScreen
+                    podId={selectedPodId}
+                    onBack={() => setSelectedPodId(null)}
+                    onOpenHabitDetail={setDetailHabitId}
+                  />
+                ) : (
+                  <DiscoverScreen
+                    initialSubTab={discoverSubTab}
+                    onCloneBlueprint={openCloneBlueprintModal}
+                    onOpenAuth={() => {
+                      setTab('account');
+                      setAccountView('auth');
+                    }}
+                    onOpenPodDetail={setSelectedPodId}
+                  />
+                )
+              ) : accountView === 'settings' ? (
+                <SettingsScreen onBack={() => setAccountView('profile')} />
+              ) : accountView === 'insights' ? (
+                <InsightsScreen
+                  onBack={() => setAccountView('profile')}
+                  onOpenHabitDetail={setDetailHabitId}
+                  onOpenDayDetail={setDayDetailKey}
+                />
+              ) : accountView === 'podDetail' && accountPodId ? (
+                <PodDetailScreen
+                  podId={accountPodId}
+                  backLabel={dict.backToAccount}
+                  onBack={() => {
+                    setAccountPodId(null);
+                    setAccountView('profile');
+                  }}
+                  onOpenHabitDetail={setDetailHabitId}
+                />
+              ) : accountView === 'auth' ? (
+                <AuthScreen onBack={() => setAccountView('profile')} />
+              ) : (
+                <AccountScreen
+                  onOpenSettings={() => setAccountView('settings')}
+                  onOpenInsights={() => setAccountView('insights')}
+                  onOpenAuth={() => setAccountView('auth')}
+                  onOpenPodDetail={(podId) => {
+                    setAccountPodId(podId);
+                    setAccountView('podDetail');
+                  }}
+                  onOpenDiscoverPods={() => {
+                    setDiscoverSubTab('pods');
+                    setSelectedPodId(null);
+                    setTab('discover');
+                  }}
+                />
+              );
+
+            return (
+              <Animated.View
+                key={key}
+                pointerEvents={isActive ? 'auto' : 'none'}
+                style={[
+                  StyleSheet.absoluteFill,
+                  styles.screenLayer,
+                  !isVisible && styles.screenLayerHidden,
+                  isActive
+                    ? {
+                        zIndex: 2,
+                        backgroundColor: theme.isGlass ? 'transparent' : theme.bg,
+                        transform: [{ translateX: screenSlideX }],
+                      }
+                    : isLeaving
+                    ? {
+                        zIndex: 1,
+                        backgroundColor: theme.isGlass ? 'transparent' : theme.bg,
+                        opacity: underScreenOpacity,
+                        transform: [{ scale: underScreenScale }],
+                      }
+                    : { zIndex: 0 },
+                ]}
+              >
+                {!theme.isGlass && (
+                  <LinearGradient
+                    colors={[
+                      theme.auroraGradient[0],
+                      theme.auroraGradient[1],
+                      theme.isDark ? 'rgba(14, 12, 13, 0)' : 'rgba(250, 248, 245, 0)',
+                    ]}
+                    locations={[0, 0.42, 1]}
+                    start={{ x: 0.5, y: 0 }}
+                    end={{ x: 0.5, y: 1 }}
+                    pointerEvents="none"
+                    style={[styles.auroraTopBackdrop, { top: -64 }]}
+                  />
+                )}
+                {screenNode}
+              </Animated.View>
+            );
+          })}
         </View>
 
         {/* Asymmetric Split-Island Navigation Dock */}
@@ -638,7 +751,7 @@ const KoraShell: React.FC = () => {
               ]}
             >
               <LinearGradient
-                colors={['#E45735', '#F97316']}
+                colors={theme.brandGradient}
                 start={{ x: 0, y: 0 }}
                 end={{ x: 1, y: 1 }}
                 style={styles.fabGradient}
@@ -935,6 +1048,14 @@ const styles = StyleSheet.create({
   },
   screenWrap: {
     flex: 1,
+    position: 'relative',
+    overflow: 'hidden',
+  },
+  screenLayer: {
+    overflow: 'hidden',
+  },
+  screenLayerHidden: {
+    display: 'none',
   },
   navOuter: {
     position: 'absolute',

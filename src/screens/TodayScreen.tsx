@@ -43,6 +43,7 @@ import {
   parseHHMM,
 } from '../utils/schedule';
 import { CalendarHeader } from '../components/CalendarHeader';
+import { AnimatedFilterStage } from '../components/AnimatedFilterStage';
 import { FolderTabOption, FolderTabsSheet } from '../components/FolderTabsSheet';
 import { StackHabitItem, SwipeableHabitDeck } from '../components/SwipeableHabitDeck';
 import { TimelineHabitRow } from '../components/TimelineHabitRow';
@@ -233,7 +234,40 @@ export const TodayScreen: React.FC<TodayScreenProps> = ({
   const [todayFilter, setTodayFilter] = useState<'all' | 'personal' | 'pod'>('all');
   const [soloTab, setSoloTab] = useState<'upcoming' | 'done'>('upcoming');
   const [statusFilter, setStatusFilter] = useState<'all' | 'pending' | 'done'>('all');
-  const [viewMode, setViewMode] = useState<'timeline' | 'stack'>('timeline');
+  const [viewMode, setViewMode] = useState<'timeline' | 'stack'>('stack');
+  const viewSliderX = useRef(new Animated.Value(30)).current;
+  const viewSlideX = useRef(new Animated.Value(0)).current;
+  const viewOpacity = useRef(new Animated.Value(1)).current;
+  const prevViewModeRef = useRef<'timeline' | 'stack'>('stack');
+
+  useEffect(() => {
+    if (prevViewModeRef.current === viewMode) return;
+    const dir = viewMode === 'stack' ? 1 : -1;
+    prevViewModeRef.current = viewMode;
+    // Match content slide direction to the viewModeSlider direction
+    viewSlideX.setValue(-dir * 34);
+    viewOpacity.setValue(0.35);
+    Animated.parallel([
+      Animated.timing(viewSliderX, {
+        toValue: viewMode === 'stack' ? 30 : 0,
+        duration: 340,
+        easing: Easing.inOut(Easing.cubic),
+        useNativeDriver: true,
+      }),
+      Animated.timing(viewSlideX, {
+        toValue: 0,
+        duration: 240,
+        easing: Easing.inOut(Easing.cubic),
+        useNativeDriver: true,
+      }),
+      Animated.timing(viewOpacity, {
+        toValue: 1,
+        duration: 230,
+        easing: Easing.inOut(Easing.cubic),
+        useNativeDriver: true,
+      }),
+    ]).start();
+  }, [viewMode, viewSliderX, viewSlideX, viewOpacity]);
   const selectedDate = parseDateKey(selectedDateKey);
   const isToday = selectedDateKey === getTodayKey();
   const isFuture = isFutureDate(selectedDateKey);
@@ -320,6 +354,18 @@ export const TodayScreen: React.FC<TodayScreenProps> = ({
         statusFilter === 'done' ? item.itemIsDone : !item.itemIsDone
       );
 
+  // In Stack mode, surface actionable unlocked pending habits before locked or completed cards
+  const stackOrdered = [...visibleOrdered].sort((a, b) => {
+    const rankOf = (item: typeof visibleOrdered[number]) => {
+      if (item.itemIsDone) return 2;
+      if (isToday && getHabitLockedUntil(item.habit, nowStr, item.slot?.time)) {
+        return 1;
+      }
+      return 0;
+    };
+    return rankOf(a) - rankOf(b);
+  });
+
   const folderTabs: FolderTabOption<string>[] = isSoloFolderMode
     ? [
         {
@@ -390,6 +436,7 @@ export const TodayScreen: React.FC<TodayScreenProps> = ({
           pointerEvents="none"
           style={[
             styles.summaryBubbleTop,
+            Platform.OS === 'web' && ({ filter: 'blur(38px)' } as object),
             {
               backgroundColor:
                 stats.pct >= 100 ? theme.mintSoft : theme.brandLight,
@@ -400,6 +447,7 @@ export const TodayScreen: React.FC<TodayScreenProps> = ({
           pointerEvents="none"
           style={[
             styles.summaryBubbleBottom,
+            Platform.OS === 'web' && ({ filter: 'blur(38px)' } as object),
             { backgroundColor: theme.amberSoft },
           ]}
         />
@@ -592,6 +640,16 @@ export const TodayScreen: React.FC<TodayScreenProps> = ({
                   { backgroundColor: theme.surfaceSubtle },
                 ]}
               >
+                <Animated.View
+                  pointerEvents="none"
+                  style={[
+                    styles.viewModeSlider,
+                    {
+                      backgroundColor: theme.ink,
+                      transform: [{ translateX: viewSliderX }],
+                    },
+                  ]}
+                />
                 <Pressable
                   accessibilityLabel={dict.todayViewTimeline}
                   onPress={() => setViewMode('timeline')}
@@ -599,8 +657,7 @@ export const TodayScreen: React.FC<TodayScreenProps> = ({
                     styles.viewModeBtn,
                     WEB_EASE_TRANSITION,
                     Platform.OS === 'web' && ({ outlineStyle: 'none' } as object),
-                    viewMode === 'timeline' && { backgroundColor: theme.ink },
-                    { opacity: pressed ? 0.78 : 1 },
+                    { opacity: pressed ? 0.78 : 1, zIndex: 2 },
                   ]}
                 >
                   <List
@@ -622,8 +679,7 @@ export const TodayScreen: React.FC<TodayScreenProps> = ({
                     styles.viewModeBtn,
                     WEB_EASE_TRANSITION,
                     Platform.OS === 'web' && ({ outlineStyle: 'none' } as object),
-                    viewMode === 'stack' && { backgroundColor: theme.ink },
-                    { opacity: pressed ? 0.78 : 1 },
+                    { opacity: pressed ? 0.78 : 1, zIndex: 2 },
                   ]}
                 >
                   <Layers
@@ -641,6 +697,19 @@ export const TodayScreen: React.FC<TodayScreenProps> = ({
               </View>
             </View>
           )}
+          <AnimatedFilterStage
+            filterKey={`${isSoloFolderMode ? soloTab : `${activeFilter}:${statusFilter}`}:${viewMode}`}
+            orderIndex={
+              viewMode === 'stack'
+                ? statusFilter === 'done'
+                  ? 2
+                  : statusFilter === 'pending'
+                  ? 1
+                  : 0
+                : 10 + (statusFilter === 'done' ? 2 : statusFilter === 'pending' ? 1 : 0)
+            }
+            backgroundColor={theme.isGlass ? 'transparent' : theme.card}
+          >
           {visibleOrdered.length === 0 ? (
             <View style={styles.sheetEmptyInner}>
               <Text style={[styles.emptyTitle, { color: theme.textPrimary }]}>
@@ -694,7 +763,7 @@ export const TodayScreen: React.FC<TodayScreenProps> = ({
           ) : viewMode === 'stack' ? (
             <View>
               <SwipeableHabitDeck
-                items={visibleOrdered as StackHabitItem[]}
+                items={stackOrdered as StackHabitItem[]}
                 isToday={isToday}
                 isFuture={isFuture}
                 isPast={isPast}
@@ -938,6 +1007,7 @@ export const TodayScreen: React.FC<TodayScreenProps> = ({
                 )}
               </>
           )}
+          </AnimatedFilterStage>
         </FolderTabsSheet>
       )}
     </ScrollView>
@@ -958,21 +1028,21 @@ const styles = StyleSheet.create({
   },
   summaryBubbleTop: {
     position: 'absolute',
-    top: -42,
-    right: -32,
-    width: 128,
-    height: 128,
-    borderRadius: 64,
-    opacity: 0.75,
+    top: -58,
+    right: -46,
+    width: 176,
+    height: 176,
+    borderRadius: 88,
+    opacity: 0.45,
   },
   summaryBubbleBottom: {
     position: 'absolute',
-    bottom: -48,
-    left: -34,
-    width: 108,
-    height: 108,
-    borderRadius: 54,
-    opacity: 0.42,
+    bottom: -64,
+    left: -48,
+    width: 156,
+    height: 156,
+    borderRadius: 78,
+    opacity: 0.28,
   },
   summaryTopRow: {
     flexDirection: 'row',
@@ -1135,6 +1205,16 @@ const styles = StyleSheet.create({
     borderRadius: 999,
     gap: 2,
     flexShrink: 0,
+    position: 'relative',
+  },
+  viewModeSlider: {
+    position: 'absolute',
+    top: 3,
+    left: 3,
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    zIndex: 1,
   },
   viewModeBtn: {
     width: 28,

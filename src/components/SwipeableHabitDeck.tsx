@@ -132,6 +132,52 @@ export const SwipeableHabitDeck: React.FC<SwipeableHabitDeckProps> = ({
     setCursor((c) => (c - 1 + len) % len);
   };
 
+  const cycleNextWithSlide = () => {
+    const len = latestRef.current.itemsLength;
+    if (len <= 1 || animatingRef.current) return;
+    animatingRef.current = true;
+    Animated.timing(pan, {
+      toValue: { x: -42, y: 0 },
+      duration: 110,
+      easing: Easing.inOut(Easing.cubic),
+      useNativeDriver: false,
+    }).start(() => {
+      cycleNext();
+      pan.setValue({ x: 42, y: 0 });
+      Animated.timing(pan, {
+        toValue: { x: 0, y: 0 },
+        duration: 180,
+        easing: Easing.inOut(Easing.cubic),
+        useNativeDriver: false,
+      }).start(() => {
+        animatingRef.current = false;
+      });
+    });
+  };
+
+  const cyclePrevWithSlide = () => {
+    const len = latestRef.current.itemsLength;
+    if (len <= 1 || animatingRef.current) return;
+    animatingRef.current = true;
+    Animated.timing(pan, {
+      toValue: { x: 42, y: 0 },
+      duration: 110,
+      easing: Easing.inOut(Easing.cubic),
+      useNativeDriver: false,
+    }).start(() => {
+      cyclePrev();
+      pan.setValue({ x: -42, y: 0 });
+      Animated.timing(pan, {
+        toValue: { x: 0, y: 0 },
+        duration: 180,
+        easing: Easing.inOut(Easing.cubic),
+        useNativeDriver: false,
+      }).start(() => {
+        animatingRef.current = false;
+      });
+    });
+  };
+
   const triggerSwipeAction = (direction: 'left' | 'right') => {
     const ctx = latestRef.current;
     if (!ctx.frontItem || animatingRef.current) return;
@@ -412,13 +458,22 @@ export const SwipeableHabitDeck: React.FC<SwipeableHabitDeckProps> = ({
               styles.dragStamp,
               styles.dragStampLeft,
               {
-                backgroundColor: '#22C55E',
+                backgroundColor: frontLockedUntil ? theme.ink : '#22C55E',
                 opacity: rightStampOpacity,
               },
             ]}
           >
-            <Text style={styles.dragStampText}>
-              {frontItem.itemIsDone
+            <Text
+              style={[
+                styles.dragStampText,
+                frontLockedUntil && {
+                  color: theme.isDark ? '#1C1917' : '#FFFFFF',
+                },
+              ]}
+            >
+              {frontLockedUntil
+                ? `🔒 ${dict.stackSwipeLockMsg(frontLockedUntil)}`
+                : frontItem.itemIsDone
                 ? `✓ ${dict.stackCompletedBtn}`
                 : isCounter
                 ? `+1 ${frontItem.habit.unit}`
@@ -580,7 +635,7 @@ export const SwipeableHabitDeck: React.FC<SwipeableHabitDeckProps> = ({
           <View style={styles.deckControlsRow}>
             <Pressable
               disabled={items.length <= 1}
-              onPress={cyclePrev}
+              onPress={cyclePrevWithSlide}
               style={({ pressed }) => [
                 styles.navOrbBtn,
                 WEB_EASE_TRANSITION,
@@ -647,7 +702,7 @@ export const SwipeableHabitDeck: React.FC<SwipeableHabitDeckProps> = ({
                 </View>
               ) : (
                 <LinearGradient
-                  colors={['#E45735', '#F97316']}
+                  colors={theme.brandGradient}
                   start={{ x: 0, y: 0 }}
                   end={{ x: 1, y: 1 }}
                   style={styles.centerActionPill}
@@ -670,7 +725,7 @@ export const SwipeableHabitDeck: React.FC<SwipeableHabitDeckProps> = ({
 
             <Pressable
               disabled={items.length <= 1}
-              onPress={() => triggerSwipeAction('left')}
+              onPress={cycleNextWithSlide}
               style={({ pressed }) => [
                 styles.navOrbBtn,
                 WEB_EASE_TRANSITION,
@@ -687,10 +742,11 @@ export const SwipeableHabitDeck: React.FC<SwipeableHabitDeckProps> = ({
         </Animated.View>
       </View>
 
-      {/* Deck Position + Swipe Hint Footer */}
+      {/* Deck Position + Contextual Hint Footer */}
       <View style={styles.footerRow}>
         <Text style={[styles.counterFooterText, { color: theme.textSecondary }]}>
-          {currentIdx + 1}/{items.length} · {dict.stackHint}
+          {currentIdx + 1}/{items.length} ·{' '}
+          {frontLockedUntil ? dict.stackLockedHint : dict.stackHint}
         </Text>
       </View>
     </View>

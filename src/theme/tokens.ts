@@ -1,12 +1,14 @@
 import { Platform, ViewStyle } from 'react-native';
-import { PastelId } from '../types/habit';
+import { ColorThemeId, PastelId } from '../types/habit';
 
 export interface ThemePalette {
+  colorThemeId: ColorThemeId;
   isDark: boolean;
   isGlass: boolean;
   bg: string;
   bgGradient: [string, string, string];
   auroraGradient: [string, string, string];
+  brandGradient: [string, string];
   card: string;
   surfaceSubtle: string;
   surfaceHover: string;
@@ -29,11 +31,13 @@ export interface ThemePalette {
 }
 
 export const LIGHT_THEME: ThemePalette = {
+  colorThemeId: 'apricot',
   isDark: false,
   isGlass: false,
   bg: '#FAF8F5',
   bgGradient: ['#FBD9C2', '#F7D7E3', '#FAF8F5'],
   auroraGradient: ['#FBD9C2', '#F8DCE6', '#FAF8F5'],
+  brandGradient: ['#E45735', '#F97316'],
   card: '#FFFFFF',
   surfaceSubtle: '#F5F1EC',
   surfaceHover: '#EAE3DA',
@@ -56,30 +60,32 @@ export const LIGHT_THEME: ThemePalette = {
 };
 
 export const DARK_THEME: ThemePalette = {
+  colorThemeId: 'apricot',
   isDark: true,
   isGlass: false,
-  bg: '#121011',
-  bgGradient: ['#2B1B18', '#221721', '#121011'],
-  auroraGradient: ['#2E1C18', '#241720', '#121011'],
-  card: '#1C191A',
-  surfaceSubtle: '#262123',
-  surfaceHover: '#322B2E',
+  bg: '#0E0C0D',
+  bgGradient: ['#2B1B18', '#221721', '#0E0C0D'],
+  auroraGradient: ['#2E1C18', '#241720', '#0E0C0D'],
+  brandGradient: ['#E45735', '#FF7A59'],
+  card: '#1F1B1D',
+  surfaceSubtle: '#2C2528',
+  surfaceHover: '#3A3135',
   glassBorder: 'transparent',
   glassHighlight: 'transparent',
   textPrimary: '#FAF8F5',
-  textSecondary: '#A8A29E',
+  textSecondary: '#B2ACA7',
   ink: '#FAF8F5',
   brand: '#FF7A59',
-  brandLight: 'rgba(255, 122, 89, 0.17)',
+  brandLight: 'rgba(255, 122, 89, 0.19)',
   mint: '#10B981',
-  mintSoft: 'rgba(16, 185, 129, 0.16)',
+  mintSoft: 'rgba(16, 185, 129, 0.18)',
   amber: '#F59E0B',
-  amberSoft: 'rgba(245, 158, 11, 0.14)',
-  creamAccent: '#231E20',
-  navBg: 'rgba(28, 25, 27, 0.94)',
-  lineMuted: 'rgba(255, 255, 255, 0.08)',
+  amberSoft: 'rgba(245, 158, 11, 0.16)',
+  creamAccent: '#282225',
+  navBg: 'rgba(28, 25, 27, 0.96)',
+  lineMuted: 'rgba(255, 255, 255, 0.12)',
   danger: '#FB7185',
-  heat: ['#262123', '#52251B', '#8C3826', '#D95A3A', '#FF7A59'],
+  heat: ['#2C2528', '#52251B', '#8C3826', '#D95A3A', '#FF7A59'],
 };
 
 export const LIQUID_GLASS_LIGHT_THEME: ThemePalette = {
@@ -116,11 +122,76 @@ export const LIQUID_GLASS_DARK_THEME: ThemePalette = {
   heat: ['rgba(255,255,255,0.08)', '#52251B', '#8C3826', '#D95A3A', '#FF7A59'],
 };
 
-export function getThemePalette(isDark: boolean, isGlass: boolean): ThemePalette {
-  if (isGlass) {
-    return isDark ? LIQUID_GLASS_DARK_THEME : LIQUID_GLASS_LIGHT_THEME;
+export const COLOR_THEME_PRESETS: Array<{
+  id: ColorThemeId;
+  primary: string;
+  accent: string;
+}> = [
+  { id: 'apricot', primary: '#E45735', accent: '#FBD9C2' },
+  { id: 'emerald', primary: '#0F766E', accent: '#CBEFE3' },
+  { id: 'lavender', primary: '#6D28D9', accent: '#DDD6FE' },
+];
+
+export function getThemePalette(
+  isDark: boolean,
+  isGlass: boolean,
+  colorTheme: ColorThemeId = 'apricot'
+): ThemePalette {
+  const base = isGlass
+    ? isDark
+      ? LIQUID_GLASS_DARK_THEME
+      : LIQUID_GLASS_LIGHT_THEME
+    : isDark
+    ? DARK_THEME
+    : LIGHT_THEME;
+
+  if (colorTheme === 'emerald') {
+    return {
+      ...base,
+      colorThemeId: 'emerald',
+      bg: isDark ? '#0B1110' : isGlass ? '#EEF7F4' : '#F6FAF8',
+      card: isDark ? '#182120' : base.card,
+      surfaceSubtle: isDark ? '#232F2D' : base.surfaceSubtle,
+      surfaceHover: isDark ? '#2F3E3B' : base.surfaceHover,
+      bgGradient: isDark
+        ? ['#0E2824', '#132428', '#0B1110']
+        : ['#CBEFE3', '#E3F5EE', '#F6FAF8'],
+      auroraGradient: isDark
+        ? ['#102E29', '#14262B', '#0B1110']
+        : ['#C9EFE2', '#E2F4EE', '#F6FAF8'],
+      brand: isDark ? '#2DD4BF' : '#0F766E',
+      brandLight: isDark ? 'rgba(45, 212, 191, 0.18)' : 'rgba(15, 118, 110, 0.10)',
+      brandGradient: ['#0F766E', '#10B981'],
+      heat: isDark
+        ? ['#232F2D', '#134E4A', '#0F766E', '#10B981', '#34D399']
+        : ['#E7F0EC', '#CCFBF1', '#99F6E4', '#2DD4BF', '#0F766E'],
+    };
   }
-  return isDark ? DARK_THEME : LIGHT_THEME;
+
+  if (colorTheme === 'lavender') {
+    return {
+      ...base,
+      colorThemeId: 'lavender',
+      bg: isDark ? '#0E0C14' : isGlass ? '#F4EFFA' : '#F9F7FC',
+      card: isDark ? '#1D1928' : base.card,
+      surfaceSubtle: isDark ? '#2A2438' : base.surfaceSubtle,
+      surfaceHover: isDark ? '#372F49' : base.surfaceHover,
+      bgGradient: isDark
+        ? ['#241938', '#29172B', '#0E0C14']
+        : ['#DDD6FE', '#FCE7F3', '#F9F7FC'],
+      auroraGradient: isDark
+        ? ['#271A3D', '#2B182E', '#0E0C14']
+        : ['#DDD6FE', '#F8DDF0', '#F9F7FC'],
+      brand: isDark ? '#A78BFA' : '#6D28D9',
+      brandLight: isDark ? 'rgba(167, 139, 250, 0.20)' : 'rgba(109, 40, 217, 0.10)',
+      brandGradient: ['#6D28D9', '#A855F7'],
+      heat: isDark
+        ? ['#2A2438', '#4C1D95', '#6D28D9', '#8B5CF6', '#A78BFA']
+        : ['#ECE8F5', '#EDE9FE', '#DDD6FE', '#A78BFA', '#6D28D9'],
+    };
+  }
+
+  return base;
 }
 
 export function getGlassCardStyle(theme: ThemePalette): ViewStyle {
@@ -184,20 +255,35 @@ export const RADII = {
   pill: 999,
 } as const;
 
+/** Subtle crisp surface rim in dark mode so cards & sections separate cleanly. */
+export function getDarkRimStyle(theme: ThemePalette): ViewStyle {
+  if (!theme.isDark || theme.isGlass) return {};
+  return {
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.10)',
+  };
+}
+
 /** Tactile soft pebble elevation (skipped when glass style supplies its own shadow). */
 export function getPebbleShadowStyle(theme: ThemePalette): ViewStyle {
   if (theme.isGlass) return {};
   if (Platform.OS === 'web') {
     return {
+      ...(theme.isDark
+        ? { borderWidth: 1, borderColor: 'rgba(255, 255, 255, 0.09)' }
+        : {}),
       boxShadow: theme.isDark
-        ? '0 8px 24px rgba(0, 0, 0, 0.35)'
+        ? '0 8px 24px rgba(0, 0, 0, 0.44)'
         : '0 6px 20px rgba(28, 25, 23, 0.055), 0 1px 3px rgba(28, 25, 23, 0.04)',
     } as ViewStyle;
   }
   return {
+    ...(theme.isDark
+      ? { borderWidth: 1, borderColor: 'rgba(255, 255, 255, 0.09)' }
+      : {}),
     shadowColor: theme.isDark ? '#000000' : '#1C1917',
     shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: theme.isDark ? 0.32 : 0.055,
+    shadowOpacity: theme.isDark ? 0.36 : 0.055,
     shadowRadius: 12,
     elevation: 3,
   };

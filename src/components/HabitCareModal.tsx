@@ -144,7 +144,7 @@ export const HabitCareModal: React.FC<HabitCareModalProps> = ({
                   ]}
                 >
                   <LinearGradient
-                    colors={['#E45735', '#F97316']}
+                    colors={theme.brandGradient}
                     start={{ x: 0, y: 0 }}
                     end={{ x: 1, y: 1 }}
                     style={styles.primaryBtn}
@@ -263,7 +263,7 @@ export const HabitCareModal: React.FC<HabitCareModalProps> = ({
                   ]}
                 >
                   <LinearGradient
-                    colors={['#E45735', '#F97316']}
+                    colors={theme.brandGradient}
                     start={{ x: 0, y: 0 }}
                     end={{ x: 1, y: 1 }}
                     style={styles.primaryBtn}

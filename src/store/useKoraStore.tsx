@@ -14,6 +14,7 @@ import {
   AppNotification,
   AppState,
   CelebrationEvent,
+  ColorThemeId,
   CommunityBlueprint,
   DayStats,
   FocusGoal,
@@ -165,6 +166,7 @@ interface KoraContextValue {
   clearNotifications: () => void;
   toggleTheme: () => void;
   setThemeMode: (mode: ThemeMode) => void;
+  setColorTheme: (colorTheme: ColorThemeId) => void;
   toggleLiquidGlass: () => void;
   toggleNotifications: () => void;
   triggerTestReminder: () => void;
@@ -1285,6 +1287,17 @@ export const KoraProvider: React.FC<{ children: React.ReactNode }> = ({ children
     [state, systemScheme, persist, triggerHaptic]
   );
 
+  const setColorTheme = useCallback(
+    (colorTheme: ColorThemeId) => {
+      persist({
+        ...state,
+        settings: { ...state.settings, colorTheme },
+      });
+      triggerHaptic('light');
+    },
+    [state, persist, triggerHaptic]
+  );
+
   const toggleTheme = useCallback(() => {
     const nextDark = !state.settings.darkMode;
     persist({
@@ -2379,8 +2392,13 @@ export const KoraProvider: React.FC<{ children: React.ReactNode }> = ({ children
   }, [state.settings.themeMode, systemScheme]);
 
   const theme = useMemo(
-    () => getThemePalette(effectiveDarkMode, state.settings.liquidGlass),
-    [effectiveDarkMode, state.settings.liquidGlass]
+    () =>
+      getThemePalette(
+        effectiveDarkMode,
+        state.settings.liquidGlass,
+        state.settings.colorTheme ?? 'apricot'
+      ),
+    [effectiveDarkMode, state.settings.liquidGlass, state.settings.colorTheme]
   );
 
   const value = useMemo<KoraContextValue>(
@@ -2432,6 +2450,7 @@ export const KoraProvider: React.FC<{ children: React.ReactNode }> = ({ children
       clearNotifications,
       toggleTheme,
       setThemeMode,
+      setColorTheme,
       toggleLiquidGlass,
       toggleNotifications,
       triggerTestReminder,
@@ -2519,6 +2538,7 @@ export const KoraProvider: React.FC<{ children: React.ReactNode }> = ({ children
       clearNotifications,
       toggleTheme,
       setThemeMode,
+      setColorTheme,
       toggleLiquidGlass,
       toggleNotifications,
       triggerTestReminder,

@@ -10,6 +10,7 @@ import {
   BADGE_XS,
   BADGE_XS_TEXT,
   FONTS,
+  getDarkRimStyle,
   getGlassCardStyle,
   getOutlinedBrandStyle,
   getPastel,
@@ -19,6 +20,7 @@ import {
 import { getDict, getTimeOfDayLabel } from '../i18n/translations';
 import { Habit, TimeOfDay } from '../types/habit';
 import { HABIT_TEMPLATES } from '../data/templates';
+import { AnimatedFilterStage } from '../components/AnimatedFilterStage';
 import { FolderTabsSheet } from '../components/FolderTabsSheet';
 import { HabitIcon } from '../components/HabitIcon';
 import { MiniFlame } from '../components/KoraLogo';
@@ -151,7 +153,12 @@ export const HabitsScreen: React.FC<HabitsScreenProps> = ({
             })}
           </ScrollView>
 
-          {/* Active Habit List */}
+          {/* Active Habit List with smooth filter transition */}
+          <AnimatedFilterStage
+            filterKey={periodFilter}
+            orderIndex={PERIOD_FILTERS.indexOf(periodFilter)}
+            backgroundColor={theme.isGlass ? 'transparent' : theme.card}
+          >
           {filteredActive.length === 0 ? (
             <View
               style={[
@@ -202,6 +209,7 @@ export const HabitsScreen: React.FC<HabitsScreenProps> = ({
                         opacity: pressed ? 0.9 : 1,
                         transform: [{ scale: pressed ? 0.985 : 1 }],
                       },
+                      getDarkRimStyle(theme),
                     ]}
                   >
                     <View
@@ -262,6 +270,7 @@ export const HabitsScreen: React.FC<HabitsScreenProps> = ({
               })}
             </View>
           )}
+          </AnimatedFilterStage>
 
           {/* Starter Template Library */}
           <View style={styles.librarySection}>
@@ -290,6 +299,7 @@ export const HabitsScreen: React.FC<HabitsScreenProps> = ({
                     style={[
                       styles.tplCard,
                       { backgroundColor: theme.surfaceSubtle },
+                      getDarkRimStyle(theme),
                     ]}
                   >
                     <View
@@ -383,6 +393,7 @@ export const HabitsScreen: React.FC<HabitsScreenProps> = ({
                   styles.habitCard,
                   WEB_EASE_TRANSITION,
                   { backgroundColor: theme.surfaceSubtle, opacity: pressed ? 0.9 : 1 },
+                  getDarkRimStyle(theme),
                 ]}
               >
                 <View
