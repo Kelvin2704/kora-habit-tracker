@@ -119,20 +119,20 @@ export function FolderTabsSheet<T extends string>({
     Animated.parallel([
       Animated.timing(contentSlideX, {
         toValue: 0,
-        duration: 480,
+        duration: 460,
         easing: Easing.inOut(Easing.cubic),
         useNativeDriver: true,
       }),
       Animated.timing(underOpacity, {
-        toValue: 0.35,
-        duration: 450,
-        easing: Easing.inOut(Easing.cubic),
+        toValue: 0,
+        duration: 380,
+        easing: Easing.out(Easing.cubic),
         useNativeDriver: true,
       }),
       Animated.timing(underScale, {
-        toValue: 0.96,
-        duration: 480,
-        easing: Easing.inOut(Easing.cubic),
+        toValue: 0.965,
+        duration: 440,
+        easing: Easing.out(Easing.cubic),
         useNativeDriver: true,
       }),
     ]).start(({ finished }) => {

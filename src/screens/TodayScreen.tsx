@@ -11,13 +11,23 @@ import {
   View,
 } from 'react-native';
 import Svg, { Circle } from 'react-native-svg';
-import { Calendar as CalendarIcon, Layers, List, Plus, Users } from 'lucide-react-native';
+import {
+  Calendar as CalendarIcon,
+  Check,
+  Layers,
+  List,
+  Lock,
+  Plus,
+  Sparkles,
+  Users,
+} from 'lucide-react-native';
 import { useKora } from '../store/useKoraStore';
 import {
   BADGE_XS,
   BADGE_XS_TEXT,
   FONTS,
   getGlassCardStyle,
+  getPastel,
   getPebbleShadowStyle,
   RADII,
   ThemePalette,
@@ -25,11 +35,14 @@ import {
 } from '../theme/tokens';
 import { getDict, getTimeOfDayLabel } from '../i18n/translations';
 import {
+  addDays,
   formatShortDate,
   getTodayKey,
+  getWeekdayLabels,
   isFutureDate,
   isPastDate,
   parseDateKey,
+  toDateKey,
 } from '../utils/dates';
 import { Habit, HabitLog, TimeOfDay } from '../types/habit';
 import {
@@ -45,6 +58,7 @@ import {
 import { CalendarHeader } from '../components/CalendarHeader';
 import { AnimatedFilterStage } from '../components/AnimatedFilterStage';
 import { FolderTabOption, FolderTabsSheet } from '../components/FolderTabsSheet';
+import { HabitIcon } from '../components/HabitIcon';
 import { StackHabitItem, SwipeableHabitDeck } from '../components/SwipeableHabitDeck';
 import { TimelineHabitRow } from '../components/TimelineHabitRow';
 
@@ -235,6 +249,9 @@ export const TodayScreen: React.FC<TodayScreenProps> = ({
   const [soloTab, setSoloTab] = useState<'upcoming' | 'done'>('upcoming');
   const [statusFilter, setStatusFilter] = useState<'all' | 'pending' | 'done'>('all');
   const [viewMode, setViewMode] = useState<'timeline' | 'stack'>('stack');
+  const [carouselIdx, setCarouselIdx] = useState(0);
+  const [carouselWidth, setCarouselWidth] = useState(0);
+  const carouselRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
   const viewSliderX = useRef(new Animated.Value(30)).current;
   const viewSlideX = useRef(new Animated.Value(0)).current;
   const viewOpacity = useRef(new Animated.Value(1)).current;
@@ -414,12 +431,48 @@ export const TodayScreen: React.FC<TodayScreenProps> = ({
     ? dict.allDone(userName)
     : dict.completedOf(stats.completed, stats.activeTotal, userName);
 
+  // Slide 2 data: Next actionable or upcoming focus habit
+  const nextFocusItem =
+    stackOrdered.find((item) => !item.itemIsDone) ?? stackOrdered[0];
+  const nextFocusLockedUntil =
+    nextFocusItem && isToday
+      ? getHabitLockedUntil(nextFocusItem.habit, nowStr, nextFocusItem.slot?.time)
+      : null;
+
+  // Slide 3 data: 7-day rolling consistency widget
+  const weekdayShort = getWeekdayLabels(lang);
+  const todayAnchor = parseDateKey(getTodayKey());
+  const rolling7Days = Array.from({ length: 7 }).map((_, i) => {
+    const d = addDays(todayAnchor, i - 6);
+    const key = toDateKey(d);
+    const dayStat = getDayStats(key);
+    const dowIdx = (d.getDay() + 6) % 7;
+    return {
+      key,
+      label: weekdayShort[dowIdx],
+      pct: dayStat.pct,
+      completed: dayStat.completed,
+      isTodayCell: key === getTodayKey(),
+    };
+  });
+  const avg7Pct = Math.round(
+    rolling7Days.reduce((acc, d) => acc + d.pct, 0) / 7
+  );
+  const weeklyCheckins = rolling7Days.reduce((acc, d) => acc + d.completed, 0);
+
+  const jumpCarouselTo = (idx: number) => {
+    setCarouselIdx(idx);
+    if (carouselWidth > 0) {
+      carouselRef.current?.scrollTo({ x: idx * carouselWidth, animated: true });
+    }
+  };
+
   return (
     <ScrollView
       contentContainerStyle={styles.scrollContent}
       showsVerticalScrollIndicator={false}
     >
-      {/* Borderless Summary Hero Card with Animated Progress Ring */}
+      {/* Borderless iOS Smart-Stack Style Overview Carousel */}
       <View
         style={[
           styles.summaryCard,
@@ -451,56 +504,299 @@ export const TodayScreen: React.FC<TodayScreenProps> = ({
             { backgroundColor: theme.amberSoft },
           ]}
         />
-        <View style={styles.summaryTopRow}>
-          <View style={styles.summaryLeft}>
-            <Text style={[styles.dateLabel, { color: isToday ? theme.brand : theme.textSecondary }]}>
-              {isToday ? `${dict.todayBadge} · ${dateLabel}` : dateLabel}
-            </Text>
 
-            <Text style={[styles.headline, { color: theme.textPrimary }]}>
-              {headerHeadline}
-            </Text>
-
-            {(isFuture || isPast || stats.skipped > 0) && (
-              <View style={styles.streakRow}>
-                {isFuture ? (
-                  <Text style={[styles.previewNote, { color: theme.textSecondary }]}>
-                    {dict.schedulePreview}
-                  </Text>
-                ) : isPast ? (
-                  <Text style={[styles.previewNote, { color: theme.textSecondary }]}>
-                    {dict.historyPreview}
-                  </Text>
-                ) : (
-                  <Text style={[styles.restText, { color: theme.textSecondary }]}>
-                    {dict.restCount(stats.skipped)}
-                  </Text>
-                )}
-              </View>
-            )}
-          </View>
-
-          {isFuture ? (
+        <View
+          onLayout={(e) => {
+            const w = Math.round(e.nativeEvent.layout.width);
+            if (w > 0 && w !== carouselWidth) setCarouselWidth(w);
+          }}
+        >
+          <ScrollView
+            ref={carouselRef}
+            horizontal
+            pagingEnabled
+            showsHorizontalScrollIndicator={false}
+            scrollEventThrottle={16}
+            onMomentumScrollEnd={(e) => {
+              if (carouselWidth <= 0) return;
+              const page = Math.round(e.nativeEvent.contentOffset.x / carouselWidth);
+              setCarouselIdx(Math.max(0, Math.min(2, page)));
+            }}
+            style={
+              Platform.OS === 'web'
+                ? ({ scrollSnapType: 'x mandatory' } as object)
+                : undefined
+            }
+          >
+            {/* Slide 1: Daily Progress Ring */}
             <View
               style={[
-                styles.upcomingCircle,
-                { backgroundColor: theme.surfaceSubtle },
+                styles.carouselSlide,
+                carouselWidth > 0 && { width: carouselWidth },
+                Platform.OS === 'web' && ({ scrollSnapAlign: 'start' } as object),
               ]}
             >
-              <CalendarIcon
-                size={25}
-                color={theme.textSecondary}
-                strokeWidth={1.9}
-              />
+              <View style={styles.summaryTopRow}>
+                <View style={styles.summaryLeft}>
+                  <Text style={[styles.dateLabel, { color: isToday ? theme.brand : theme.textSecondary }]}>
+                    {isToday ? `${dict.todayBadge} · ${dateLabel}` : dateLabel}
+                  </Text>
+                  <Text numberOfLines={2} style={[styles.headline, { color: theme.textPrimary }]}>
+                    {headerHeadline}
+                  </Text>
+                  {(isFuture || isPast || stats.skipped > 0) && (
+                    <View style={styles.streakRow}>
+                      {isFuture ? (
+                        <Text style={[styles.previewNote, { color: theme.textSecondary }]}>
+                          {dict.schedulePreview}
+                        </Text>
+                      ) : isPast ? (
+                        <Text style={[styles.previewNote, { color: theme.textSecondary }]}>
+                          {dict.historyPreview}
+                        </Text>
+                      ) : (
+                        <Text style={[styles.restText, { color: theme.textSecondary }]}>
+                          {dict.restCount(stats.skipped)}
+                        </Text>
+                      )}
+                    </View>
+                  )}
+                </View>
+
+                {isFuture ? (
+                  <View
+                    style={[
+                      styles.upcomingCircle,
+                      { backgroundColor: theme.surfaceSubtle },
+                    ]}
+                  >
+                    <CalendarIcon
+                      size={25}
+                      color={theme.textSecondary}
+                      strokeWidth={1.9}
+                    />
+                  </View>
+                ) : (
+                  <AnimatedProgressRing
+                    pct={stats.pct}
+                    completed={stats.completed}
+                    total={stats.activeTotal}
+                    theme={theme}
+                  />
+                )}
+              </View>
             </View>
-          ) : (
-            <AnimatedProgressRing
-              pct={stats.pct}
-              completed={stats.completed}
-              total={stats.activeTotal}
-              theme={theme}
-            />
-          )}
+
+            {/* Slide 2: Next Focus / Quick Action Widget */}
+            <View
+              style={[
+                styles.carouselSlide,
+                carouselWidth > 0 && { width: carouselWidth },
+                Platform.OS === 'web' && ({ scrollSnapAlign: 'start' } as object),
+              ]}
+            >
+              {nextFocusItem ? (
+                <View style={styles.summaryTopRow}>
+                  <View style={styles.summaryLeft}>
+                    <Text style={[styles.dateLabel, { color: theme.brand }]}>
+                      {dict.overviewNextFocusTag}
+                    </Text>
+                    <Text
+                      numberOfLines={2}
+                      style={[styles.headline, { color: theme.textPrimary }]}
+                    >
+                      {nextFocusItem.itemIsDone
+                        ? dict.overviewNextFocusAllDone
+                        : nextFocusItem.habit.name}
+                    </Text>
+                    <Text
+                      numberOfLines={1}
+                      style={[styles.previewNote, { color: theme.textSecondary }]}
+                    >
+                      {nextFocusItem.itemIsDone
+                        ? dict.overviewNextFocusSub(stats.completed, stats.activeTotal)
+                        : `${
+                            nextFocusItem.slot?.time ??
+                            (nextFocusItem.habit.timeOfDay === 'Anytime'
+                              ? dict.Anytime
+                              : nextFocusItem.habit.time || '08:00')
+                          } · ${
+                            nextFocusItem.habit.type === 'counter'
+                              ? `${nextFocusItem.log.value}/${nextFocusItem.slot?.target ?? nextFocusItem.habit.target} ${nextFocusItem.habit.unit}`
+                              : `${nextFocusItem.habit.duration || 15} ${dict.minUnit}`
+                          }`}
+                    </Text>
+                  </View>
+
+                  <Pressable
+                    disabled={!!nextFocusLockedUntil || isFuture || isPast}
+                    onPress={() => {
+                      if (!nextFocusItem) return;
+                      if (nextFocusItem.itemIsDone) {
+                        onOpenHabitDetail(nextFocusItem.habit.id);
+                      } else if (nextFocusItem.habit.type === 'counter') {
+                        if (nextFocusItem.slot) {
+                          changeHabitSlot(nextFocusItem.habit.id, nextFocusItem.slot.time, 1);
+                        } else {
+                          incrementHabit(nextFocusItem.habit.id, 1);
+                        }
+                      } else if (nextFocusItem.slot) {
+                        changeHabitSlot(nextFocusItem.habit.id, nextFocusItem.slot.time, 'toggle');
+                      } else {
+                        toggleCheckin(nextFocusItem.habit.id);
+                      }
+                    }}
+                    style={({ pressed }) => {
+                      const focusPastel = getPastel(nextFocusItem.habit.color, theme.isDark);
+                      return [
+                        styles.focusWidgetBtn,
+                        WEB_EASE_TRANSITION,
+                        Platform.OS === 'web' && ({ outlineStyle: 'none' } as object),
+                        {
+                          backgroundColor: nextFocusItem.itemIsDone
+                            ? '#22C55E'
+                            : nextFocusLockedUntil
+                            ? theme.surfaceSubtle
+                            : focusPastel.bg,
+                          opacity: pressed ? 0.78 : 1,
+                        },
+                      ];
+                    }}
+                  >
+                    {nextFocusItem.itemIsDone ? (
+                      <Check size={24} color="#FFFFFF" strokeWidth={2.8} />
+                    ) : nextFocusLockedUntil ? (
+                      <View style={{ alignItems: 'center', gap: 2 }}>
+                        <Lock size={16} color={theme.textSecondary} strokeWidth={2.2} />
+                        <Text style={[styles.focusLockTime, { color: theme.textSecondary }]}>
+                          {nextFocusLockedUntil}
+                        </Text>
+                      </View>
+                    ) : (
+                      <HabitIcon
+                        name={nextFocusItem.habit.icon}
+                        size={26}
+                        color={getPastel(nextFocusItem.habit.color, theme.isDark).fg}
+                      />
+                    )}
+                  </Pressable>
+                </View>
+              ) : (
+                <View style={styles.summaryTopRow}>
+                  <View style={styles.summaryLeft}>
+                    <Text style={[styles.dateLabel, { color: theme.brand }]}>
+                      {dict.overviewNextFocusTag}
+                    </Text>
+                    <Text style={[styles.headline, { color: theme.textPrimary }]}>
+                      {dict.noHabits}
+                    </Text>
+                    <Text style={[styles.previewNote, { color: theme.textSecondary }]}>
+                      {dict.noHabitsSub}
+                    </Text>
+                  </View>
+                  <View
+                    style={[
+                      styles.focusWidgetBtn,
+                      { backgroundColor: theme.brandLight },
+                    ]}
+                  >
+                    <Sparkles size={24} color={theme.brand} strokeWidth={2.2} />
+                  </View>
+                </View>
+              )}
+            </View>
+
+            {/* Slide 3: 7-Day Rolling Consistency Widget */}
+            <View
+              style={[
+                styles.carouselSlide,
+                carouselWidth > 0 && { width: carouselWidth },
+                Platform.OS === 'web' && ({ scrollSnapAlign: 'start' } as object),
+              ]}
+            >
+              <View style={styles.weeklyWidgetWrap}>
+                <View style={styles.weeklyHeaderRow}>
+                  <Text style={[styles.dateLabel, { color: theme.brand }]}>
+                    {dict.overviewWeeklyTag}
+                  </Text>
+                  <View style={styles.weeklyMetaPills}>
+                    <Text style={[styles.weeklyMetaText, { color: theme.textPrimary }]}>
+                      {dict.overviewWeeklyAvg(avg7Pct)}
+                    </Text>
+                    <Text style={[styles.weeklyMetaSub, { color: theme.textSecondary }]}>
+                      · {dict.overviewWeeklyCheckins(weeklyCheckins)}
+                    </Text>
+                  </View>
+                </View>
+
+                <View style={styles.weeklyBarsRow}>
+                  {rolling7Days.map((day) => {
+                    const barColor =
+                      day.pct === 0
+                        ? theme.surfaceHover
+                        : day.pct >= 100
+                        ? '#22C55E'
+                        : '#10B981';
+                    return (
+                      <View key={day.key} style={styles.weeklyDayCol}>
+                        <View
+                          style={[
+                            styles.weeklyBarTrack,
+                            { backgroundColor: theme.surfaceSubtle },
+                          ]}
+                        >
+                          <View
+                            style={[
+                              styles.weeklyBarFill,
+                              {
+                                height: `${Math.max(day.pct > 0 ? 18 : 10, day.pct)}%`,
+                                backgroundColor: barColor,
+                              },
+                            ]}
+                          />
+                        </View>
+                        <Text
+                          style={[
+                            styles.weeklyDayLabel,
+                            {
+                              color: day.isTodayCell ? theme.brand : theme.textSecondary,
+                              fontFamily: day.isTodayCell ? FONTS.bold : FONTS.medium,
+                            },
+                          ]}
+                        >
+                          {day.label}
+                        </Text>
+                      </View>
+                    );
+                  })}
+                </View>
+              </View>
+            </View>
+          </ScrollView>
+        </View>
+
+        {/* iOS Widget Pagination Dots */}
+        <View style={styles.carouselDotsRow}>
+          {[0, 1, 2].map((idx) => {
+            const active = carouselIdx === idx;
+            return (
+              <Pressable
+                key={idx}
+                onPress={() => jumpCarouselTo(idx)}
+                hitSlop={6}
+                style={({ pressed }) => [
+                  styles.carouselDot,
+                  WEB_EASE_TRANSITION,
+                  Platform.OS === 'web' && ({ outlineStyle: 'none' } as object),
+                  {
+                    width: active ? 18 : 6,
+                    backgroundColor: active ? theme.brand : theme.surfaceHover,
+                    opacity: pressed ? 0.72 : 1,
+                  },
+                ]}
+              />
+            );
+          })}
         </View>
       </View>
 
@@ -1022,9 +1318,89 @@ const styles = StyleSheet.create({
   },
   summaryCard: {
     borderRadius: RADII.hero,
-    padding: 18,
+    paddingHorizontal: 18,
+    paddingTop: 16,
+    paddingBottom: 12,
     overflow: 'hidden',
     position: 'relative',
+  },
+  carouselSlide: {
+    justifyContent: 'center',
+    minHeight: 84,
+  },
+  focusWidgetBtn: {
+    width: 68,
+    height: 68,
+    borderRadius: 22,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  focusLockTime: {
+    fontFamily: FONTS.bold,
+    fontSize: 10.5,
+    fontVariant: ['tabular-nums'],
+  },
+  weeklyWidgetWrap: {
+    gap: 10,
+    minHeight: 84,
+    justifyContent: 'space-between',
+  },
+  weeklyHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  weeklyMetaPills: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+  },
+  weeklyMetaText: {
+    fontFamily: FONTS.bold,
+    fontSize: 12,
+    fontVariant: ['tabular-nums'],
+  },
+  weeklyMetaSub: {
+    fontFamily: FONTS.medium,
+    fontSize: 11.5,
+    fontVariant: ['tabular-nums'],
+  },
+  weeklyBarsRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-end',
+    justifyContent: 'space-between',
+    gap: 8,
+    height: 54,
+  },
+  weeklyDayCol: {
+    flex: 1,
+    alignItems: 'center',
+    gap: 4,
+  },
+  weeklyBarTrack: {
+    width: 14,
+    height: 36,
+    borderRadius: 7,
+    overflow: 'hidden',
+    justifyContent: 'flex-end',
+  },
+  weeklyBarFill: {
+    width: '100%',
+    borderRadius: 7,
+  },
+  weeklyDayLabel: {
+    fontSize: 10,
+  },
+  carouselDotsRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    marginTop: 10,
+  },
+  carouselDot: {
+    height: 6,
+    borderRadius: 3,
   },
   summaryBubbleTop: {
     position: 'absolute',

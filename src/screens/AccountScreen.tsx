@@ -41,7 +41,6 @@ import { FocusGoal } from '../types/habit';
 import { HabitIcon } from '../components/HabitIcon';
 import {
   KoraAvatar,
-  ProfileCoverBanner,
   resizeImageFileToAvatarDataUrl,
   SAMPLE_AVATAR_PRESETS,
 } from '../components/KoraArtwork';
@@ -155,7 +154,7 @@ export const AccountScreen: React.FC<AccountScreenProps> = ({
         </Text>
       </View>
 
-      {/* Hero Profile Card with Cover Banner, Avatar, Rhythm Bars & 3-Column Stats */}
+      {/* Profile Hero Card (Clean Avatar + Identity + Rhythm without Cover Banner) */}
       <View
         style={[
           styles.heroCard,
@@ -165,29 +164,9 @@ export const AccountScreen: React.FC<AccountScreenProps> = ({
           glassCard,
         ]}
       >
-        <View style={styles.coverArea}>
-          <ProfileCoverBanner isDark={theme.isDark} />
-          <Pressable
-            onPress={() => setEditOpen(true)}
-            style={({ pressed }) => [
-              BADGE_XS,
-              styles.coverEditBtn,
-              WEB_EASE_TRANSITION,
-              Platform.OS === 'web' && ({ outlineStyle: 'none' } as object),
-              getOutlinedBrandStyle(theme),
-              { opacity: pressed ? 0.78 : 1 },
-            ]}
-          >
-            <Pencil size={11.5} color={theme.brand} strokeWidth={2.2} />
-            <Text style={[BADGE_XS_TEXT, { color: theme.brand }]}>
-              {dict.editProfileBtn}
-            </Text>
-          </Pressable>
-        </View>
-
         <View style={styles.profileBody}>
-          {/* Overlapping Avatar + Segmented Rhythm Meter */}
-          <View style={styles.avatarRow}>
+          {/* Top Identity Row: Avatar + Basic Info + Edit Button */}
+          <View style={styles.identityTopRow}>
             <Pressable
               onPress={() => setEditOpen(true)}
               style={({ pressed }) => [
@@ -197,19 +176,19 @@ export const AccountScreen: React.FC<AccountScreenProps> = ({
               ]}
             >
               <KoraAvatar
-                size={72}
+                size={68}
                 avatarUrl={state.profile.avatarUrl}
                 name={state.profile.name}
                 theme={theme}
-                borderColor={theme.isDark ? '#161C24' : '#FFFFFF'}
-                borderWidth={3.5}
+                borderColor={theme.surfaceSubtle}
+                borderWidth={2.5}
               />
               <View
                 style={[
                   styles.avatarCameraBadge,
                   {
                     backgroundColor: theme.card,
-                    borderColor: theme.isDark ? '#2A3442' : '#E7E2D8',
+                    borderColor: theme.lineMuted,
                   },
                 ]}
               >
@@ -217,79 +196,108 @@ export const AccountScreen: React.FC<AccountScreenProps> = ({
               </View>
             </Pressable>
 
-            <View style={styles.rhythmCol}>
-              <Text style={[styles.rhythmLabel, { color: theme.textSecondary }]}>
-                {dict.accountRhythmLabel} · {avg30DayRate}%
-              </Text>
-              <View style={styles.rhythmBarsRow}>
-                {Array.from({ length: RHYTHM_BAR_COUNT }).map((_, idx) => {
-                  const active = idx < filledBars;
-                  const barColor = !active
-                    ? theme.surfaceSubtle
-                    : idx < 5
-                    ? '#5EEAD4'
-                    : idx < 11
-                    ? '#10B981'
-                    : '#22C55E';
-                  return (
-                    <View
-                      key={idx}
-                      style={[styles.rhythmTick, { backgroundColor: barColor }]}
-                    />
-                  );
-                })}
-              </View>
-            </View>
-          </View>
-
-          {/* Identity Info */}
-          <View style={styles.identityBlock}>
-            <View style={styles.nameRow}>
-              <Text
-                numberOfLines={1}
-                style={[styles.heroName, { color: theme.textPrimary }]}
-              >
-                {trimmedName || dict.accountGuestLabel}
-              </Text>
-              <View
-                style={[
-                  BADGE_XS,
-                  {
-                    backgroundColor: isGuestMode
-                      ? theme.surfaceSubtle
-                      : theme.brandLight,
-                  },
-                ]}
-              >
+            <View style={styles.identityBlock}>
+              <View style={styles.nameRow}>
                 <Text
                   numberOfLines={1}
+                  style={[styles.heroName, { color: theme.textPrimary }]}
+                >
+                  {trimmedName || dict.accountGuestLabel}
+                </Text>
+                <View
                   style={[
-                    BADGE_XS_TEXT,
-                    { color: isGuestMode ? theme.textSecondary : theme.brand },
+                    BADGE_XS,
+                    {
+                      backgroundColor: isGuestMode
+                        ? theme.surfaceSubtle
+                        : theme.brandLight,
+                    },
                   ]}
                 >
-                  {isGuestMode
-                    ? dict.guestBadge(activeHabits.length, guestHabitLimit)
-                    : getFocusGoalLabel(lang, state.profile.focusGoal)}
-                </Text>
+                  <Text
+                    numberOfLines={1}
+                    style={[
+                      BADGE_XS_TEXT,
+                      { color: isGuestMode ? theme.textSecondary : theme.brand },
+                    ]}
+                  >
+                    {isGuestMode
+                      ? dict.guestBadge(activeHabits.length, guestHabitLimit)
+                      : getFocusGoalLabel(lang, state.profile.focusGoal)}
+                  </Text>
+                </View>
               </View>
+
+              {!isGuestMode && state.guestAccount?.userEmail && (
+                <Text
+                  numberOfLines={1}
+                  style={[styles.emailText, { color: theme.textSecondary }]}
+                >
+                  {state.guestAccount.userEmail}
+                </Text>
+              )}
+
+              <Text
+                numberOfLines={2}
+                style={[styles.bioText, { color: theme.textSecondary }]}
+              >
+                {state.profile.bio?.trim() ||
+                  (isGuestMode
+                    ? `${getFocusGoalLabel(lang, state.profile.focusGoal)} · ${dict.profileDefaultBio}`
+                    : dict.profileDefaultBio)}
+              </Text>
             </View>
 
-            {!isGuestMode && state.guestAccount?.userEmail && (
-              <Text
-                numberOfLines={1}
-                style={[styles.emailText, { color: theme.textSecondary }]}
-              >
-                {state.guestAccount.userEmail}
-              </Text>
-            )}
+            <Pressable
+              onPress={() => setEditOpen(true)}
+              accessibilityLabel={dict.editProfileBtn}
+              style={({ pressed }) => [
+                styles.heroEditOrb,
+                WEB_EASE_TRANSITION,
+                Platform.OS === 'web' && ({ outlineStyle: 'none' } as object),
+                {
+                  backgroundColor: theme.brandLight,
+                  opacity: pressed ? 0.72 : 1,
+                },
+              ]}
+            >
+              <Pencil size={14} color={theme.brand} strokeWidth={2.3} />
+            </Pressable>
+          </View>
 
-            <Text style={[styles.bioText, { color: theme.textSecondary }]}>
-              {state.profile.bio?.trim() ||
-                (isGuestMode
-                  ? `${getFocusGoalLabel(lang, state.profile.focusGoal)} · ${dict.profileDefaultBio}`
-                  : dict.profileDefaultBio)}
-            </Text>
+          {/* Subtle 30-Day Rhythm Strip */}
+          <View
+            style={[
+              styles.rhythmPillBox,
+              { backgroundColor: theme.surfaceSubtle },
+            ]}
+          >
+            <View style={styles.rhythmHeaderRow}>
+              <Text style={[styles.rhythmLabel, { color: theme.textSecondary }]}>
+                {dict.accountRhythmLabel}
+              </Text>
+              <Text style={[styles.rhythmPctText, { color: theme.brand }]}>
+                {avg30DayRate}%
+              </Text>
+            </View>
+            <View style={styles.rhythmBarsRow}>
+              {Array.from({ length: RHYTHM_BAR_COUNT }).map((_, idx) => {
+                const active = idx < filledBars;
+                const barColor = !active
+                  ? theme.card
+                  : idx < 5
+                  ? '#5EEAD4'
+                  : idx < 11
+                  ? '#10B981'
+                  : '#22C55E';
+                return (
+                  <View
+                    key={idx}
+                    style={[styles.rhythmTick, { backgroundColor: barColor }]}
+                  />
+                );
+              })}
+            </View>
           </View>
         </View>
 
@@ -373,33 +381,34 @@ export const AccountScreen: React.FC<AccountScreenProps> = ({
         </View>
 
         {myPods.length === 0 ? (
-          <Pressable
-            onPress={isGuestMode ? onOpenAuth : onOpenDiscoverPods}
-            style={(statePress) => {
-              const hovered = Boolean((statePress as { hovered?: boolean }).hovered);
-              return [
-                styles.menuRow,
-                WEB_EASE_TRANSITION,
-                Platform.OS === 'web' && ({ outlineStyle: 'none' } as object),
-                {
-                  borderTopWidth: StyleSheet.hairlineWidth,
-                  borderTopColor: theme.surfaceSubtle,
-                  backgroundColor:
-                    statePress.pressed || hovered ? theme.surfaceSubtle : 'transparent',
-                },
-              ];
-            }}
-          >
-            <View style={[styles.menuIconBox, { backgroundColor: theme.brandLight }]}>
-              <Users size={17} color={theme.brand} strokeWidth={2.1} />
-            </View>
-            <View style={{ flex: 1 }}>
-              <Text style={[styles.menuSub, { color: theme.textSecondary }]}>
-                {dict.accountPodsEmpty}
-              </Text>
-            </View>
-            <ChevronRight size={17} color={theme.textSecondary} strokeWidth={2.2} />
-          </Pressable>
+          <>
+            <View style={[styles.divider, { backgroundColor: theme.lineMuted }]} />
+            <Pressable
+              onPress={isGuestMode ? onOpenAuth : onOpenDiscoverPods}
+              style={(statePress) => {
+                const hovered = Boolean((statePress as { hovered?: boolean }).hovered);
+                return [
+                  styles.menuRow,
+                  WEB_EASE_TRANSITION,
+                  Platform.OS === 'web' && ({ outlineStyle: 'none' } as object),
+                  {
+                    backgroundColor:
+                      statePress.pressed || hovered ? theme.surfaceSubtle : 'transparent',
+                  },
+                ];
+              }}
+            >
+              <View style={[styles.menuIconBox, { backgroundColor: theme.brandLight }]}>
+                <Users size={17} color={theme.brand} strokeWidth={2.1} />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={[styles.menuSub, { color: theme.textSecondary }]}>
+                  {dict.accountPodsEmpty}
+                </Text>
+              </View>
+              <ChevronRight size={17} color={theme.textSecondary} strokeWidth={2.2} />
+            </Pressable>
+          </>
         ) : (
           myPods.map((pod) => {
             const pastel = getPastel(pod.habitColor, theme.isDark);
@@ -432,7 +441,7 @@ export const AccountScreen: React.FC<AccountScreenProps> = ({
 
             return (
               <React.Fragment key={pod.id}>
-                <View style={[styles.divider, { backgroundColor: theme.surfaceSubtle }]} />
+                <View style={[styles.divider, { backgroundColor: theme.lineMuted }]} />
                 <Pressable
                   onPress={() => onOpenPodDetail(pod.id)}
                   style={(statePress) => {
@@ -562,7 +571,7 @@ export const AccountScreen: React.FC<AccountScreenProps> = ({
               </View>
               <ChevronRight size={17} color={theme.brand} strokeWidth={2.2} />
             </Pressable>
-            <View style={[styles.divider, { backgroundColor: theme.surfaceSubtle }]} />
+            <View style={[styles.divider, { backgroundColor: theme.lineMuted }]} />
           </>
         )}
 
@@ -595,7 +604,7 @@ export const AccountScreen: React.FC<AccountScreenProps> = ({
           <ChevronRight size={17} color={theme.textSecondary} strokeWidth={2.2} />
         </Pressable>
 
-        <View style={[styles.divider, { backgroundColor: theme.surfaceSubtle }]} />
+        <View style={[styles.divider, { backgroundColor: theme.lineMuted }]} />
 
         <Pressable
           onPress={onOpenSettings}
@@ -628,7 +637,7 @@ export const AccountScreen: React.FC<AccountScreenProps> = ({
 
         {!isGuestMode && (
           <>
-            <View style={[styles.divider, { backgroundColor: theme.surfaceSubtle }]} />
+            <View style={[styles.divider, { backgroundColor: theme.lineMuted }]} />
 
             <Pressable
               disabled={isSyncingCloud}
@@ -976,28 +985,20 @@ const styles = StyleSheet.create({
     shadowRadius: 10,
     elevation: 2,
   },
-  coverArea: {
-    position: 'relative',
-  },
-  coverEditBtn: {
-    position: 'absolute',
-    right: 12,
-    top: 12,
-    gap: 4,
-  },
   profileBody: {
     paddingHorizontal: 16,
+    paddingTop: 18,
     paddingBottom: 14,
-    gap: 10,
-  },
-  avatarRow: {
-    flexDirection: 'row',
-    alignItems: 'flex-end',
     gap: 14,
-    marginTop: -34,
+  },
+  identityTopRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 14,
   },
   avatarPressable: {
     position: 'relative',
+    flexShrink: 0,
   },
   avatarCameraBadge: {
     position: 'absolute',
@@ -1010,14 +1011,33 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  rhythmCol: {
-    flex: 1,
-    paddingBottom: 6,
-    gap: 5,
+  heroEditOrb: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    alignItems: 'center',
+    justifyContent: 'center',
+    alignSelf: 'flex-start',
+    flexShrink: 0,
+  },
+  rhythmPillBox: {
+    borderRadius: 16,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    gap: 6,
+  },
+  rhythmHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
   },
   rhythmLabel: {
     fontFamily: FONTS.semiBold,
     fontSize: 11.5,
+  },
+  rhythmPctText: {
+    fontFamily: FONTS.bold,
+    fontSize: 12,
     fontVariant: ['tabular-nums'],
   },
   rhythmBarsRow: {
@@ -1027,11 +1047,13 @@ const styles = StyleSheet.create({
   },
   rhythmTick: {
     flex: 1,
-    height: 10,
+    height: 8,
     borderRadius: 3,
   },
   identityBlock: {
-    gap: 4,
+    flex: 1,
+    minWidth: 0,
+    gap: 3,
   },
   nameRow: {
     flexDirection: 'row',
@@ -1176,8 +1198,10 @@ const styles = StyleSheet.create({
     marginTop: 1,
   },
   divider: {
-    height: StyleSheet.hairlineWidth,
-    marginHorizontal: 14,
+    height: 1,
+    marginLeft: 60,
+    marginRight: 14,
+    opacity: 0.65,
   },
   modalBackdrop: {
     flex: 1,

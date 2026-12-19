@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Animated,
@@ -112,60 +112,81 @@ const KoraShell: React.FC = () => {
   const navPillReadyRef = useRef(false);
   const [navSliderReady, setNavSliderReady] = useState(false);
 
-  const TAB_ORDER: Record<TabKey, number> = {
-    today: 0,
-    habits: 1,
-    discover: 2,
-    account: 3,
-  };
   const prevTabRef = useRef<TabKey>('today');
   const [visitedTabs, setVisitedTabs] = useState<TabKey[]>(['today']);
   const [leavingTab, setLeavingTab] = useState<TabKey | null>(null);
-  const [screenStageWidth, setScreenStageWidth] = useState(440);
-  const screenSlideX = useRef(new Animated.Value(0)).current;
-  const underScreenOpacity = useRef(new Animated.Value(1)).current;
-  const underScreenScale = useRef(new Animated.Value(1)).current;
+  const incomingOpacity = useRef(new Animated.Value(1)).current;
+  const outgoingOpacity = useRef(new Animated.Value(0)).current;
+  const tabAnimRef = useRef<Animated.CompositeAnimation | null>(null);
+  const tabTransitionSeqRef = useRef(0);
 
-  useEffect(() => {
+  const subPageKey =
+    tab === 'account'
+      ? `account:${accountView}:${accountPodId || ''}`
+      : tab === 'discover'
+      ? `discover:${selectedPodId || 'root'}`
+      : tab;
+  const prevSubPageRef = useRef(subPageKey);
+  const subPageOpacity = useRef(new Animated.Value(1)).current;
+  const subPageAnimRef = useRef<Animated.CompositeAnimation | null>(null);
+
+  useLayoutEffect(() => {
     setVisitedTabs((prev) => (prev.includes(tab) ? prev : [...prev, tab]));
     if (prevTabRef.current === tab) return;
 
     const outgoingTab = prevTabRef.current;
-    const dir = TAB_ORDER[tab] >= TAB_ORDER[outgoingTab] ? 1 : -1;
     prevTabRef.current = tab;
+    const seq = ++tabTransitionSeqRef.current;
 
+    tabAnimRef.current?.stop();
     setLeavingTab(outgoingTab);
-    const travel = Math.max(300, screenStageWidth);
-    // Outgoing page becomes underlay; incoming page slides smoothly on top in tab direction
-    screenSlideX.setValue(-dir * travel);
-    underScreenOpacity.setValue(1);
-    underScreenScale.setValue(1);
+    incomingOpacity.setValue(0);
+    outgoingOpacity.setValue(1);
 
-    Animated.parallel([
-      Animated.timing(screenSlideX, {
+    const anim = Animated.parallel([
+      Animated.sequence([
+        Animated.delay(80),
+        Animated.timing(incomingOpacity, {
+          toValue: 1,
+          duration: 440,
+          easing: Easing.inOut(Easing.cubic),
+          useNativeDriver: true,
+        }),
+      ]),
+      Animated.timing(outgoingOpacity, {
         toValue: 0,
-        duration: 560,
-        easing: Easing.inOut(Easing.cubic),
+        duration: 360,
+        easing: Easing.out(Easing.cubic),
         useNativeDriver: true,
       }),
-      Animated.timing(underScreenOpacity, {
-        toValue: 0.4,
-        duration: 520,
-        easing: Easing.inOut(Easing.cubic),
-        useNativeDriver: true,
-      }),
-      Animated.timing(underScreenScale, {
-        toValue: 0.955,
-        duration: 560,
-        easing: Easing.inOut(Easing.cubic),
-        useNativeDriver: true,
-      }),
-    ]).start(({ finished }) => {
-      if (finished) {
+    ]);
+
+    tabAnimRef.current = anim;
+    anim.start(({ finished }) => {
+      if (finished && tabTransitionSeqRef.current === seq) {
         setLeavingTab(null);
       }
     });
-  }, [tab, screenStageWidth, screenSlideX, underScreenOpacity, underScreenScale]);
+  }, [tab, incomingOpacity, outgoingOpacity]);
+
+  useLayoutEffect(() => {
+    const prevKey = prevSubPageRef.current;
+    prevSubPageRef.current = subPageKey;
+    const [prevRoot] = prevKey.split(':');
+    const [nextRoot] = subPageKey.split(':');
+    if (prevRoot !== nextRoot || prevKey === subPageKey) return;
+
+    subPageAnimRef.current?.stop();
+    subPageOpacity.setValue(0);
+    const anim = Animated.timing(subPageOpacity, {
+      toValue: 1,
+      duration: 420,
+      easing: Easing.inOut(Easing.cubic),
+      useNativeDriver: true,
+    });
+    subPageAnimRef.current = anim;
+    anim.start();
+  }, [subPageKey, subPageOpacity]);
 
   const animateNavPill = (x: number, width: number, immediate: boolean) => {
     if (immediate) {
@@ -178,13 +199,13 @@ const KoraShell: React.FC = () => {
     Animated.parallel([
       Animated.timing(navPillX, {
         toValue: x,
-        duration: 440,
+        duration: 480,
         easing: Easing.inOut(Easing.cubic),
         useNativeDriver: false,
       }),
       Animated.timing(navPillW, {
         toValue: width,
-        duration: 440,
+        duration: 480,
         easing: Easing.inOut(Easing.cubic),
         useNativeDriver: false,
       }),
@@ -488,14 +509,8 @@ const KoraShell: React.FC = () => {
           </View>
         </View>
 
-        {/* Active Screen Stack (Underlay previous page + Sliding overlay incoming page) */}
-        <View
-          style={styles.screenWrap}
-          onLayout={(e) => {
-            const w = Math.round(e.nativeEvent.layout.width);
-            if (w > 0 && w !== screenStageWidth) setScreenStageWidth(w);
-          }}
-        >
+        {/* Active Screen Stack (Smooth cross-fade between Footer Dock tabs) */}
+        <View style={styles.screenWrap}>
           {visitedTabs.map((key) => {
             const isActive = key === tab;
             const isLeaving = key === leavingTab;
@@ -585,33 +600,19 @@ const KoraShell: React.FC = () => {
                   isActive
                     ? {
                         zIndex: 2,
-                        backgroundColor: theme.isGlass ? 'transparent' : theme.bg,
-                        transform: [{ translateX: screenSlideX }],
+                        opacity:
+                          key === 'account' || key === 'discover'
+                            ? Animated.multiply(incomingOpacity, subPageOpacity)
+                            : incomingOpacity,
                       }
                     : isLeaving
                     ? {
                         zIndex: 1,
-                        backgroundColor: theme.isGlass ? 'transparent' : theme.bg,
-                        opacity: underScreenOpacity,
-                        transform: [{ scale: underScreenScale }],
+                        opacity: outgoingOpacity,
                       }
                     : { zIndex: 0 },
                 ]}
               >
-                {!theme.isGlass && (
-                  <LinearGradient
-                    colors={[
-                      theme.auroraGradient[0],
-                      theme.auroraGradient[1],
-                      theme.isDark ? 'rgba(14, 12, 13, 0)' : 'rgba(250, 248, 245, 0)',
-                    ]}
-                    locations={[0, 0.42, 1]}
-                    start={{ x: 0.5, y: 0 }}
-                    end={{ x: 0.5, y: 1 }}
-                    pointerEvents="none"
-                    style={[styles.auroraTopBackdrop, { top: -64 }]}
-                  />
-                )}
                 {screenNode}
               </Animated.View>
             );
