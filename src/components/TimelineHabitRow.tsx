@@ -9,7 +9,7 @@ import {
   useWindowDimensions,
   View,
 } from 'react-native';
-import { Check, Lock, Moon, MoreVertical, Plus, Users } from 'lucide-react-native';
+import { Check, Leaf, Lock, Moon, MoreVertical, Plus, Users } from 'lucide-react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Habit, HabitLog, Language } from '../types/habit';
 import {
@@ -542,6 +542,26 @@ export const TimelineHabitRow: React.FC<TimelineHabitRowProps> = ({
                 <Text style={[styles.streakMeta, { color: theme.amber }]}>
                   · {dict.streakShort(streak)}
                 </Text>
+              )}
+              {log.liteCompleted && isDone && (
+                <View
+                  style={[
+                    styles.podInlinePill,
+                    {
+                      backgroundColor: theme.isDark
+                        ? 'rgba(16, 185, 129, 0.2)'
+                        : 'rgba(16, 185, 129, 0.12)',
+                    },
+                  ]}
+                >
+                  <Leaf size={9.5} color="#10B981" strokeWidth={2.4} />
+                  <Text
+                    numberOfLines={1}
+                    style={[styles.podInlineText, { color: '#10B981' }]}
+                  >
+                    {dict.liteModeBadge}
+                  </Text>
+                </View>
               )}
               {Boolean(podBadgeText) && (
                 <Pressable

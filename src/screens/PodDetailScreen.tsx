@@ -565,6 +565,44 @@ export const PodDetailScreen: React.FC<PodDetailScreenProps> = ({
       <View style={styles.sheetInnerStack}>
       {detailTab === 'members' ? (
         <>
+          {/* Weekly Pod Challenge Progress Banner */}
+          <View
+            style={[
+              styles.weeklyGoalCard,
+              {
+                backgroundColor: theme.isDark
+                  ? 'rgba(16, 185, 129, 0.12)'
+                  : 'rgba(16, 185, 129, 0.08)',
+                borderColor: theme.isDark
+                  ? 'rgba(16, 185, 129, 0.28)'
+                  : 'rgba(16, 185, 129, 0.22)',
+              },
+            ]}
+          >
+            <View style={styles.weeklyGoalTop}>
+              <Text style={[styles.weeklyGoalTitle, { color: theme.textPrimary }]}>
+                {dict.podWeeklyGoalTitle}
+              </Text>
+              <Text style={[styles.weeklyGoalPct, { color: '#10B981' }]}>
+                {podWeeklyRate}% / 75%
+              </Text>
+            </View>
+            <View style={[styles.weeklyGoalTrack, { backgroundColor: theme.surfaceSubtle }]}>
+              <View
+                style={[
+                  styles.weeklyGoalFill,
+                  {
+                    backgroundColor: podWeeklyRate >= 75 ? '#22C55E' : '#10B981',
+                    width: `${Math.min(100, Math.round((podWeeklyRate / 75) * 100))}%`,
+                  },
+                ]}
+              />
+            </View>
+            <Text style={[styles.weeklyGoalSub, { color: theme.textSecondary }]}>
+              {dict.podWeeklyGoalSub(podWeeklyRate, 75)}
+            </Text>
+          </View>
+
           {/* Standings Leaderboard & Members + 7-Day Rhythm Dots */}
           <View style={styles.sectionHeaderRow}>
             <Text style={[styles.sectionHeader, { color: theme.textSecondary }]}>
@@ -2122,5 +2160,39 @@ const styles = StyleSheet.create({
   compareFill: {
     height: '100%',
     borderRadius: 999,
+  },
+  weeklyGoalCard: {
+    borderRadius: 18,
+    borderWidth: 1,
+    padding: 12,
+    gap: 7,
+  },
+  weeklyGoalTop: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
+  weeklyGoalTitle: {
+    fontFamily: FONTS.bold,
+    fontSize: 13.5,
+  },
+  weeklyGoalPct: {
+    fontFamily: FONTS.bold,
+    fontSize: 12.5,
+    fontVariant: ['tabular-nums'],
+  },
+  weeklyGoalTrack: {
+    height: 7,
+    borderRadius: 999,
+    overflow: 'hidden',
+  },
+  weeklyGoalFill: {
+    height: '100%',
+    borderRadius: 999,
+  },
+  weeklyGoalSub: {
+    fontFamily: FONTS.regular,
+    fontSize: 11.5,
   },
 });

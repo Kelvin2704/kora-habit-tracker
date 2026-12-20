@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Animated,
   Dimensions,
@@ -8,6 +8,7 @@ import {
   Pressable,
   StyleSheet,
   Text,
+  TextInput,
   View,
 } from 'react-native';
 import Svg, { Circle, Defs, Path, RadialGradient, Stop } from 'react-native-svg';
@@ -18,10 +19,12 @@ import {
   BADGE_XS_TEXT,
   FONTS,
   getBlurBackdropStyle,
+  getOutlinedBrandStyle,
   RADII,
   WEB_EASE_TRANSITION,
 } from '../theme/tokens';
 import { getDict } from '../i18n/translations';
+import { MoodLevel } from '../types/habit';
 import { computeKoraMilestones } from '../utils/milestones';
 import {
   FullDaySunburstGraphic,
@@ -130,6 +133,7 @@ export const CelebrationOverlay: React.FC<CelebrationOverlayProps> = ({
   const {
     state,
     theme,
+    selectedDateKey,
     celebration,
     dismissCelebration,
     getDayStats,
@@ -138,9 +142,14 @@ export const CelebrationOverlay: React.FC<CelebrationOverlayProps> = ({
     myPods,
     quickCompletionName,
     undoQuickCompletion,
+    logHabitMoodNote,
   } = useKora();
   const lang = state.settings.language;
   const dict = getDict(lang);
+
+  const [selectedMood, setSelectedMood] = useState<MoodLevel | null>(null);
+  const [noteDraft, setNoteDraft] = useState('');
+  const [interacted, setInteracted] = useState(false);
 
   const cardAnim = useRef(new Animated.Value(0)).current;
   const dotAnims = useRef(Array.from({ length: 7 }, () => new Animated.Value(1))).current;
@@ -149,6 +158,9 @@ export const CelebrationOverlay: React.FC<CelebrationOverlayProps> = ({
   useEffect(() => {
     if (!celebration) return;
     triggerRef.current += 1;
+    setSelectedMood(null);
+    setNoteDraft('');
+    setInteracted(false);
 
     cardAnim.setValue(0);
     Animated.spring(cardAnim, {
@@ -157,18 +169,6 @@ export const CelebrationOverlay: React.FC<CelebrationOverlayProps> = ({
       damping: 16,
       stiffness: 210,
     }).start();
-
-    if (celebration.kind === 'habit') {
-      const timer = setTimeout(() => {
-        Animated.timing(cardAnim, {
-          toValue: 0,
-          duration: 210,
-          easing: Easing.out(Easing.cubic),
-          useNativeDriver: true,
-        }).start(() => dismissCelebration());
-      }, 2600);
-      return () => clearTimeout(timer);
-    }
 
     if (celebration.kind === 'streak') {
       dotAnims.forEach((v) => v.setValue(0.45));
@@ -186,7 +186,104 @@ export const CelebrationOverlay: React.FC<CelebrationOverlayProps> = ({
       stagger.start();
       return () => stagger.stop();
     }
-  }, [celebration, cardAnim, dotAnims, dismissCelebration]);
+  }, [celebration, cardAnim, dotAnims]);
+
+  useEffect(() => {
+    if (celebration?.kind !== 'habit' || interacted) return;
+    const timer = setTimeout(() => {
+      Animated.timing(cardAnim, {
+        toValue: 0,
+        duration: 210,
+        easing: Easing.out(Easing.cubic),
+        useNativeDriver: true,
+      }).start(() => dismissCelebration());
+    }, 2800);
+    return () => clearTimeout(timer);
+  }, [celebration, interacted, cardAnim, dismissCelebration]);
+
+  const handleContinueAndSaveMood = () => {
+    if (selectedMood) {
+      logHabitMoodNote(
+        selectedDateKey,
+        selectedMood,
+        noteDraft,
+        celebration?.habit?.id
+      );
+    }
+    dismissCelebration();
+  };
+
+  const renderMoodCheckinBlock = () => {
+    const moods: { id: MoodLevel; emoji: string; label: string }[] = [
+      { id: 'energized', emoji: '⚡', label: dict.moodEnergized },
+      { id: 'calm', emoji: '🌿', label: dict.moodCalm },
+      { id: 'tired', emoji: '😮‍💨', label: dict.moodTired },
+    ];
+    return (
+      <View style={styles.moodBox}>
+        <Text style={[styles.moodPrompt, { color: theme.textSecondary }]}>
+          {dict.moodCheckinPrompt}
+        </Text>
+        <View style={styles.moodPillsRow}>
+          {moods.map((m) => {
+            const active = selectedMood === m.id;
+            return (
+              <Pressable
+                key={m.id}
+                onPress={() => {
+                  setInteracted(true);
+                  setSelectedMood(m.id);
+                }}
+                style={({ pressed }) => [
+                  styles.moodChip,
+                  WEB_EASE_TRANSITION,
+                  Platform.OS === 'web' && ({ outlineStyle: 'none' } as object),
+                  active
+                    ? getOutlinedBrandStyle(theme)
+                    : {
+                        backgroundColor: theme.surfaceSubtle,
+                        borderWidth: 1.25,
+                        borderColor: 'transparent',
+                      },
+                  { opacity: pressed ? 0.78 : 1 },
+                ]}
+              >
+                <Text style={styles.moodEmoji}>{m.emoji}</Text>
+                <Text
+                  style={[
+                    styles.moodChipText,
+                    { color: active ? theme.brand : theme.textSecondary },
+                  ]}
+                >
+                  {m.label}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </View>
+        {selectedMood && (
+          <TextInput
+            value={noteDraft}
+            onFocus={() => setInteracted(true)}
+            onChangeText={(txt) => {
+              setInteracted(true);
+              setNoteDraft(txt);
+            }}
+            placeholder={dict.moodNotePlaceholder}
+            placeholderTextColor={theme.textSecondary}
+            maxLength={90}
+            style={[
+              styles.moodNoteInput,
+              {
+                backgroundColor: theme.surfaceSubtle,
+                color: theme.textPrimary,
+              },
+            ]}
+          />
+        )}
+      </View>
+    );
+  };
 
   const badgeMilestone = useMemo(() => {
     if (celebration?.kind !== 'badge' || !celebration.badgeId) return null;
@@ -371,6 +468,8 @@ export const CelebrationOverlay: React.FC<CelebrationOverlayProps> = ({
                 {dict.habitDoneLine(habitDisplayName)}
               </Text>
 
+              {renderMoodCheckinBlock()}
+
               <View style={styles.habitActionRow}>
                 {canUndoHere && (
                   <Pressable
@@ -392,7 +491,7 @@ export const CelebrationOverlay: React.FC<CelebrationOverlayProps> = ({
                 )}
 
                 <Pressable
-                  onPress={dismissCelebration}
+                  onPress={handleContinueAndSaveMood}
                   style={({ pressed }) => [
                     styles.habitPrimaryWrap,
                     canUndoHere ? { flex: 1 } : { minWidth: 164 },
@@ -482,7 +581,9 @@ export const CelebrationOverlay: React.FC<CelebrationOverlayProps> = ({
               />
             </View>
 
-            <Pressable onPress={dismissCelebration} style={{ width: '100%' }}>
+            {renderMoodCheckinBlock()}
+
+            <Pressable onPress={handleContinueAndSaveMood} style={{ width: '100%' }}>
               <LinearGradient
                 colors={['#FF8A2B', '#FF6200']}
                 start={{ x: 0, y: 0 }}
@@ -681,5 +782,43 @@ const styles = StyleSheet.create({
   badgeGhostText: {
     fontFamily: FONTS.semiBold,
     fontSize: 13.5,
+  },
+  moodBox: {
+    width: '100%',
+    gap: 8,
+    marginBottom: 14,
+  },
+  moodPrompt: {
+    fontFamily: FONTS.semiBold,
+    fontSize: 11.5,
+    textAlign: 'center',
+  },
+  moodPillsRow: {
+    flexDirection: 'row',
+    justifyContent: 'center',
+    flexWrap: 'wrap',
+    gap: 6,
+  },
+  moodChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: RADII.pill,
+  },
+  moodEmoji: {
+    fontSize: 12,
+  },
+  moodChipText: {
+    fontFamily: FONTS.semiBold,
+    fontSize: 11.5,
+  },
+  moodNoteInput: {
+    borderRadius: RADII.input,
+    paddingHorizontal: 11,
+    paddingVertical: 8,
+    fontFamily: FONTS.regular,
+    fontSize: 12.5,
   },
 });

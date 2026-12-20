@@ -1,6 +1,6 @@
 import React from 'react';
 import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
-import { Minus, Moon, PauseCircle, Pencil, PlayCircle, Timer, Trash2 } from 'lucide-react-native';
+import { Leaf, Minus, Moon, PauseCircle, Pencil, PlayCircle, Timer, Trash2 } from 'lucide-react-native';
 import { Habit } from '../types/habit';
 import { useKora } from '../store/useKoraStore';
 import { FONTS, getBlurBackdropStyle, RADII, WEB_EASE_TRANSITION } from '../theme/tokens';
@@ -34,6 +34,7 @@ export const HabitQuickActionsModal: React.FC<HabitQuickActionsModalProps> = ({
     nowTime,
     getLog,
     toggleSkipHabit,
+    completeHabitLite,
     incrementHabit,
     changeHabitSlot,
     archiveHabit,
@@ -81,6 +82,26 @@ export const HabitQuickActionsModal: React.FC<HabitQuickActionsModalProps> = ({
                 <Timer size={18} color={theme.brand} strokeWidth={2.2} />
                 <Text style={[styles.itemText, { color: theme.brand }]}>
                   {dict.focusTimerBtnShort(habit.duration || 10)}
+                </Text>
+              </Pressable>
+            )}
+
+            {canModifyLog && !lockedUntil && !log.skipped && !isSlotOrHabitDone && (
+              <Pressable
+                onPress={() => {
+                  completeHabitLite(habit.id);
+                  onClose();
+                }}
+                style={({ pressed }) => [
+                  styles.item,
+                  {
+                    backgroundColor: pressed ? theme.surfaceSubtle : 'transparent',
+                  },
+                ]}
+              >
+                <Leaf size={18} color="#10B981" strokeWidth={2.2} />
+                <Text style={[styles.itemText, { color: '#10B981' }]}>
+                  {dict.liteModeQuickAction}
                 </Text>
               </Pressable>
             )}

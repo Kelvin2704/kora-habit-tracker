@@ -17,6 +17,7 @@ import {
   Check,
   Clock,
   Flame,
+  Leaf,
   Lock,
   MoreHorizontal,
   Plus,
@@ -585,6 +586,23 @@ export const SwipeableHabitDeck: React.FC<SwipeableHabitDeckProps> = ({
                   {timeText} · {periodText}
                 </Text>
               </View>
+              {frontItem.log.liteCompleted && frontItem.itemIsDone && (
+                <View
+                  style={[
+                    styles.podPill,
+                    {
+                      backgroundColor: theme.isDark
+                        ? 'rgba(16, 185, 129, 0.22)'
+                        : 'rgba(16, 185, 129, 0.14)',
+                    },
+                  ]}
+                >
+                  <Leaf size={11} color="#10B981" strokeWidth={2.4} />
+                  <Text style={[styles.podPillText, { color: '#10B981' }]}>
+                    {dict.liteModeBadge}
+                  </Text>
+                </View>
+              )}
               {Boolean(podBadge) && (
                 <Pressable
                   onPress={() => onPressPodBadge?.(frontItem.habit)}

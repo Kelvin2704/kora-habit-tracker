@@ -7,7 +7,7 @@ import {
   Text,
   View,
 } from 'react-native';
-import { ChevronLeft, ChevronRight, Flame, Trophy } from 'lucide-react-native';
+import { ChevronLeft, ChevronRight, Flame, Shield, Trophy } from 'lucide-react-native';
 import { useKora } from '../store/useKoraStore';
 import {
   BADGE_XS,
@@ -45,6 +45,9 @@ export const StreakDetailScreen: React.FC<StreakDetailScreenProps> = ({
     getBestOverallStreak,
     getHabitStreak,
     getHabitBestStreak,
+    streakShields,
+    isYesterdayAtRisk,
+    protectYesterdayWithShield,
   } = useKora();
 
   const lang = state.settings.language;
@@ -60,11 +63,13 @@ export const StreakDetailScreen: React.FC<StreakDetailScreenProps> = ({
     return k < min ? k : min;
   }, state.profile.createdAt || todayKey);
 
+  const shieldedSet = new Set(streakShields.protectedDates);
   const last30Days = Array.from({ length: 30 }).map((_, idx) => {
     const d = addDays(today, -(29 - idx));
     const key = toDateKey(d);
     const stats = getDayStats(key);
     const beforeTracking = key < earliestCreated;
+    const isShielded = !beforeTracking && shieldedSet.has(key);
     const isFull = !beforeTracking && stats.total > 0 && stats.pct >= 100;
     const isActive = !beforeTracking && stats.total > 0 && stats.pct >= 60 && stats.completed > 0;
     return {
@@ -72,6 +77,7 @@ export const StreakDetailScreen: React.FC<StreakDetailScreenProps> = ({
       dayNum: d.getDate(),
       isToday: key === todayKey,
       beforeTracking,
+      isShielded,
       isFull,
       isActive,
       pct: stats.pct,
@@ -173,6 +179,80 @@ export const StreakDetailScreen: React.FC<StreakDetailScreenProps> = ({
         </View>
       </View>
 
+      {/* Streak Shield Card */}
+      <View
+        style={[
+          styles.sectionCard,
+          { backgroundColor: theme.card },
+          !theme.isDark && !theme.isGlass && styles.cardShadow,
+          getDarkRimStyle(theme),
+          glassCard,
+        ]}
+      >
+        <View style={styles.shieldHeaderRow}>
+          <View style={styles.shieldTitleWrap}>
+            <View
+              style={[
+                styles.shieldIconBox,
+                {
+                  backgroundColor: theme.isDark
+                    ? 'rgba(56, 189, 248, 0.18)'
+                    : 'rgba(56, 189, 248, 0.14)',
+                },
+              ]}
+            >
+              <Shield size={18} color="#0EA5E9" strokeWidth={2.2} />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={[styles.sectionTitle, { color: theme.textPrimary }]}>
+                {dict.shieldSectionTitle}
+              </Text>
+              <Text style={[styles.shieldSubText, { color: theme.textSecondary }]}>
+                {dict.shieldSectionSub}
+              </Text>
+            </View>
+          </View>
+          <View
+            style={[
+              BADGE_XS,
+              {
+                backgroundColor:
+                  streakShields.count > 0
+                    ? 'rgba(14, 165, 233, 0.14)'
+                    : theme.surfaceSubtle,
+              },
+            ]}
+          >
+            <Text
+              style={[
+                BADGE_XS_TEXT,
+                {
+                  color:
+                    streakShields.count > 0 ? '#0284C7' : theme.textSecondary,
+                },
+              ]}
+            >
+              {dict.shieldPillCount(streakShields.count, streakShields.maxCount)}
+            </Text>
+          </View>
+        </View>
+
+        {isYesterdayAtRisk && (
+          <Pressable
+            onPress={protectYesterdayWithShield}
+            style={({ pressed }) => [
+              styles.shieldRescueBtn,
+              WEB_EASE_TRANSITION,
+              Platform.OS === 'web' && ({ outlineStyle: 'none' } as object),
+              { opacity: pressed ? 0.84 : 1 },
+            ]}
+          >
+            <Shield size={15} color="#FFFFFF" strokeWidth={2.2} />
+            <Text style={styles.shieldRescueBtnText}>{dict.shieldProtectCta}</Text>
+          </Pressable>
+        )}
+      </View>
+
       {/* 30-Day Streak Activity Map */}
       <View
         style={[
@@ -195,8 +275,13 @@ export const StreakDetailScreen: React.FC<StreakDetailScreenProps> = ({
               ? '#FF6200'
               : cell.isActive
               ? '#FF9E52'
+              : cell.isShielded
+              ? '#38BDF8'
               : theme.surfaceSubtle;
-            const fg = cell.isFull || cell.isActive ? '#FFFFFF' : theme.textSecondary;
+            const fg =
+              cell.isFull || cell.isActive || cell.isShielded
+                ? '#FFFFFF'
+                : theme.textSecondary;
 
             return (
               <Pressable
@@ -466,5 +551,45 @@ const styles = StyleSheet.create({
     marginLeft: 58,
     marginRight: 14,
     opacity: 0.65,
+  },
+  shieldHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 10,
+  },
+  shieldTitleWrap: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
+  shieldIconBox: {
+    width: 38,
+    height: 38,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  shieldSubText: {
+    fontFamily: FONTS.regular,
+    fontSize: 12,
+    lineHeight: 17,
+    paddingHorizontal: 2,
+    marginTop: 2,
+  },
+  shieldRescueBtn: {
+    height: 40,
+    borderRadius: RADII.pill,
+    backgroundColor: '#0EA5E9',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 7,
+  },
+  shieldRescueBtnText: {
+    color: '#FFFFFF',
+    fontFamily: FONTS.bold,
+    fontSize: 13.5,
   },
 });

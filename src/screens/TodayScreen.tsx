@@ -17,7 +17,9 @@ import {
   Layers,
   List,
   Lock,
+  Play,
   Plus,
+  Shield,
   Sparkles,
   Users,
 } from 'lucide-react-native';
@@ -58,6 +60,8 @@ import {
 import { CalendarHeader } from '../components/CalendarHeader';
 import { AnimatedFilterStage } from '../components/AnimatedFilterStage';
 import { FolderTabOption, FolderTabsSheet } from '../components/FolderTabsSheet';
+import { WeeklyStoryModal } from '../components/WeeklyStoryModal';
+import { RitualFlowModal, RitualQueueItem } from '../components/RitualFlowModal';
 import { HabitIcon } from '../components/HabitIcon';
 import { StackHabitItem, SwipeableHabitDeck } from '../components/SwipeableHabitDeck';
 import { TimelineHabitRow } from '../components/TimelineHabitRow';
@@ -235,6 +239,9 @@ export const TodayScreen: React.FC<TodayScreenProps> = ({
     getDayStats,
     getOverallStreak,
     getHabitStreak,
+    streakShields,
+    isYesterdayAtRisk,
+    protectYesterdayWithShield,
     toggleCheckin,
     incrementHabit,
     changeHabitSlot,
@@ -254,6 +261,8 @@ export const TodayScreen: React.FC<TodayScreenProps> = ({
   const [exitingRows, setExitingRows] = useState<Record<string, boolean>>({});
   const exitTimersRef = useRef<Record<string, ReturnType<typeof setTimeout>>>({});
   const [carouselIdx, setCarouselIdx] = useState(0);
+  const [storyOpen, setStoryOpen] = useState(0 > 1);
+  const [ritualOpen, setRitualOpen] = useState(false);
   const [carouselWidth, setCarouselWidth] = useState(0);
   const carouselRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
   const carouselDotAnims = useRef([
@@ -425,7 +434,7 @@ export const TodayScreen: React.FC<TodayScreenProps> = ({
       slot,
       period: getSlotPeriod(slot.time),
       time: slot.time,
-      log: { value: getSlotValue(log, slot), skipped: false },
+      log: { value: getSlotValue(log, slot), skipped: false, liteCompleted: log.liteCompleted },
       unassigned,
     }));
   }).sort((a, b) =>
@@ -519,6 +528,37 @@ export const TodayScreen: React.FC<TodayScreenProps> = ({
   // Slide 2 data: Next actionable or upcoming focus habit
   const nextFocusItem =
     stackOrdered.find((item) => !item.itemIsDone) ?? stackOrdered[0];
+
+  // Ordered pending ritual queue (places stacked habits directly after their anchor)
+  const ritualQueue: RitualQueueItem[] = (() => {
+    const raw = soloUpcomingItems
+      .filter((item) => !(isToday && getHabitLockedUntil(item.habit, nowStr, item.slot?.time)))
+      .map((item) => ({ habit: item.habit, slot: item.slot }));
+    const seen = new Set<string>();
+    const out: RitualQueueItem[] = [];
+    const appendWithDependents = (entry: RitualQueueItem) => {
+      const k = `${entry.habit.id}_${entry.slot?.time ?? ''}`;
+      if (seen.has(k)) return;
+      seen.add(k);
+      out.push(entry);
+      raw
+        .filter((r) => r.habit.stackAfterHabitId === entry.habit.id)
+        .forEach(appendWithDependents);
+    };
+    raw
+      .filter(
+        (r) =>
+          !r.habit.stackAfterHabitId ||
+          !raw.some((a) => a.habit.id === r.habit.stackAfterHabitId)
+      )
+      .forEach(appendWithDependents);
+    raw.forEach(appendWithDependents);
+    return out;
+  })();
+  const ritualTotalMins = ritualQueue.reduce(
+    (sum, item) => sum + Math.max(2, item.habit.duration || 5),
+    0
+  );
   const nextFocusLockedUntil =
     nextFocusItem && isToday
       ? getHabitLockedUntil(nextFocusItem.habit, nowStr, nextFocusItem.slot?.time)
@@ -819,9 +859,20 @@ export const TodayScreen: React.FC<TodayScreenProps> = ({
                     <Text style={[styles.weeklyMetaText, { color: theme.textPrimary }]}>
                       {dict.overviewWeeklyAvg(avg7Pct)}
                     </Text>
-                    <Text style={[styles.weeklyMetaSub, { color: theme.textSecondary }]}>
-                      · {dict.overviewWeeklyCheckins(weeklyCheckins)}
-                    </Text>
+                    <Pressable
+                      onPress={() => setStoryOpen(true)}
+                      style={({ pressed }) => [
+                        BADGE_XS,
+                        {
+                          backgroundColor: theme.brandLight,
+                          opacity: pressed ? 0.78 : 1,
+                        },
+                      ]}
+                    >
+                      <Text style={[BADGE_XS_TEXT, { color: theme.brand }]}>
+                        {dict.weeklyStoryBtn} ›
+                      </Text>
+                    </Pressable>
                   </View>
                 </View>
 
@@ -915,6 +966,54 @@ export const TodayScreen: React.FC<TodayScreenProps> = ({
 
       {/* Navigable Calendar Strip + Expandable Month */}
       <CalendarHeader />
+
+      {/* Streak Shield Rescue Banner (when yesterday broke a chain & user has shields) */}
+      {isYesterdayAtRisk && streakShields.count > 0 && (
+        <View
+          style={[
+            styles.shieldBannerCard,
+            {
+              backgroundColor: theme.isDark
+                ? 'rgba(14, 165, 233, 0.14)'
+                : 'rgba(224, 242, 254, 0.92)',
+              borderColor: theme.isDark
+                ? 'rgba(56, 189, 248, 0.34)'
+                : 'rgba(14, 165, 233, 0.25)',
+            },
+          ]}
+        >
+          <View style={styles.shieldBannerTop}>
+            <View
+              style={[
+                styles.shieldBannerIconBox,
+                { backgroundColor: 'rgba(14, 165, 233, 0.16)' },
+              ]}
+            >
+              <Shield size={17} color="#0284C7" strokeWidth={2.3} />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={[styles.shieldBannerTitle, { color: theme.textPrimary }]}>
+                {dict.shieldProtectBannerTitle}
+              </Text>
+              <Text style={[styles.shieldBannerSub, { color: theme.textSecondary }]}>
+                {dict.shieldProtectBannerBody(streakShields.count)}
+              </Text>
+            </View>
+          </View>
+          <Pressable
+            onPress={protectYesterdayWithShield}
+            style={({ pressed }) => [
+              styles.shieldBannerBtn,
+              WEB_EASE_TRANSITION,
+              Platform.OS === 'web' && ({ outlineStyle: 'none' } as object),
+              { opacity: pressed ? 0.84 : 1 },
+            ]}
+          >
+            <Shield size={14} color="#FFFFFF" strokeWidth={2.3} />
+            <Text style={styles.shieldBannerBtnText}>{dict.shieldProtectCta}</Text>
+          </Pressable>
+        </View>
+      )}
 
       {/* Connected Folder Tabs + White Timeline Sheet */}
       {scheduled.length === 0 ? (
@@ -1119,6 +1218,25 @@ export const TodayScreen: React.FC<TodayScreenProps> = ({
             }
             backgroundColor={theme.isGlass ? 'transparent' : theme.card}
           >
+          {isToday && ritualQueue.length >= 2 && (!isSoloFolderMode || soloTab === 'upcoming') && statusFilter !== 'done' && (
+            <Pressable
+              onPress={() => setRitualOpen(true)}
+              style={({ pressed }) => [
+                styles.ritualLaunchPill,
+                WEB_EASE_TRANSITION,
+                Platform.OS === 'web' && ({ outlineStyle: 'none' } as object),
+                {
+                  backgroundColor: theme.brandLight,
+                  opacity: pressed ? 0.8 : 1,
+                },
+              ]}
+            >
+              <Play size={13} color={theme.brand} strokeWidth={2.5} />
+              <Text style={[styles.ritualLaunchText, { color: theme.brand }]}>
+                {dict.ritualLaunchBtn(ritualQueue.length, ritualTotalMins)}
+              </Text>
+            </Pressable>
+          )}
           {visibleOrdered.length === 0 ? (
             <View style={styles.sheetEmptyInner}>
               <Text style={[styles.emptyTitle, { color: theme.textPrimary }]}>
@@ -1421,6 +1539,13 @@ export const TodayScreen: React.FC<TodayScreenProps> = ({
           </AnimatedFilterStage>
         </FolderTabsSheet>
       )}
+
+      <WeeklyStoryModal visible={storyOpen} onClose={() => setStoryOpen(false)} />
+      <RitualFlowModal
+        visible={ritualOpen}
+        items={ritualQueue}
+        onClose={() => setRitualOpen(false)}
+      />
     </ScrollView>
   );
 };
@@ -1886,5 +2011,62 @@ const styles = StyleSheet.create({
   emptySecondaryText: {
     fontFamily: FONTS.bold,
     fontSize: 13,
+  },
+  shieldBannerCard: {
+    marginHorizontal: 16,
+    borderRadius: RADII.card,
+    borderWidth: 1,
+    padding: 13,
+    gap: 10,
+  },
+  shieldBannerTop: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
+  shieldBannerIconBox: {
+    width: 36,
+    height: 36,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  shieldBannerTitle: {
+    fontFamily: FONTS.bold,
+    fontSize: 13.5,
+  },
+  shieldBannerSub: {
+    fontFamily: FONTS.regular,
+    fontSize: 12,
+    lineHeight: 17,
+    marginTop: 1,
+  },
+  shieldBannerBtn: {
+    height: 38,
+    borderRadius: RADII.pill,
+    backgroundColor: '#0EA5E9',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+  },
+  shieldBannerBtnText: {
+    color: '#FFFFFF',
+    fontFamily: FONTS.bold,
+    fontSize: 13,
+  },
+  ritualLaunchPill: {
+    marginBottom: 10,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    borderRadius: RADII.pill,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 7,
+  },
+  ritualLaunchText: {
+    fontFamily: FONTS.bold,
+    fontSize: 12.5,
   },
 });

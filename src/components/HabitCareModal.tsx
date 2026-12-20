@@ -7,7 +7,7 @@ import {
   Text,
   View,
 } from 'react-native';
-import { HeartHandshake, Moon, PauseCircle, Trash2, X } from 'lucide-react-native';
+import { HeartHandshake, Leaf, Moon, PauseCircle, Trash2, X } from 'lucide-react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Habit } from '../types/habit';
 import { useKora } from '../store/useKoraStore';
@@ -15,6 +15,7 @@ import {
   BADGE_XS,
   BADGE_XS_TEXT,
   FONTS,
+  getBlurBackdropStyle,
   getOutlinedBrandStyle,
   getPastel,
   RADII,
@@ -46,6 +47,7 @@ export const HabitCareModal: React.FC<HabitCareModalProps> = ({
     archiveHabit,
     deleteHabit,
     toggleSkipHabit,
+    completeHabitLite,
   } = useKora();
 
   const dict = getDict(state.settings.language);
@@ -72,7 +74,10 @@ export const HabitCareModal: React.FC<HabitCareModalProps> = ({
       animationType="fade"
       onRequestClose={() => onClose(false)}
     >
-      <Pressable style={styles.backdrop} onPress={() => onClose(false)}>
+      <Pressable
+        style={[styles.backdrop, getBlurBackdropStyle(theme.isDark)]}
+        onPress={() => onClose(false)}
+      >
         <Pressable
           style={[styles.sheet, { backgroundColor: theme.card }]}
           onPress={(e) => e.stopPropagation()}
@@ -251,6 +256,45 @@ export const HabitCareModal: React.FC<HabitCareModalProps> = ({
               </View>
 
               <View style={styles.actionsCol}>
+                <View
+                  style={[
+                    styles.liteCard,
+                    {
+                      backgroundColor: theme.isDark
+                        ? 'rgba(16, 185, 129, 0.14)'
+                        : 'rgba(16, 185, 129, 0.08)',
+                      borderColor: theme.isDark
+                        ? 'rgba(16, 185, 129, 0.34)'
+                        : 'rgba(16, 185, 129, 0.24)',
+                    },
+                  ]}
+                >
+                  <View style={styles.liteHeaderRow}>
+                    <Leaf size={15} color="#10B981" strokeWidth={2.3} />
+                    <Text style={[styles.liteTitle, { color: theme.textPrimary }]}>
+                      {dict.liteModeTitle}
+                    </Text>
+                  </View>
+                  <Text style={[styles.liteDesc, { color: theme.textSecondary }]}>
+                    {habit.liteLabel?.trim() || dict.liteModeDesc}
+                  </Text>
+                  <Pressable
+                    onPress={() => {
+                      completeHabitLite(habit.id);
+                      onClose(true);
+                    }}
+                    style={({ pressed }) => [
+                      styles.liteBtn,
+                      WEB_EASE_TRANSITION,
+                      Platform.OS === 'web' && ({ outlineStyle: 'none' } as object),
+                      { opacity: pressed ? 0.84 : 1 },
+                    ]}
+                  >
+                    <Leaf size={15} color="#FFFFFF" strokeWidth={2.3} />
+                    <Text style={styles.liteBtnText}>{dict.liteModeCta}</Text>
+                  </Pressable>
+                </View>
+
                 <Pressable
                   onPress={() => {
                     toggleSkipHabit(habit.id);
@@ -390,6 +434,41 @@ const styles = StyleSheet.create({
   actionsCol: {
     gap: 8,
     marginTop: 4,
+  },
+  liteCard: {
+    borderRadius: RADII.input,
+    borderWidth: 1,
+    padding: 12,
+    gap: 6,
+  },
+  liteHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  liteTitle: {
+    fontFamily: FONTS.bold,
+    fontSize: 13.5,
+  },
+  liteDesc: {
+    fontFamily: FONTS.regular,
+    fontSize: 12.5,
+    lineHeight: 18,
+  },
+  liteBtn: {
+    marginTop: 4,
+    height: 40,
+    borderRadius: RADII.pill,
+    backgroundColor: '#10B981',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 7,
+  },
+  liteBtnText: {
+    fontFamily: FONTS.bold,
+    fontSize: 13.5,
+    color: '#FFFFFF',
   },
   primaryBtn: {
     height: 46,

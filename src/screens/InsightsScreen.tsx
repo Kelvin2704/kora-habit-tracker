@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Animated,
   Easing,
@@ -9,7 +9,8 @@ import {
   Text,
   View,
 } from 'react-native';
-import { ChevronLeft, ChevronRight } from 'lucide-react-native';
+import { LinearGradient } from 'expo-linear-gradient';
+import { ChevronLeft, ChevronRight, HeartHandshake, Sparkles } from 'lucide-react-native';
 import { useKora } from '../store/useKoraStore';
 import { FONTS, getGlassCardStyle, RADII, ThemePalette, WEB_EASE_TRANSITION } from '../theme/tokens';
 import { getDict } from '../i18n/translations';
@@ -20,6 +21,7 @@ import {
   getWeekdayLabels,
   toDateKey,
 } from '../utils/dates';
+import { WeeklyStoryModal } from '../components/WeeklyStoryModal';
 
 interface InsightsScreenProps {
   onOpenHabitDetail: (habitId: string) => void;
@@ -110,6 +112,65 @@ export const InsightsScreen: React.FC<InsightsScreenProps> = ({
   const streak = getOverallStreak();
   const weekdayLabels = getWeekdayLabels(lang);
   const glassCard = getGlassCardStyle(theme);
+  const [storyOpen, setStoryOpen] = useState(false);
+
+  const moodSummary = useMemo(() => {
+    const reflections = state.dailyReflections ?? {};
+    let energizedDays = 0;
+    let energizedPctSum = 0;
+    let calmDays = 0;
+    let calmPctSum = 0;
+    let tiredDays = 0;
+    const habitBoost: Record<string, { sum: number; count: number }> = {};
+
+    Object.entries(reflections).forEach(([dateKey, rec]) => {
+      const st = getDayStats(dateKey);
+      if (rec.mood === 'energized') {
+        energizedDays++;
+        energizedPctSum += st.pct;
+      } else if (rec.mood === 'calm') {
+        calmDays++;
+        calmPctSum += st.pct;
+      } else {
+        tiredDays++;
+      }
+      if (rec.mood === 'energized' || rec.mood === 'calm') {
+        const dayLogs = state.logs[dateKey] ?? {};
+        Object.entries(dayLogs).forEach(([hId, l]) => {
+          if (l.value > 0 && !l.skipped) {
+            const cur = habitBoost[hId] ?? { sum: 0, count: 0 };
+            habitBoost[hId] = { sum: cur.sum + st.pct, count: cur.count + 1 };
+          }
+        });
+      }
+    });
+
+    const totalCount = energizedDays + calmDays + tiredDays;
+    const energizedAvg = energizedDays > 0 ? Math.round(energizedPctSum / energizedDays) : 0;
+    const calmAvg = calmDays > 0 ? Math.round(calmPctSum / calmDays) : 0;
+
+    let boostHabitName: string | null = null;
+    let boostHabitPct = 0;
+    Object.entries(habitBoost).forEach(([hId, v]) => {
+      const h = activeHabits.find((item) => item.id === hId);
+      const avg = Math.round(v.sum / Math.max(1, v.count));
+      if (h && avg >= boostHabitPct) {
+        boostHabitName = h.name;
+        boostHabitPct = avg;
+      }
+    });
+
+    return {
+      totalCount,
+      energizedDays,
+      calmDays,
+      tiredDays,
+      energizedAvg,
+      calmAvg,
+      boostHabitName,
+      boostHabitPct,
+    };
+  }, [state.dailyReflections, state.logs, activeHabits, getDayStats]);
 
   const earliestCreated = activeHabits.reduce((min, h) => {
     const k = h.createdAt || state.profile.createdAt || todayKey;
@@ -295,6 +356,92 @@ export const InsightsScreen: React.FC<InsightsScreenProps> = ({
         </View>
       </View>
 
+      {/* Weekly Story Highlight Launcher */}
+      <Pressable
+        onPress={() => setStoryOpen(true)}
+        style={({ pressed }) => [
+          WEB_EASE_TRANSITION,
+          Platform.OS === 'web' && ({ outlineStyle: 'none' } as object),
+          { opacity: pressed ? 0.88 : 1 },
+        ]}
+      >
+        <LinearGradient
+          colors={theme.brandGradient}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 1, y: 1 }}
+          style={styles.storyBannerCard}
+        >
+          <View style={styles.storyBannerIcon}>
+            <Sparkles size={19} color="#FFFFFF" strokeWidth={2.3} />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.storyBannerTitle}>{dict.weeklyStoryTitle}</Text>
+            <Text style={styles.storyBannerSub}>{dict.weeklyStorySub}</Text>
+          </View>
+          <View style={styles.storyBannerPill}>
+            <Text style={styles.storyBannerPillText}>{dict.weeklyStoryBtn}</Text>
+            <ChevronRight size={14} color="#FFFFFF" strokeWidth={2.5} />
+          </View>
+        </LinearGradient>
+      </Pressable>
+
+      {/* Mood & Rhythm Reflections Card */}
+      <View
+        style={[
+          styles.sectionCard,
+          { backgroundColor: theme.card },
+          !theme.isDark && !theme.isGlass && styles.cardShadow,
+          glassCard,
+        ]}
+      >
+        <View style={styles.moodHeaderRow}>
+          <HeartHandshake size={16} color={theme.brand} strokeWidth={2.2} />
+          <Text style={[styles.cardTitle, { color: theme.textPrimary }]}>
+            {dict.moodInsightTitle}
+          </Text>
+        </View>
+        {moodSummary.totalCount === 0 ? (
+          <Text style={[styles.heatSub, { color: theme.textSecondary }]}>
+            {dict.moodInsightEmpty}
+          </Text>
+        ) : (
+          <View style={styles.moodStatsBody}>
+            <View style={styles.moodCountChipsRow}>
+              <View style={[styles.moodCountChip, { backgroundColor: theme.surfaceSubtle }]}>
+                <Text style={[styles.moodCountText, { color: theme.textPrimary }]}>
+                  ⚡ {dict.moodEnergized}: {moodSummary.energizedDays}
+                </Text>
+              </View>
+              <View style={[styles.moodCountChip, { backgroundColor: theme.surfaceSubtle }]}>
+                <Text style={[styles.moodCountText, { color: theme.textPrimary }]}>
+                  🌿 {dict.moodCalm}: {moodSummary.calmDays}
+                </Text>
+              </View>
+              <View style={[styles.moodCountChip, { backgroundColor: theme.surfaceSubtle }]}>
+                <Text style={[styles.moodCountText, { color: theme.textPrimary }]}>
+                  😮‍💨 {dict.moodTired}: {moodSummary.tiredDays}
+                </Text>
+              </View>
+            </View>
+            <Text style={[styles.moodInsightCopy, { color: theme.textSecondary }]}>
+              {dict.moodInsightAvgLine(
+                moodSummary.energizedAvg,
+                moodSummary.calmAvg,
+                moodSummary.totalCount
+              )}
+            </Text>
+            {moodSummary.boostHabitName && (
+              <Text style={[styles.moodBoostCopy, { color: theme.brand }]}>
+                {dict.moodInsightBestHabit(
+                  moodSummary.boostHabitName,
+                  moodSummary.boostHabitPct
+                )}
+              </Text>
+            )}
+          </View>
+        )}
+      </View>
+
       {/* Capsule Consistency Chart */}
       <View
         style={[
@@ -412,6 +559,8 @@ export const InsightsScreen: React.FC<InsightsScreenProps> = ({
           ))}
         </View>
       </View>
+
+      <WeeklyStoryModal visible={storyOpen} onClose={() => setStoryOpen(false)} />
     </ScrollView>
   );
 };
@@ -592,5 +741,79 @@ const styles = StyleSheet.create({
   heatBlank: {
     flex: 1,
     aspectRatio: 1,
+  },
+  storyBannerCard: {
+    borderRadius: RADII.card,
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
+  storyBannerIcon: {
+    width: 38,
+    height: 38,
+    borderRadius: 13,
+    backgroundColor: 'rgba(255,255,255,0.2)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  storyBannerTitle: {
+    fontFamily: FONTS.bold,
+    fontSize: 15,
+    color: '#FFFFFF',
+  },
+  storyBannerSub: {
+    fontFamily: FONTS.regular,
+    fontSize: 12,
+    color: 'rgba(255,255,255,0.86)',
+    marginTop: 1,
+  },
+  storyBannerPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3,
+    backgroundColor: 'rgba(255,255,255,0.22)',
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: RADII.pill,
+  },
+  storyBannerPillText: {
+    fontFamily: FONTS.bold,
+    fontSize: 11.5,
+    color: '#FFFFFF',
+  },
+  moodHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  moodStatsBody: {
+    gap: 8,
+  },
+  moodCountChipsRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 6,
+  },
+  moodCountChip: {
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: RADII.pill,
+  },
+  moodCountText: {
+    fontFamily: FONTS.semiBold,
+    fontSize: 11.5,
+    fontVariant: ['tabular-nums'],
+  },
+  moodInsightCopy: {
+    fontFamily: FONTS.regular,
+    fontSize: 12.5,
+    lineHeight: 18,
+  },
+  moodBoostCopy: {
+    fontFamily: FONTS.semiBold,
+    fontSize: 12.5,
+    lineHeight: 18,
   },
 });

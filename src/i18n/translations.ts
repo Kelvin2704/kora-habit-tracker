@@ -787,6 +787,78 @@ export const I18N = {
     milestoneCheckins30Title: '30 Reps Strong',
     milestoneCheckins30Desc: 'Log 30 total completed habit check-ins on Kora.',
     milestoneUnitHabits: 'HABITS',
+    // Retention Suite: Streak Shield, Low-Energy 2-Min Mode, Micro Check-in, Ritual Stack, Weekly Story, Pod Weekly Goal
+    shieldPillCount: (count: number, max: number) => `${count}/${max} Shields`,
+    shieldSectionTitle: 'Streak Shield',
+    shieldSectionSub: 'Earn 1 shield per 7-day streak (max 2) to protect one missed day.',
+    shieldProtectBannerTitle: 'Yesterday slipped past?',
+    shieldProtectBannerBody: (count: number) =>
+      `Use 1 Streak Shield (${count} left) to preserve your streak instead of starting over.`,
+    shieldProtectCta: 'Protect streak',
+    shieldProtectedDayPill: 'Shielded',
+    shieldActivatedToast: (name: string) =>
+      name.trim()
+        ? `Shield activated, ${name.trim()} — your streak is safe.`
+        : 'Streak Shield activated — your streak stayed intact.',
+    shieldEarnedNotifTitle: 'Streak Shield earned!',
+    shieldEarnedNotifBody: (streak: number) =>
+      `You reached a ${streak}-day streak and earned +1 Streak Shield.`,
+    liteModeTitle: '2-Minute Light Mode',
+    liteModeDesc: 'Keep the rhythm alive with a tiny 2-minute step today.',
+    liteModeCta: 'Finish 2-min light step',
+    liteModeQuickAction: '2-min light step',
+    liteModeBadge: '2m Lite',
+    liteLabelField: '2-minute minimal step (optional)',
+    liteLabelPlaceholder: 'e.g. Read just 2 pages to keep momentum',
+    liteCompletedToast: (habit: string, name: string) =>
+      name.trim()
+        ? `Gentle win on "${habit}", ${name.trim()} — momentum kept!`
+        : `Gentle win on "${habit}" — your rhythm stayed alive!`,
+    moodCheckinPrompt: 'How did that feel?',
+    moodEnergized: 'Energized',
+    moodCalm: 'Calm',
+    moodTired: 'Low energy',
+    moodNotePlaceholder: 'Add 1 short line (optional)...',
+    moodSavedToast: 'Reflection saved to your rhythm log.',
+    moodInsightTitle: 'Mood & Rhythm Reflections',
+    moodInsightEmpty: 'Tap a feeling after completing a habit to see what boosts your consistency.',
+    moodInsightBestHabit: (habit: string, pct: number) =>
+      `Best lift: "${habit}" correlates with ${pct}% daily completion on reflection days.`,
+    moodInsightAvgLine: (energizedPct: number, calmPct: number, count: number) =>
+      `${count} reflections · Calm/Energized days average ${Math.max(energizedPct, calmPct)}% completion.`,
+    stackAfterLabel: 'Habit stack anchor (optional)',
+    stackAfterNone: 'Standalone schedule',
+    ritualLaunchBtn: (count: number, mins: number) =>
+      `Start ritual flow · ${count} habits (~${mins}m)`,
+    ritualTitle: 'Guided Ritual Flow',
+    ritualStepLabel: (step: number, total: number) => `Step ${step} of ${total}`,
+    ritualCompleteAndNext: 'Complete & Next',
+    ritualCompleteLast: 'Finish Ritual',
+    ritualSkipStep: 'Skip for later',
+    ritualFinishedTitle: 'Ritual complete!',
+    ritualFinishedSub: (count: number) => `You flowed through ${count} habits smoothly.`,
+    weeklyStoryBtn: 'Weekly Story',
+    weeklyStoryTitle: 'Your Weekly Story',
+    weeklyStorySub: '7-day highlight reel',
+    weeklyStorySlide1Title: '7-Day Rhythm',
+    weeklyStorySlide1Lead: (pct: number, checkins: number) =>
+      `${pct}% average across ${checkins} completed check-ins this week.`,
+    weeklyStorySlide2Title: 'Focus & Top Habit',
+    weeklyStorySlide2Minutes: (mins: number) => `${mins} focused mins invested`,
+    weeklyStorySlide3Title: 'Badges & Next Week',
+    weeklyStorySlide3Msg: (name: string) =>
+      name.trim()
+        ? `Keep showing up kindly, ${name.trim()} — every small step compounds.`
+        : 'Keep showing up kindly — every small step compounds.',
+    weeklyStoryDownloadBtn: 'Save PNG Card',
+    weeklyStoryShareBtn: 'Share Story',
+    weeklyStoryDownloaded: 'Weekly Story PNG downloaded.',
+    podWeeklyGoalTitle: 'Weekly Pod Challenge',
+    podWeeklyGoalSub: (pct: number, targetPct: number) =>
+      `${pct}% / ${targetPct}% group weekly check-in target`,
+    podNudgeBtn: 'Nudge',
+    podNudgedPill: 'Warm nudge sent',
+    podNudgeToast: (member: string) => `Sent gentle warmth to ${member}.`,
   },
   vi: {
     tagline: 'Bước nhỏ mỗi ngày, nhịp sống bền lâu',
@@ -1576,6 +1648,78 @@ export const I18N = {
     milestoneCheckins30Title: '30 lượt bền bỉ',
     milestoneCheckins30Desc: 'Tích lũy tổng cộng 30 lượt hoàn thành trên Kora.',
     milestoneUnitHabits: 'MỤC',
+    // Retention Suite: Streak Shield, Low-Energy 2-Min Mode, Micro Check-in, Ritual Stack, Weekly Story, Pod Weekly Goal
+    shieldPillCount: (count: number, max: number) => `${count}/${max} Lá chắn`,
+    shieldSectionTitle: 'Lá chắn giữ chuỗi',
+    shieldSectionSub: 'Mỗi mốc chuỗi 7 ngày tặng 1 lá chắn (tối đa 2) để bảo vệ 1 ngày lỡ nhịp.',
+    shieldProtectBannerTitle: 'Hôm qua bạn lỡ nhịp một chút?',
+    shieldProtectBannerBody: (count: number) =>
+      `Dùng 1 Lá chắn (còn ${count}) để giữ trọn chuỗi thay vì phải bắt đầu lại từ đầu.`,
+    shieldProtectCta: 'Dùng Lá chắn giữ chuỗi',
+    shieldProtectedDayPill: 'Đã bảo vệ',
+    shieldActivatedToast: (name: string) =>
+      name.trim()
+        ? `Đã kích hoạt Lá chắn cho ${name.trim()} — chuỗi của bạn vẫn an toàn!`
+        : 'Đã kích hoạt Lá chắn — chuỗi kỷ luật của bạn vẫn được giữ nguyên!',
+    shieldEarnedNotifTitle: 'Nhận thêm Lá chắn giữ chuỗi!',
+    shieldEarnedNotifBody: (streak: number) =>
+      `Chạm mốc chuỗi ${streak} ngày — bạn vừa được tặng thêm +1 Lá chắn bảo vệ.`,
+    liteModeTitle: 'Chế độ 2 phút (Ngày nhẹ nhàng)',
+    liteModeDesc: 'Chỉ làm phiên bản tối giản khoảng 2 phút để giữ nhịp mà không áp lực.',
+    liteModeCta: 'Hoàn thành nhẹ (2 phút)',
+    liteModeQuickAction: 'Làm bản nhẹ 2 phút',
+    liteModeBadge: 'Nhịp 2p',
+    liteLabelField: 'Phiên bản tối giản 2 phút (tùy chọn)',
+    liteLabelPlaceholder: 'VD: Đọc đúng 2 trang để giữ nhịp',
+    liteCompletedToast: (habit: string, name: string) =>
+      name.trim()
+        ? `Tuyệt vời ${name.trim()} — giữ được nhịp "${habit}" bằng bước nhẹ 2 phút!`
+        : `Giữ nhịp nhẹ nhàng với "${habit}" thành công!`,
+    moodCheckinPrompt: 'Bạn thấy thế nào sau bước này?',
+    moodEnergized: 'Hứng khởi',
+    moodCalm: 'Nhẹ nhàng',
+    moodTired: 'Hơi đuối',
+    moodNotePlaceholder: 'Ghi nhanh 1 dòng cảm nhận (không bắt buộc)...',
+    moodSavedToast: 'Đã lưu cảm xúc vào nhịp của bạn.',
+    moodInsightTitle: 'Cảm xúc & Nhịp hoàn thành',
+    moodInsightEmpty: 'Chọn nhanh cảm xúc sau khi hoàn thành để Kora tìm ra thói quen giúp bạn lên tinh thần nhất.',
+    moodInsightBestHabit: (habit: string, pct: number) =>
+      `Điểm tựa tích cực: những ngày gắn với "${habit}" đạt trung bình ${pct}% hoàn thành.`,
+    moodInsightAvgLine: (energizedPct: number, calmPct: number, count: number) =>
+      `${count} lượt phản chiếu · Những hôm tích cực đạt trung bình ${Math.max(energizedPct, calmPct)}% ngày.`,
+    stackAfterLabel: 'Neo sau thói quen (tùy chọn)',
+    stackAfterNone: 'Thực hiện độc lập',
+    ritualLaunchBtn: (count: number, mins: number) =>
+      `Bắt đầu chuỗi nhịp · ${count} việc (~${mins}p)`,
+    ritualTitle: 'Chuỗi nhịp liên tiếp',
+    ritualStepLabel: (step: number, total: number) => `Bước ${step} / ${total}`,
+    ritualCompleteAndNext: 'Xong & Sang bước tiếp',
+    ritualCompleteLast: 'Hoàn tất chuỗi nhịp',
+    ritualSkipStep: 'Để sau',
+    ritualFinishedTitle: 'Hoàn thành chuỗi nhịp!',
+    ritualFinishedSub: (count: number) => `Bạn vừa đi trọn mạch ${count} thói quen thật nhẹ nhàng.`,
+    weeklyStoryBtn: 'Story tuần',
+    weeklyStoryTitle: 'Nhìn lại tuần qua',
+    weeklyStorySub: 'Thiệp tổng kết 7 ngày',
+    weeklyStorySlide1Title: 'Nhịp 7 ngày qua',
+    weeklyStorySlide1Lead: (pct: number, checkins: number) =>
+      `Đạt ${pct}% trung bình với ${checkins} lượt hoàn thành trong tuần này.`,
+    weeklyStorySlide2Title: 'Tâm điểm & Thời gian',
+    weeklyStorySlide2Minutes: (mins: number) => `${mins} phút đầu tư cho bản thân`,
+    weeklyStorySlide3Title: 'Huy hiệu & Tuần mới',
+    weeklyStorySlide3Msg: (name: string) =>
+      name.trim()
+        ? `${name.trim()} ơi, giữ bước nhỏ đều đặn mỗi ngày nhé — mọi nỗ lực đều đang tích lũy.`
+        : 'Giữ bước nhỏ đều đặn mỗi ngày nhé — mọi nỗ lực thầm lặng đều đáng giá.',
+    weeklyStoryDownloadBtn: 'Tải thiệp PNG',
+    weeklyStoryShareBtn: 'Chia sẻ Story',
+    weeklyStoryDownloaded: 'Đã tải xuống ảnh Weekly Story.',
+    podWeeklyGoalTitle: 'Thử thách tuần của nhóm',
+    podWeeklyGoalSub: (pct: number, targetPct: number) =>
+      `Đạt ${pct}% / mục tiêu ${targetPct}% lượt tập tuần này`,
+    podNudgeBtn: 'Gửi hơi ấm',
+    podNudgedPill: 'Đã gửi cổ vũ',
+    podNudgeToast: (member: string) => `Đã gửi hơi ấm động viên tới ${member}.`,
   },
 } as const;
 

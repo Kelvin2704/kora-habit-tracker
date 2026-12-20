@@ -126,6 +126,10 @@ export const HabitEditorModal: React.FC<HabitEditorModalProps> = ({
   const [counterSlotCount, setCounterSlotCount] = useState('');
   const [reminderEnabled, setReminderEnabled] = useState(true);
   const [visibility, setVisibility] = useState<HabitVisibility>('private');
+  const [liteLabel, setLiteLabel] = useState('');
+  const [stackAfterHabitId, setStackAfterHabitId] = useState<string | undefined>(
+    undefined
+  );
   const [categoryDraft, setCategoryDraft] = useState<FocusGoal | undefined>(
     undefined
   );
@@ -167,6 +171,8 @@ export const HabitEditorModal: React.FC<HabitEditorModalProps> = ({
         setCounterSlotCount(counterCount && counterCount !== Math.min(10, h.target) ? String(counterCount) : '');
         setReminderEnabled(h.reminderEnabled !== false);
         setVisibility(h.visibility ?? 'private');
+        setLiteLabel(h.liteLabel || '');
+        setStackAfterHabitId(h.stackAfterHabitId);
         setCategoryDraft(h.category);
         setSourceBlueprintId(h.sourceBlueprintId);
         return;
@@ -201,6 +207,8 @@ export const HabitEditorModal: React.FC<HabitEditorModalProps> = ({
       setCounterSlotCount(counterCount && counterCount !== Math.min(10, bp.target) ? String(counterCount) : '');
       setReminderEnabled(true);
       setVisibility('private');
+      setLiteLabel('');
+      setStackAfterHabitId(undefined);
       setCategoryDraft(bp.category);
       setSourceBlueprintId(bp.id);
       return;
@@ -226,6 +234,8 @@ export const HabitEditorModal: React.FC<HabitEditorModalProps> = ({
     setCounterSlotCount('');
     setReminderEnabled(true);
     setVisibility('private');
+    setLiteLabel('');
+    setStackAfterHabitId(undefined);
     setCategoryDraft(undefined);
     setSourceBlueprintId(undefined);
   }, [visible, editHabitId, initialBlueprint, state.habits, lang]);
@@ -300,6 +310,8 @@ export const HabitEditorModal: React.FC<HabitEditorModalProps> = ({
       reminderSlots: isSplit ? previewSlots : undefined,
       reminderEnabled,
       visibility,
+      liteLabel: liteLabel.trim() || undefined,
+      stackAfterHabitId,
       category: categoryDraft,
       sourceBlueprintId,
     });
@@ -1033,6 +1045,104 @@ export const HabitEditorModal: React.FC<HabitEditorModalProps> = ({
                 ]}
               />
             </View>
+
+            {/* Optional 2-Minute Lite Label & Habit Stack Anchor */}
+            <View style={styles.field}>
+              <Text style={[styles.label, { color: theme.textSecondary }]}>
+                {dict.liteLabelField.toUpperCase()}
+              </Text>
+              <TextInput
+                value={liteLabel}
+                onChangeText={setLiteLabel}
+                maxLength={90}
+                placeholder={dict.liteLabelPlaceholder}
+                placeholderTextColor={theme.textSecondary}
+                style={[
+                  styles.input,
+                  {
+                    backgroundColor: theme.surfaceSubtle,
+                    color: theme.textPrimary,
+                  },
+                ]}
+              />
+            </View>
+
+            {state.habits.filter((h) => !h.archived && h.id !== editHabitId).length > 0 && (
+              <View style={styles.field}>
+                <Text style={[styles.label, { color: theme.textSecondary }]}>
+                  {dict.stackAfterLabel.toUpperCase()}
+                </Text>
+                <ScrollView
+                  horizontal
+                  showsHorizontalScrollIndicator={false}
+                  contentContainerStyle={{ gap: 6 }}
+                >
+                  <Pressable
+                    onPress={() => setStackAfterHabitId(undefined)}
+                    style={({ pressed }) => [
+                      styles.dayPill,
+                      {
+                        backgroundColor: !stackAfterHabitId
+                          ? theme.card
+                          : theme.surfaceSubtle,
+                        borderColor: !stackAfterHabitId
+                          ? theme.brand
+                          : 'transparent',
+                        borderWidth: 1.5,
+                        paddingHorizontal: 10,
+                        opacity: pressed ? 0.78 : 1,
+                      },
+                    ]}
+                  >
+                    <Text
+                      style={[
+                        styles.dayPillText,
+                        {
+                          color: !stackAfterHabitId
+                            ? theme.brand
+                            : theme.textSecondary,
+                        },
+                      ]}
+                    >
+                      {dict.stackAfterNone}
+                    </Text>
+                  </Pressable>
+                  {state.habits
+                    .filter((h) => !h.archived && h.id !== editHabitId)
+                    .map((anchor) => {
+                      const active = stackAfterHabitId === anchor.id;
+                      return (
+                        <Pressable
+                          key={anchor.id}
+                          onPress={() => setStackAfterHabitId(anchor.id)}
+                          style={({ pressed }) => [
+                            styles.dayPill,
+                            {
+                              backgroundColor: active
+                                ? theme.card
+                                : theme.surfaceSubtle,
+                              borderColor: active ? theme.brand : 'transparent',
+                              borderWidth: 1.5,
+                              paddingHorizontal: 10,
+                              opacity: pressed ? 0.78 : 1,
+                            },
+                          ]}
+                        >
+                          <Text
+                            numberOfLines={1}
+                            style={[
+                              styles.dayPillText,
+                              { color: active ? theme.brand : theme.textSecondary },
+                            ]}
+                          >
+                            {anchor.name}
+                          </Text>
+                        </Pressable>
+                      );
+                    })}
+                </ScrollView>
+              </View>
+            )}
 
             {/* Opt-in Community Visibility */}
             <View style={styles.field}>

@@ -35,6 +35,21 @@ export type HabitVisibility = 'private' | 'community';
 
 export type HabitSyncStatus = 'local' | 'pending' | 'synced';
 
+export type MoodLevel = 'energized' | 'calm' | 'tired';
+
+export interface StreakShieldState {
+  count: number;
+  maxCount: number;
+  protectedDates: string[];
+  awardedMilestones: number[];
+}
+
+export interface DailyReflection {
+  mood: MoodLevel;
+  note: string;
+  updatedAt: string;
+}
+
 export type AccountPromptTrigger =
   | 'milestone_3_habits'
   | 'milestone_3_days'
@@ -86,6 +101,8 @@ export interface Habit {
   visibility?: HabitVisibility;
   sourceBlueprintId?: string;
   syncStatus?: HabitSyncStatus;
+  liteLabel?: string;
+  stackAfterHabitId?: string;
 }
 
 export interface HabitTemplate {
@@ -118,6 +135,9 @@ export interface HabitLog {
   updatedAt?: string;
   slotValues?: Record<string, number>;
   slotGoal?: number;
+  liteCompleted?: boolean;
+  mood?: MoodLevel;
+  reflectionNote?: string;
 }
 
 export type LogsByDate = Record<string, Record<string, HabitLog>>;
@@ -157,6 +177,8 @@ export interface AppState {
   firedReminderKeys?: Record<string, string[]>;
   guestAccount?: GuestAccountState;
   unlockedMilestones?: Record<string, string>;
+  streakShields?: StreakShieldState;
+  dailyReflections?: Record<string, DailyReflection>;
 }
 
 export interface DayStats {

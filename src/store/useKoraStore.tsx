@@ -25,10 +25,12 @@ import {
   Language,
   MicroPod,
   MicroPodDetail,
+  MoodLevel,
   NotificationKind,
   PodChallengeDays,
   PodCheerEmoji,
   PodDayStatus,
+  StreakShieldState,
   ThemeMode,
   UserProfile,
 } from '../types/habit';
@@ -149,10 +151,15 @@ interface KoraContextValue {
   getHabitStreak: (habit: Habit) => number;
   getHabitBestStreak: (habit: Habit) => number;
   getHabit30DayRate: (habit: Habit) => number;
+  streakShields: StreakShieldState;
+  isYesterdayAtRisk: boolean;
+  protectYesterdayWithShield: () => void;
   toggleCheckin: (habitId: string, source?: 'timeline') => void;
   incrementHabit: (habitId: string, delta?: number) => void;
   changeHabitSlot: (habitId: string, time: string, action: 'toggle' | 1 | -1) => void;
   toggleSkipHabit: (habitId: string) => void;
+  completeHabitLite: (habitId: string) => void;
+  logHabitMoodNote: (dateKey: string, mood: MoodLevel, note?: string, habitId?: string) => void;
   upsertHabit: (habit: Omit<Habit, 'id'> & { id?: string }) => void;
   addHabitFromTemplate: (tpl: HabitTemplate) => void;
   archiveHabit: (habitId: string) => void;
@@ -268,6 +275,15 @@ function computeDayStats(state: AppState, dateKey: string): DayStats {
   return { total: scheduled.length, activeTotal, completed, skipped, pct };
 }
 
+function normalizeStreakShields(shields?: StreakShieldState): StreakShieldState {
+  return {
+    count: shields?.count ?? 1,
+    maxCount: shields?.maxCount ?? 2,
+    protectedDates: shields?.protectedDates ?? [],
+    awardedMilestones: shields?.awardedMilestones ?? [],
+  };
+}
+
 function computeOverallStreak(state: AppState): number {
   const today = getToday();
   const todayKey = toDateKey(today);
@@ -279,12 +295,19 @@ function computeOverallStreak(state: AppState): number {
     return k < min ? k : min;
   }, todayKey);
 
+  const shielded = new Set(state.streakShields?.protectedDates ?? []);
   const todayStats = computeDayStats(state, todayKey);
-  const startOffset = todayStats.pct >= 80 && todayStats.total > 0 ? 0 : 1;
+  const todayOk =
+    (todayStats.pct >= 80 && todayStats.total > 0) || shielded.has(todayKey);
+  const startOffset = todayOk ? 0 : 1;
   let streak = 0;
   for (let i = startOffset; i < 60; i++) {
     const key = toDateKey(addDays(today, -i));
     if (key < earliestCreated) break;
+    if (shielded.has(key)) {
+      streak++;
+      continue;
+    }
     const stats = computeDayStats(state, key);
     if (stats.total === 0) continue;
     if (stats.pct >= 60 && stats.completed > 0) streak++;
@@ -301,11 +324,17 @@ function computeBestOverallStreak(state: AppState): number {
       const k = getHabitCreatedKey(h, state.profile.createdAt);
       return k < min ? k : min;
     }, state.profile.createdAt || getTodayKey());
+  const shielded = new Set(state.streakShields?.protectedDates ?? []);
   let best = 0;
   let cur = 0;
   for (let i = 59; i >= 0; i--) {
     const key = toDateKey(addDays(today, -i));
     if (key < earliestCreated) continue;
+    if (shielded.has(key)) {
+      cur++;
+      if (cur > best) best = cur;
+      continue;
+    }
     const stats = computeDayStats(state, key);
     if (stats.total === 0) continue;
     if (stats.pct >= 60 && stats.completed > 0) {
@@ -856,9 +885,32 @@ export const KoraProvider: React.FC<{ children: React.ReactNode }> = ({ children
               dict.notifStreakBody(habit.name, userName),
               habit
             );
+        const extraNotifs: AppNotification[] = [];
+        let nextShields = updatedState.streakShields;
+        if (streakVal >= 7 && streakVal % 7 === 0) {
+          const curShields = normalizeStreakShields(updatedState.streakShields);
+          if (!curShields.awardedMilestones.includes(streakVal)) {
+            const nextCount = Math.min(curShields.maxCount, curShields.count + 1);
+            nextShields = {
+              ...curShields,
+              count: nextCount,
+              awardedMilestones: [...curShields.awardedMilestones, streakVal],
+            };
+            if (nextCount > curShields.count) {
+              extraNotifs.push(
+                makeNotif(
+                  'milestone',
+                  dict.shieldEarnedNotifTitle,
+                  dict.shieldEarnedNotifBody(streakVal)
+                )
+              );
+            }
+          }
+        }
         updatedState = {
           ...nextState,
-          notifications: [notif, ...nextState.notifications].slice(0, 30),
+          streakShields: nextShields ?? nextState.streakShields,
+          notifications: [...extraNotifs, notif, ...nextState.notifications].slice(0, 30),
         };
       } else {
         triggerHaptic('heavy');
@@ -1140,6 +1192,161 @@ export const KoraProvider: React.FC<{ children: React.ReactNode }> = ({ children
       }
     },
     [state, selectedDateKey, cloudUser?.id, persist, showToast, triggerHaptic]
+  );
+
+  const streakShields = useMemo(
+    () => normalizeStreakShields(state.streakShields),
+    [state.streakShields]
+  );
+
+  const isYesterdayAtRisk = useMemo(() => {
+    if (streakShields.count <= 0 || activeHabits.length === 0) return false;
+    const today = getToday();
+    const yesterdayKey = toDateKey(addDays(today, -1));
+    if (streakShields.protectedDates.includes(yesterdayKey)) return false;
+
+    const earliestCreated = activeHabits.reduce((min, h) => {
+      const k = getHabitCreatedKey(h, state.profile.createdAt);
+      return k < min ? k : min;
+    }, toDateKey(today));
+    if (yesterdayKey < earliestCreated) return false;
+
+    const yStats = computeDayStats(state, yesterdayKey);
+    if (yStats.total === 0 || (yStats.pct >= 60 && yStats.completed > 0)) {
+      return false;
+    }
+
+    // Check if user had at least 1 active completed day before yesterday (so there is a streak to rescue)
+    for (let i = 2; i < 15; i++) {
+      const key = toDateKey(addDays(today, -i));
+      if (key < earliestCreated) break;
+      if (streakShields.protectedDates.includes(key)) return true;
+      const st = computeDayStats(state, key);
+      if (st.total === 0) continue;
+      return st.pct >= 60 && st.completed > 0;
+    }
+    return false;
+  }, [activeHabits, state, streakShields]);
+
+  const protectYesterdayWithShield = useCallback(() => {
+    const dict = getDict(state.settings.language);
+    const curShields = normalizeStreakShields(state.streakShields);
+    const yesterdayKey = toDateKey(addDays(getToday(), -1));
+    if (curShields.count <= 0 || curShields.protectedDates.includes(yesterdayKey)) {
+      return;
+    }
+    const nextShields: StreakShieldState = {
+      ...curShields,
+      count: curShields.count - 1,
+      protectedDates: [...curShields.protectedDates, yesterdayKey],
+    };
+    persist({
+      ...state,
+      streakShields: nextShields,
+    });
+    triggerHaptic('success');
+    showToast(dict.shieldActivatedToast(state.profile.name));
+  }, [state, persist, triggerHaptic, showToast]);
+
+  const completeHabitLite = useCallback(
+    (habitId: string) => {
+      const dict = getDict(state.settings.language);
+      if (isFutureDate(selectedDateKey)) {
+        showToast(dict.toastFuture);
+        return;
+      }
+      if (isPastDate(selectedDateKey)) {
+        showToast(dict.toastPast);
+        return;
+      }
+      const habit = state.habits.find((h) => h.id === habitId);
+      if (!habit) return;
+
+      const slots = getHabitSlots(habit);
+      const slotValues =
+        slots.length > 0
+          ? Object.fromEntries(slots.map((s) => [s.time, s.target]))
+          : undefined;
+      const goal = slots.length > 0
+        ? slots.reduce((sum, s) => sum + s.target, 0)
+        : habit.target;
+
+      const prevStreak = computeOverallStreak(state);
+      const prevDayPct = computeDayStats(state, selectedDateKey).pct;
+      const existing = state.logs[selectedDateKey]?.[habitId];
+      const updatedLog: HabitLog = {
+        value: goal,
+        skipped: false,
+        liteCompleted: true,
+        mood: existing?.mood ?? 'tired',
+        reflectionNote: existing?.reflectionNote,
+        slotValues,
+        slotGoal: slots.length > 0 ? goal : undefined,
+        updatedAt: new Date().toISOString(),
+      };
+
+      const nextLogs = {
+        ...state.logs,
+        [selectedDateKey]: {
+          ...(state.logs[selectedDateKey] ?? {}),
+          [habitId]: updatedLog,
+        },
+      };
+      let nextState: AppState = { ...state, logs: nextLogs };
+      nextState = maybeCelebrateAndNotify(habit, nextState, prevStreak, prevDayPct);
+      persist(nextState);
+      showToast(dict.liteCompletedToast(habit.name, state.profile.name));
+      if (cloudUser?.id) {
+        pushLogToCloud(cloudUser.id, selectedDateKey, habitId, updatedLog);
+      }
+    },
+    [state, selectedDateKey, cloudUser?.id, persist, maybeCelebrateAndNotify, showToast]
+  );
+
+  const logHabitMoodNote = useCallback(
+    (dateKey: string, mood: MoodLevel, note?: string, habitId?: string) => {
+      const dict = getDict(state.settings.language);
+      const cleanNote = note?.trim() || undefined;
+      let nextLogs = state.logs;
+      if (habitId) {
+        const current = state.logs[dateKey]?.[habitId] ?? {
+          value: 0,
+          skipped: false,
+        };
+        const updatedLog: HabitLog = {
+          ...current,
+          mood,
+          reflectionNote: cleanNote ?? current.reflectionNote,
+          updatedAt: new Date().toISOString(),
+        };
+        nextLogs = {
+          ...state.logs,
+          [dateKey]: {
+            ...(state.logs[dateKey] ?? {}),
+            [habitId]: updatedLog,
+          },
+        };
+        if (cloudUser?.id) {
+          pushLogToCloud(cloudUser.id, dateKey, habitId, updatedLog);
+        }
+      }
+      const nextReflections = {
+        ...(state.dailyReflections ?? {}),
+        [dateKey]: {
+          mood,
+          note: cleanNote ?? state.dailyReflections?.[dateKey]?.note ?? '',
+          updatedAt: new Date().toISOString(),
+        },
+      };
+      persist({
+        ...state,
+        logs: nextLogs,
+        dailyReflections: nextReflections,
+      });
+      triggerHaptic('light');
+      showToast(dict.moodSavedToast);
+    },
+    [state, cloudUser?.id, persist, triggerHaptic, showToast]
   );
 
   const upsertHabit = useCallback(
@@ -2631,10 +2838,15 @@ export const KoraProvider: React.FC<{ children: React.ReactNode }> = ({ children
       getHabitStreak,
       getHabitBestStreak,
       getHabit30DayRate,
+      streakShields,
+      isYesterdayAtRisk,
+      protectYesterdayWithShield,
       toggleCheckin,
       incrementHabit,
       changeHabitSlot,
       toggleSkipHabit,
+      completeHabitLite,
+      logHabitMoodNote,
       upsertHabit,
       addHabitFromTemplate,
       archiveHabit,
@@ -2720,10 +2932,15 @@ export const KoraProvider: React.FC<{ children: React.ReactNode }> = ({ children
       getHabitStreak,
       getHabitBestStreak,
       getHabit30DayRate,
+      streakShields,
+      isYesterdayAtRisk,
+      protectYesterdayWithShield,
       toggleCheckin,
       incrementHabit,
       changeHabitSlot,
       toggleSkipHabit,
+      completeHabitLite,
+      logHabitMoodNote,
       upsertHabit,
       addHabitFromTemplate,
       archiveHabit,
