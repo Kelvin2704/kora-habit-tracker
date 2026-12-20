@@ -44,6 +44,8 @@ import {
   resizeImageFileToAvatarDataUrl,
   SAMPLE_AVATAR_PRESETS,
 } from '../components/KoraArtwork';
+import { MilestoneShieldGraphic } from '../components/CelebrationGraphics';
+import { computeKoraMilestones, KoraMilestone } from '../utils/milestones';
 
 interface AccountScreenProps {
   onOpenSettings: () => void;
@@ -73,6 +75,8 @@ export const AccountScreen: React.FC<AccountScreenProps> = ({
     myPods,
     currentUserId,
     getOverallStreak,
+    getHabitBestStreak,
+    getDayStats,
     getHabit30DayRate,
     syncNowWithCloud,
     signOutAccount,
@@ -85,6 +89,7 @@ export const AccountScreen: React.FC<AccountScreenProps> = ({
   const glassCard = getGlassCardStyle(theme);
 
   const [editOpen, setEditOpen] = useState(false);
+  const [selectedMilestone, setSelectedMilestone] = useState<KoraMilestone | null>(null);
   const [nameDraft, setNameDraft] = useState(state.profile.name);
   const [bioDraft, setBioDraft] = useState(state.profile.bio ?? '');
   const [goalDraft, setGoalDraft] = useState<FocusGoal>(state.profile.focusGoal);
@@ -129,6 +134,25 @@ export const AccountScreen: React.FC<AccountScreenProps> = ({
     }
     return keys;
   }, []);
+
+  const milestones = useMemo(
+    () =>
+      computeKoraMilestones({
+        habits: state.habits,
+        logs: state.logs,
+        overallStreak: streak,
+        podCount: myPods.length,
+        getDayStats,
+        getHabitBestStreak,
+        dict,
+      }),
+    [state.habits, state.logs, streak, myPods.length, getDayStats, getHabitBestStreak, dict]
+  );
+
+  const unlockedMilestonesCount = useMemo(
+    () => milestones.filter((m) => m.unlocked).length,
+    [milestones]
+  );
 
   const handleSaveProfile = () => {
     updateProfile({
@@ -339,6 +363,103 @@ export const AccountScreen: React.FC<AccountScreenProps> = ({
             </Text>
           </View>
         </Pressable>
+      </View>
+
+      {/* Milestones Showcase Card */}
+      <View
+        style={[
+          styles.menuCard,
+          { backgroundColor: theme.card },
+          !theme.isDark && !theme.isGlass && styles.cardShadow,
+          getDarkRimStyle(theme),
+          glassCard,
+        ]}
+      >
+        <View style={styles.podsSectionHeader}>
+          <View style={styles.podsSectionTitleRow}>
+            <Text style={[styles.podsSectionTitle, { color: theme.textPrimary }]}>
+              {dict.milestonesSectionTitle}
+            </Text>
+            <View
+              style={[
+                BADGE_XS,
+                {
+                  backgroundColor:
+                    unlockedMilestonesCount > 0 ? theme.amberSoft : theme.surfaceSubtle,
+                },
+              ]}
+            >
+              <Text
+                style={[
+                  BADGE_XS_TEXT,
+                  {
+                    color:
+                      unlockedMilestonesCount > 0 ? theme.amber : theme.textSecondary,
+                  },
+                ]}
+              >
+                {dict.milestonesProgressPill(unlockedMilestonesCount, milestones.length)}
+              </Text>
+            </View>
+          </View>
+        </View>
+
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={styles.milestonesStrip}
+        >
+          {milestones.map((m) => (
+            <Pressable
+              key={m.id}
+              onPress={() => setSelectedMilestone(m)}
+              style={(statePress) => {
+                const hovered = Boolean((statePress as { hovered?: boolean }).hovered);
+                return [
+                  styles.milestoneItem,
+                  WEB_EASE_TRANSITION,
+                  Platform.OS === 'web' && ({ outlineStyle: 'none' } as object),
+                  {
+                    backgroundColor:
+                      statePress.pressed || hovered
+                        ? theme.surfaceSubtle
+                        : 'transparent',
+                    opacity: statePress.pressed ? 0.8 : 1,
+                  },
+                ];
+              }}
+            >
+              <MilestoneShieldGraphic
+                valueLabel={m.valueLabel}
+                unitLabel={m.unitLabel}
+                tone={m.tone}
+                unlocked={m.unlocked}
+                isDark={theme.isDark}
+                size={68}
+              />
+              <Text
+                numberOfLines={2}
+                style={[
+                  styles.milestoneName,
+                  {
+                    color: m.unlocked ? theme.textPrimary : theme.textSecondary,
+                    fontFamily: m.unlocked ? FONTS.bold : FONTS.medium,
+                  },
+                ]}
+              >
+                {m.title}
+              </Text>
+              <Text
+                style={[
+                  styles.milestoneRatio,
+                  { color: m.unlocked ? theme.mint : theme.textSecondary },
+                ]}
+              >
+                {m.unlocked ? '✓' : `${m.current}/${m.target}`}
+              </Text>
+            </Pressable>
+          ))}
+        </ScrollView>
       </View>
 
       {/* My Micro-Pods Summary & Quick Entry */}
@@ -701,6 +822,107 @@ export const AccountScreen: React.FC<AccountScreenProps> = ({
           </Text>
         </Pressable>
       )}
+
+      {/* Milestone Detail Modal */}
+      <Modal
+        visible={!!selectedMilestone}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setSelectedMilestone(null)}
+      >
+        <Pressable
+          style={styles.milestoneBackdrop}
+          onPress={() => setSelectedMilestone(null)}
+        >
+          {selectedMilestone && (
+            <Pressable
+              style={[styles.milestoneModalCard, { backgroundColor: theme.card }]}
+              onPress={(e) => e.stopPropagation()}
+            >
+              <View
+                style={[
+                  BADGE_XS,
+                  {
+                    backgroundColor: selectedMilestone.unlocked
+                      ? theme.amberSoft
+                      : theme.surfaceSubtle,
+                    marginBottom: 8,
+                  },
+                ]}
+              >
+                <Text
+                  style={[
+                    BADGE_XS_TEXT,
+                    {
+                      color: selectedMilestone.unlocked
+                        ? theme.amber
+                        : theme.textSecondary,
+                    },
+                  ]}
+                >
+                  {selectedMilestone.unlocked
+                    ? dict.milestonesUnlockedBadge
+                    : dict.milestonesLockedBadge}
+                </Text>
+              </View>
+
+              <MilestoneShieldGraphic
+                valueLabel={selectedMilestone.valueLabel}
+                unitLabel={selectedMilestone.unitLabel}
+                tone={selectedMilestone.tone}
+                unlocked={selectedMilestone.unlocked}
+                isDark={theme.isDark}
+                size={112}
+              />
+
+              <Text style={[styles.milestoneModalTitle, { color: theme.textPrimary }]}>
+                {selectedMilestone.title}
+              </Text>
+              <Text style={[styles.milestoneModalDesc, { color: theme.textSecondary }]}>
+                {selectedMilestone.description}
+              </Text>
+
+              <View
+                style={[
+                  styles.milestoneProgressTrack,
+                  { backgroundColor: theme.surfaceSubtle },
+                ]}
+              >
+                <View
+                  style={[
+                    styles.milestoneProgressFill,
+                    {
+                      backgroundColor: selectedMilestone.unlocked
+                        ? theme.mint
+                        : theme.brand,
+                      width: `${Math.min(
+                        100,
+                        Math.round(
+                          (selectedMilestone.current /
+                            Math.max(1, selectedMilestone.target)) *
+                            100
+                        )
+                      )}%`,
+                    },
+                  ]}
+                />
+              </View>
+              <Text style={[styles.milestoneProgressText, { color: theme.textSecondary }]}>
+                {selectedMilestone.current} / {selectedMilestone.target}
+              </Text>
+
+              <Pressable
+                onPress={() => setSelectedMilestone(null)}
+                style={[styles.milestoneCloseBtn, { backgroundColor: theme.surfaceSubtle }]}
+              >
+                <Text style={[styles.milestoneCloseText, { color: theme.textPrimary }]}>
+                  {dict.milestonesClose}
+                </Text>
+              </Pressable>
+            </Pressable>
+          )}
+        </Pressable>
+      </Modal>
 
       {/* Edit Profile Modal (Avatar Upload / Google Photo / Sample Presets + Name + Bio + Goal) */}
       <Modal
@@ -1322,5 +1544,90 @@ const styles = StyleSheet.create({
     borderTopWidth: StyleSheet.hairlineWidth,
     paddingTop: 12,
     paddingBottom: 20,
+  },
+  milestonesStrip: {
+    paddingHorizontal: 10,
+    paddingBottom: 14,
+    paddingTop: 2,
+    gap: 6,
+  },
+  milestoneItem: {
+    width: 96,
+    borderRadius: 16,
+    paddingVertical: 8,
+    paddingHorizontal: 6,
+    alignItems: 'center',
+    gap: 3,
+  },
+  milestoneName: {
+    fontSize: 11,
+    lineHeight: 14,
+    textAlign: 'center',
+  },
+  milestoneRatio: {
+    fontFamily: FONTS.bold,
+    fontSize: 10.5,
+    fontVariant: ['tabular-nums'],
+  },
+  milestoneBackdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(18, 14, 12, 0.52)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: 20,
+  },
+  milestoneModalCard: {
+    width: '100%',
+    maxWidth: 320,
+    borderRadius: 28,
+    padding: 22,
+    alignItems: 'center',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 14 },
+    shadowOpacity: 0.24,
+    shadowRadius: 26,
+    elevation: 12,
+  },
+  milestoneModalTitle: {
+    fontFamily: FONTS.extraBold,
+    fontSize: 19,
+    textAlign: 'center',
+    marginTop: 8,
+  },
+  milestoneModalDesc: {
+    fontFamily: FONTS.regular,
+    fontSize: 13,
+    lineHeight: 19,
+    textAlign: 'center',
+    marginTop: 4,
+    marginBottom: 14,
+  },
+  milestoneProgressTrack: {
+    width: '100%',
+    height: 7,
+    borderRadius: 999,
+    overflow: 'hidden',
+  },
+  milestoneProgressFill: {
+    height: '100%',
+    borderRadius: 999,
+  },
+  milestoneProgressText: {
+    fontFamily: FONTS.bold,
+    fontSize: 11.5,
+    fontVariant: ['tabular-nums'],
+    marginTop: 6,
+    marginBottom: 14,
+  },
+  milestoneCloseBtn: {
+    width: '100%',
+    height: 42,
+    borderRadius: RADII.input,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  milestoneCloseText: {
+    fontFamily: FONTS.bold,
+    fontSize: 14,
   },
 });

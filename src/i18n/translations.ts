@@ -591,31 +591,32 @@ export const I18N = {
       const n = name.trim();
       return n
         ? [
-            `Way to go, ${n}! Discipline wins again!`,
-            `One step stronger today, ${n}!`,
-            `You kept your promise to yourself, ${n}!`,
-            `Quiet consistency looks great on you, ${n}!`,
+            `Way to go, ${n}!`,
+            `Great rhythm, ${n}!`,
+            `Nailed it, ${n}!`,
+            `Strong step, ${n}!`,
           ]
         : [
-            'Discipline wins again!',
+            'Way to go!',
+            'Great rhythm!',
+            'Nailed it!',
             'One step stronger!',
-            'Keeping the promise!',
-            'Momentum beats excuses!',
           ];
     },
-    streakBadgeFull: 'DISCIPLINE UNLOCKED',
+    habitDoneLine: (habitName: string) => `Completed ${habitName}`,
+    habitPlusOneBadge: (streak: number) =>
+      streak > 0 ? `+1 · ${streak}d streak` : '+1 check-in',
+    habitContinueBtn: 'Continue',
+    streakBadgeFull: 'FULL DAY COMPLETE',
     streakBadgeExt: 'STREAK KEPT ALIVE',
+    fullDayHeadline: (name = '') =>
+      name.trim() ? `100% today, ${name.trim()}!` : '100% complete today!',
     streakHeadline: (s: number, name = '') =>
-      name.trim() ? `${name.trim()}, ${s}-Day Streak!` : `${s}-Day Streak!`,
-    streakSubFull: (name = '') =>
-      name.trim()
-        ? `You showed up for every single habit today, ${name.trim()}. Be proud of how well you took care of yourself — see you tomorrow!`
-        : 'You showed up for every single habit today. That is how real change gets built — keep showing up tomorrow!',
-    streakSubExt: (habitName: string, userName = '') =>
-      userName.trim()
-        ? `${userName.trim()}, you completed "${habitName}" today! Every small moment you invest in yourself matters.`
-        : `You conquered "${habitName}" today! Every rep builds the discipline that keeps your streak alive.`,
-    streakCta: 'Keep Going Strong!',
+      name.trim() ? `${name.trim()}, ${s}-day streak!` : `${s}-day streak!`,
+    streakSubFull: (_name = '') => 'Every habit checked off today.',
+    streakSubExt: (habitName: string, _userName = '') =>
+      `Kept "${habitName}" going strong.`,
+    streakCta: 'Keep the rhythm!',
     deleteConfirmTitle: (habitName: string, userName = '') =>
       userName.trim()
         ? `${userName.trim()}, really let go of "${habitName}"?`
@@ -714,6 +715,41 @@ export const I18N = {
     toastCleared: 'All data cleared',
     toastFuture: 'Upcoming date — preview only',
     toastPast: 'Past date — read-only history',
+    // Focus Timer & Milestones
+    focusTimerBtn: 'Focus Timer',
+    focusTimerBtnShort: (mins: number) => `Focus · ${mins}m`,
+    focusTimerActiveTag: 'FOCUSING',
+    focusTimerPausedTag: 'PAUSED',
+    focusTimerReadyTag: 'READY',
+    focusTimerStart: 'Start Session',
+    focusTimerPause: 'Pause',
+    focusTimerResume: 'Resume',
+    focusTimerPlusMin: '+1 min',
+    focusTimerFinishNow: 'Finish & Check In',
+    focusTimerMinutesPick: (mins: number) => `${mins}m`,
+    milestonesSectionTitle: 'Milestones',
+    milestonesProgressPill: (unlocked: number, total: number) => `${unlocked}/${total}`,
+    milestonesUnlockedBadge: 'UNLOCKED',
+    milestonesLockedBadge: 'IN PROGRESS',
+    milestonesClose: 'Close',
+    milestoneFirstTitle: 'First Spark',
+    milestoneFirstDesc: 'Complete your very first habit check-in.',
+    milestoneStreak3Title: '3-Day Rhythm',
+    milestoneStreak3Desc: 'Hold an overall streak for 3 days straight.',
+    milestoneStreak7Title: '7-Day Discipline',
+    milestoneStreak7Desc: 'Keep your daily momentum alive for a full week.',
+    milestoneStreak21Title: '21-Day Steadfast',
+    milestoneStreak21Desc: 'Build lasting consistency across 21 consecutive days.',
+    milestoneCheckins100Title: '100 Reps Club',
+    milestoneCheckins100Desc: 'Reach 100 total completed check-ins across Kora.',
+    milestoneFullDayTitle: '100% Day',
+    milestoneFullDayDesc: 'Complete every scheduled habit in a single day.',
+    milestonePodTitle: 'Team Player',
+    milestonePodDesc: 'Create or join a habit pod to grow together.',
+    milestoneUnitDays: 'DAYS',
+    milestoneUnitReps: 'REPS',
+    milestoneUnitDay: 'DAY',
+    milestoneUnitPod: 'POD',
   },
   vi: {
     tagline: 'Bước nhỏ mỗi ngày, nhịp sống bền lâu',
@@ -1307,31 +1343,32 @@ export const I18N = {
       const n = name.trim();
       return n
         ? [
-            `Quá đỉnh ${n} ơi, giữ nhịp tuyệt vời!`,
-            `${n} vừa giữ trọn thêm một lời hứa với chính mình!`,
-            `Thấy tự hào chưa ${n}, kỷ luật đang lớn dần rồi đó!`,
-            `Mỗi bước nhỏ hôm nay đều đáng quý lắm, ${n} nha!`,
+            `Tuyệt vời, ${n}!`,
+            `Giữ nhịp tốt lắm, ${n}!`,
+            `Xong rồi, ${n} ơi!`,
+            `Bước tiến vững lắm, ${n}!`,
           ]
         : [
-            'Chiến thắng bản thân rồi!',
-            'Giữ kỷ luật quá đỉnh!',
-            'Thêm một lần giữ lời hứa!',
-            'Nhịp điệu đang thắng sự lười biếng!',
+            'Tuyệt vời lắm!',
+            'Giữ nhịp quá đỉnh!',
+            'Hoàn thành gọn gàng!',
+            'Thêm một bước vững!',
           ];
     },
-    streakBadgeFull: 'KỶ LUẬT TUYỆT ĐỐI',
+    habitDoneLine: (habitName: string) => `Đã xong ${habitName}`,
+    habitPlusOneBadge: (streak: number) =>
+      streak > 0 ? `+1 lượt · Chuỗi ${streak} ngày` : '+1 lượt hoàn thành',
+    habitContinueBtn: 'Tiếp tục',
+    streakBadgeFull: 'TRỌN VẸN HÔM NAY',
     streakBadgeExt: 'GIỮ VỮNG CHUỖI NGÀY',
+    fullDayHeadline: (name = '') =>
+      name.trim() ? `100% rồi, ${name.trim()} ơi!` : '100% hôm nay rồi!',
     streakHeadline: (s: number, name = '') =>
-      name.trim() ? `${name.trim()} ơi, ${s} ngày liên tiếp!` : `${s} ngày liên tiếp!`,
-    streakSubFull: (name = '') =>
-      name.trim()
-        ? `Hôm nay ${name.trim()} đã chăm chút trọn vẹn cho tất cả thói quen của mình. Thư giãn thật tốt để mai giữ tiếp nhịp đẹp này nhé!`
-        : 'Hôm nay bạn đã giữ trọn lời hứa với chính mình. Ngày mai tiếp tục giữ vững phong độ này nhé!',
-    streakSubExt: (habitName: string, userName = '') =>
-      userName.trim()
-        ? `${userName.trim()} vừa hoàn thành "${habitName}" hôm nay rồi đó! Mỗi lần không bỏ cuộc là một lần bạn thương lấy phiên bản tốt hơn của mình.`
-        : `Bạn vừa vượt qua "${habitName}"! Mỗi lần không bỏ cuộc là một lần kỷ luật của bạn mạnh thêm.`,
-    streakCta: 'Tiếp tục giữ lửa nhé!',
+      name.trim() ? `${name.trim()}, ${s} ngày liên tiếp!` : `${s} ngày liên tiếp!`,
+    streakSubFull: (_name = '') => 'Mọi thói quen hôm nay đều trọn vẹn.',
+    streakSubExt: (habitName: string, _userName = '') =>
+      `Đã giữ vững "${habitName}".`,
+    streakCta: 'Giữ nhịp tuyệt đẹp!',
     deleteConfirmTitle: (habitName: string, userName = '') =>
       userName.trim()
         ? `${userName.trim()} ơi, bạn nỡ bỏ "${habitName}" thật sao?`
@@ -1430,6 +1467,41 @@ export const I18N = {
     toastCleared: 'Đã xóa sạch dữ liệu',
     toastFuture: 'Chưa đến ngày này — chỉ xem trước',
     toastPast: 'Ngày đã qua — chỉ xem lịch sử',
+    // Focus Timer & Milestones
+    focusTimerBtn: 'Đếm giờ tập trung',
+    focusTimerBtnShort: (mins: number) => `Tập trung · ${mins}p`,
+    focusTimerActiveTag: 'ĐANG TẬP',
+    focusTimerPausedTag: 'TẠM DỪNG',
+    focusTimerReadyTag: 'SẴN SÀNG',
+    focusTimerStart: 'Bắt đầu tập',
+    focusTimerPause: 'Tạm dừng',
+    focusTimerResume: 'Tiếp tục',
+    focusTimerPlusMin: '+1 phút',
+    focusTimerFinishNow: 'Hoàn thành ngay',
+    focusTimerMinutesPick: (mins: number) => `${mins}p`,
+    milestonesSectionTitle: 'Huy hiệu cột mốc',
+    milestonesProgressPill: (unlocked: number, total: number) => `${unlocked}/${total}`,
+    milestonesUnlockedBadge: 'ĐÃ MỞ KHÓA',
+    milestonesLockedBadge: 'ĐANG TIẾN TỚI',
+    milestonesClose: 'Đóng',
+    milestoneFirstTitle: 'Bước khởi đầu',
+    milestoneFirstDesc: 'Hoàn thành lượt ghi nhận thói quen đầu tiên.',
+    milestoneStreak3Title: 'Nhịp 3 ngày',
+    milestoneStreak3Desc: 'Duy trì chuỗi kỷ luật 3 ngày liên tiếp.',
+    milestoneStreak7Title: 'Tuần lễ bền bỉ',
+    milestoneStreak7Desc: 'Giữ vững nhịp sống đều đặn trọn vẹn 7 ngày.',
+    milestoneStreak21Title: 'Bền bỉ 21 ngày',
+    milestoneStreak21Desc: 'Biến thói quen thành phản xạ tự nhiên sau 21 ngày.',
+    milestoneCheckins100Title: '100 lượt rèn luyện',
+    milestoneCheckins100Desc: 'Tích lũy tổng cộng 100 lượt hoàn thành trên Kora.',
+    milestoneFullDayTitle: 'Ngày trọn vẹn',
+    milestoneFullDayDesc: 'Hoàn thành 100% toàn bộ thói quen trong một ngày.',
+    milestonePodTitle: 'Đồng đội Kora',
+    milestonePodDesc: 'Tạo hoặc tham gia ít nhất 1 nhóm tập cùng nhau.',
+    milestoneUnitDays: 'NGÀY',
+    milestoneUnitReps: 'LƯỢT',
+    milestoneUnitDay: 'NGÀY',
+    milestoneUnitPod: 'NHÓM',
   },
 } as const;
 

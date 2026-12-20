@@ -1,6 +1,6 @@
 import React from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { Pencil, X } from 'lucide-react-native';
+import { Pencil, Timer, X } from 'lucide-react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Habit } from '../types/habit';
 import { useKora } from '../store/useKoraStore';
@@ -23,6 +23,7 @@ interface HabitDetailModalProps {
   onClose: () => void;
   onEdit: (habitId: string) => void;
   onRequestRest: (habit: Habit) => void;
+  onStartFocus?: (habit: Habit) => void;
 }
 
 export const HabitDetailModal: React.FC<HabitDetailModalProps> = ({
@@ -30,6 +31,7 @@ export const HabitDetailModal: React.FC<HabitDetailModalProps> = ({
   onClose,
   onEdit,
   onRequestRest,
+  onStartFocus,
 }) => {
   const {
     state,
@@ -280,6 +282,22 @@ export const HabitDetailModal: React.FC<HabitDetailModalProps> = ({
                     {isFuture ? dict.detailUpcomingLock : dict.detailPastLock}
                   </Text>
                 </View>
+                {onStartFocus && !lockedUntil && !isDone && !isSkipped && slots.length === 0 && (
+                  <Pressable
+                    accessibilityLabel={dict.focusTimerBtn}
+                    onPress={() => {
+                      onClose();
+                      setTimeout(() => onStartFocus(habit), 70);
+                    }}
+                    style={[
+                      styles.iconOnlyBtn,
+                      { backgroundColor: theme.brandLight },
+                    ]}
+                  >
+                    <Timer size={18} color={theme.brand} strokeWidth={2.2} />
+                  </Pressable>
+                )}
+
                 <Pressable
                   onPress={() => {
                     onClose();
@@ -346,6 +364,22 @@ export const HabitDetailModal: React.FC<HabitDetailModalProps> = ({
                     {isSkipped ? dict.undoRest : dict.restDay}
                   </Text>
                 </Pressable>
+
+                {onStartFocus && !lockedUntil && !isDone && !isSkipped && slots.length === 0 && (
+                  <Pressable
+                    accessibilityLabel={dict.focusTimerBtn}
+                    onPress={() => {
+                      onClose();
+                      setTimeout(() => onStartFocus(habit), 70);
+                    }}
+                    style={[
+                      styles.iconOnlyBtn,
+                      { backgroundColor: theme.brandLight },
+                    ]}
+                  >
+                    <Timer size={18} color={theme.brand} strokeWidth={2.2} />
+                  </Pressable>
+                )}
 
                 <Pressable
                   onPress={() => {

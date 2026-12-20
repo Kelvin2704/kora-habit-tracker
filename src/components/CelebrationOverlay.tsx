@@ -4,6 +4,7 @@ import {
   Dimensions,
   Easing,
   Modal,
+  Platform,
   Pressable,
   StyleSheet,
   Text,
@@ -11,15 +12,24 @@ import {
 } from 'react-native';
 import { Check } from 'lucide-react-native';
 import { LinearGradient } from 'expo-linear-gradient';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useKora } from '../store/useKoraStore';
-import { BADGE_XS, BADGE_XS_TEXT, FONTS, getPastel, RADII } from '../theme/tokens';
+import {
+  BADGE_XS,
+  BADGE_XS_TEXT,
+  FONTS,
+  getPastel,
+  RADII,
+  WEB_EASE_TRANSITION,
+} from '../theme/tokens';
 import { getDict } from '../i18n/translations';
 import { addDays, getToday, toDateKey } from '../utils/dates';
-import { HabitIcon } from './HabitIcon';
-import { MiniFlame, RoaringFlame } from './KoraLogo';
+import {
+  FullDaySunburstGraphic,
+  HabitCompleteGraphic,
+  StreakFlameGraphic,
+} from './CelebrationGraphics';
 
-const CONFETTI_COLORS = ['#0F766E', '#10B981', '#34D399', '#F59E0B', '#FBBF24', '#FDE68A'];
+const CONFETTI_COLORS = ['#EA580C', '#10B981', '#F59E0B', '#38BDF8', '#FB923C', '#34D399'];
 
 const ConfettiBurst: React.FC<{ count: number; triggerKey: number }> = ({
   count,
@@ -31,7 +41,7 @@ const ConfettiBurst: React.FC<{ count: number; triggerKey: number }> = ({
       Array.from({ length: count }).map((_, idx) => ({
         progress: new Animated.Value(0),
         angle: (idx / count) * Math.PI * 2 + (Math.random() - 0.5) * 0.4,
-        dist: 80 + Math.random() * 140,
+        dist: 78 + Math.random() * 145,
         size: 6 + Math.random() * 5,
         color: CONFETTI_COLORS[idx % CONFETTI_COLORS.length],
         isCircle: idx % 3 === 0,
@@ -44,7 +54,7 @@ const ConfettiBurst: React.FC<{ count: number; triggerKey: number }> = ({
       anims.map((p) =>
         Animated.timing(p.progress, {
           toValue: 1,
-          duration: 1200 + Math.random() * 450,
+          duration: 1150 + Math.random() * 420,
           easing: Easing.out(Easing.cubic),
           useNativeDriver: true,
         })
@@ -58,10 +68,13 @@ const ConfettiBurst: React.FC<{ count: number; triggerKey: number }> = ({
     <View pointerEvents="none" style={StyleSheet.absoluteFill}>
       {anims.map((p, i) => {
         const dx = Math.cos(p.angle) * p.dist;
-        const dy = Math.sin(p.angle) * p.dist + 90;
+        const dy = Math.sin(p.angle) * p.dist + 70;
         const translateX = p.progress.interpolate({ inputRange: [0, 1], outputRange: [0, dx] });
-        const translateY = p.progress.interpolate({ inputRange: [0, 0.3, 1], outputRange: [0, dy * 0.25 - 30, dy] });
-        const opacity = p.progress.interpolate({ inputRange: [0, 0.7, 1], outputRange: [1, 1, 0] });
+        const translateY = p.progress.interpolate({
+          inputRange: [0, 0.3, 1],
+          outputRange: [0, dy * 0.25 - 32, dy],
+        });
+        const opacity = p.progress.interpolate({ inputRange: [0, 0.72, 1], outputRange: [1, 1, 0] });
         const rotate = p.progress.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '320deg'] });
 
         return (
@@ -70,7 +83,7 @@ const ConfettiBurst: React.FC<{ count: number; triggerKey: number }> = ({
             style={{
               position: 'absolute',
               left: width / 2,
-              top: height * 0.36,
+              top: height * 0.42,
               width: p.size,
               height: p.isCircle ? p.size : p.size * 0.55,
               borderRadius: p.isCircle ? p.size / 2 : 2,
@@ -86,137 +99,172 @@ const ConfettiBurst: React.FC<{ count: number; triggerKey: number }> = ({
 };
 
 export const CelebrationOverlay: React.FC = () => {
-  const { state, theme, celebration, dismissCelebration, getDayStats } = useKora();
-  const insets = useSafeAreaInsets();
+  const {
+    state,
+    theme,
+    celebration,
+    dismissCelebration,
+    getDayStats,
+    quickCompletionName,
+    undoQuickCompletion,
+  } = useKora();
   const lang = state.settings.language;
   const dict = getDict(lang);
 
-  const bannerAnim = useRef(new Animated.Value(0)).current;
   const cardAnim = useRef(new Animated.Value(0)).current;
+  const dotAnims = useRef(Array.from({ length: 7 }, () => new Animated.Value(1))).current;
   const triggerRef = useRef(0);
 
   useEffect(() => {
     if (!celebration) return;
     triggerRef.current += 1;
 
-    if (celebration.kind === 'habit') {
-      bannerAnim.setValue(0);
-      Animated.spring(bannerAnim, {
-        toValue: 1,
-        useNativeDriver: true,
-        damping: 16,
-        stiffness: 220,
-      }).start();
+    cardAnim.setValue(0);
+    Animated.spring(cardAnim, {
+      toValue: 1,
+      useNativeDriver: true,
+      damping: 16,
+      stiffness: 210,
+    }).start();
 
+    if (celebration.kind === 'habit') {
       const timer = setTimeout(() => {
-        Animated.timing(bannerAnim, {
+        Animated.timing(cardAnim, {
           toValue: 0,
-          duration: 240,
+          duration: 210,
           easing: Easing.out(Easing.cubic),
           useNativeDriver: true,
         }).start(() => dismissCelebration());
-      }, 2400);
+      }, 2500);
       return () => clearTimeout(timer);
     }
 
     if (celebration.kind === 'streak') {
-      cardAnim.setValue(0);
-      Animated.spring(cardAnim, {
-        toValue: 1,
-        useNativeDriver: true,
-        damping: 16,
-        stiffness: 180,
-      }).start();
+      dotAnims.forEach((v) => v.setValue(0.45));
+      const stagger = Animated.stagger(
+        60,
+        dotAnims.map((v) =>
+          Animated.spring(v, {
+            toValue: 1,
+            damping: 12,
+            stiffness: 240,
+            useNativeDriver: true,
+          })
+        )
+      );
+      stagger.start();
+      return () => stagger.stop();
     }
-  }, [celebration, bannerAnim, cardAnim, dismissCelebration]);
+  }, [celebration, cardAnim, dotAnims, dismissCelebration]);
 
   if (!celebration) return null;
-
-  if (celebration.kind === 'habit' && celebration.habit) {
-    const habit = celebration.habit;
-    const pastel = getPastel(habit.color, true);
-    const cheerList = dict.cheers(state.profile.name);
-    const cheer = cheerList[triggerRef.current % cheerList.length];
-
-    const translateY = bannerAnim.interpolate({
-      inputRange: [0, 1],
-      outputRange: [28, 0],
-    });
-    const scale = bannerAnim.interpolate({
-      inputRange: [0, 1],
-      outputRange: [0.94, 1],
-    });
-
-    return (
-      <View
-        pointerEvents="box-none"
-        style={[StyleSheet.absoluteFill, { zIndex: 90 }]}
-      >
-        <ConfettiBurst count={22} triggerKey={triggerRef.current} />
-        <Animated.View
-          style={[
-            styles.bannerWrap,
-            {
-              bottom: Math.max(insets.bottom, 14) + 84,
-              opacity: bannerAnim,
-              transform: [{ translateY }, { scale }],
-            },
-          ]}
-        >
-          <Pressable
-            onPress={dismissCelebration}
-            style={[
-              styles.bannerCard,
-              {
-                backgroundColor: 'rgba(24, 24, 27, 0.94)',
-                borderColor: 'rgba(255, 255, 255, 0.12)',
-              },
-            ]}
-          >
-            <View style={styles.bannerLeft}>
-              <View style={[styles.bannerIcon, { backgroundColor: pastel.bg }]}>
-                <HabitIcon name={habit.icon} size={18} color={pastel.fg} />
-              </View>
-              <View style={{ flex: 1 }}>
-                <Text style={[styles.cheerText, { color: '#34D399' }]}>
-                  {cheer}
-                </Text>
-                <Text
-                  numberOfLines={1}
-                  style={[styles.bannerName, { color: '#FAFAFA' }]}
-                >
-                  {habit.name}
-                </Text>
-              </View>
-            </View>
-            <View
-              style={[
-                BADGE_XS,
-                styles.bannerStreakPill,
-                { backgroundColor: 'rgba(245, 158, 11, 0.18)' },
-              ]}
-            >
-              <MiniFlame size={12} color="#FBBF24" />
-              <Text style={[BADGE_XS_TEXT, styles.bannerStreakText, { color: '#FBBF24' }]}>
-                {celebration.habitStreak ?? 1}d
-              </Text>
-            </View>
-          </Pressable>
-        </Animated.View>
-      </View>
-    );
-  }
-
-  // Full-Screen Streak Celebration Modal
-  const today = getToday();
-  const locale = lang === 'vi' ? 'vi-VN' : 'en-US';
-  const streakCount = celebration.streakCount ?? 1;
-  const isFullDay = !!celebration.isFullDay;
 
   const scale = cardAnim.interpolate({
     inputRange: [0, 1],
     outputRange: [0.86, 1],
   });
+
+  if (celebration.kind === 'habit' && celebration.habit) {
+    const habit = celebration.habit;
+    const pastel = getPastel(habit.color, theme.isDark);
+    const cheerList = dict.cheers(state.profile.name);
+    const cheer = cheerList[triggerRef.current % cheerList.length];
+    const canUndoHere = quickCompletionName === habit.name;
+
+    return (
+      <Modal
+        visible
+        transparent
+        animationType="fade"
+        onRequestClose={dismissCelebration}
+      >
+        <Pressable style={styles.overlayBackdrop} onPress={dismissCelebration}>
+          <ConfettiBurst count={28} triggerKey={triggerRef.current} />
+          <Animated.View
+            style={[
+              styles.habitCard,
+              {
+                backgroundColor: theme.card,
+                opacity: cardAnim,
+                transform: [{ scale }],
+              },
+            ]}
+          >
+            <Pressable onPress={(e) => e.stopPropagation()} style={styles.overlayInner}>
+              <View
+                style={[
+                  BADGE_XS,
+                  styles.habitTopPill,
+                  { backgroundColor: pastel.bg },
+                ]}
+              >
+                <Text style={[BADGE_XS_TEXT, { color: pastel.fg }]}>
+                  {dict.habitPlusOneBadge(celebration.habitStreak ?? 1)}
+                </Text>
+              </View>
+
+              <HabitCompleteGraphic habit={habit} isDark={theme.isDark} size={116} />
+
+              <Text style={[styles.habitHeadline, { color: theme.textPrimary }]}>
+                {cheer}
+              </Text>
+              <Text
+                numberOfLines={1}
+                style={[styles.habitSub, { color: theme.textSecondary }]}
+              >
+                {dict.habitDoneLine(habit.name)}
+              </Text>
+
+              <View style={styles.habitActionRow}>
+                {canUndoHere && (
+                  <Pressable
+                    onPress={undoQuickCompletion}
+                    style={({ pressed }) => [
+                      styles.habitGhostBtn,
+                      WEB_EASE_TRANSITION,
+                      Platform.OS === 'web' && ({ outlineStyle: 'none' } as object),
+                      {
+                        backgroundColor: theme.surfaceSubtle,
+                        opacity: pressed ? 0.75 : 1,
+                      },
+                    ]}
+                  >
+                    <Text style={[styles.habitGhostText, { color: theme.textPrimary }]}>
+                      {dict.undoCompletion}
+                    </Text>
+                  </Pressable>
+                )}
+
+                <Pressable
+                  onPress={dismissCelebration}
+                  style={({ pressed }) => [
+                    styles.habitPrimaryWrap,
+                    canUndoHere ? { flex: 1 } : { minWidth: 150 },
+                    { opacity: pressed ? 0.85 : 1 },
+                  ]}
+                >
+                  <LinearGradient
+                    colors={theme.brandGradient}
+                    start={{ x: 0, y: 0 }}
+                    end={{ x: 1, y: 1 }}
+                    style={styles.habitPrimaryBtn}
+                  >
+                    <Text style={styles.habitPrimaryText}>{dict.habitContinueBtn}</Text>
+                  </LinearGradient>
+                </Pressable>
+              </View>
+            </Pressable>
+          </Animated.View>
+        </Pressable>
+      </Modal>
+    );
+  }
+
+  // Full-Day or Streak Milestone Center Celebration
+  const today = getToday();
+  const locale = lang === 'vi' ? 'vi-VN' : 'en-US';
+  const streakCount = celebration.streakCount ?? 1;
+  const isFullDay = !!celebration.isFullDay;
 
   return (
     <Modal visible transparent animationType="fade" onRequestClose={dismissCelebration}>
@@ -237,18 +285,30 @@ export const CelebrationOverlay: React.FC = () => {
               style={[
                 BADGE_XS,
                 styles.overlayBadge,
-                { backgroundColor: theme.amberSoft },
+                { backgroundColor: isFullDay ? theme.brandLight : theme.amberSoft },
               ]}
             >
-              <Text style={[BADGE_XS_TEXT, styles.overlayBadgeText, { color: theme.amber }]}>
+              <Text
+                style={[
+                  BADGE_XS_TEXT,
+                  styles.overlayBadgeText,
+                  { color: isFullDay ? theme.brand : theme.amber },
+                ]}
+              >
                 {isFullDay ? dict.streakBadgeFull : dict.streakBadgeExt}
               </Text>
             </View>
 
-            <RoaringFlame size={90} />
+            {isFullDay ? (
+              <FullDaySunburstGraphic size={132} />
+            ) : (
+              <StreakFlameGraphic streakCount={streakCount} size={132} />
+            )}
 
             <Text style={[styles.overlayHeadline, { color: theme.textPrimary }]}>
-              {dict.streakHeadline(streakCount, state.profile.name)}
+              {isFullDay
+                ? dict.fullDayHeadline(state.profile.name)
+                : dict.streakHeadline(streakCount, state.profile.name)}
             </Text>
             <Text style={[styles.overlaySub, { color: theme.textSecondary }]}>
               {isFullDay
@@ -256,13 +316,8 @@ export const CelebrationOverlay: React.FC = () => {
                 : dict.streakSubExt(celebration.habitName ?? '', state.profile.name)}
             </Text>
 
-            {/* 7-day Streak Strip */}
-            <View
-              style={[
-                styles.stripBox,
-                { backgroundColor: theme.surfaceSubtle },
-              ]}
-            >
+            {/* 7-day Staggered Streak Strip */}
+            <View style={[styles.stripBox, { backgroundColor: theme.surfaceSubtle }]}>
               {Array.from({ length: 7 }).map((_, idx) => {
                 const offset = 6 - idx;
                 const d = addDays(today, -offset);
@@ -274,7 +329,16 @@ export const CelebrationOverlay: React.FC = () => {
                   .slice(0, 2);
 
                 return (
-                  <View key={idx} style={styles.stripCol}>
+                  <Animated.View
+                    key={idx}
+                    style={[
+                      styles.stripCol,
+                      {
+                        opacity: dotAnims[idx],
+                        transform: [{ scale: dotAnims[idx] }],
+                      },
+                    ]}
+                  >
                     <Text style={[styles.stripDay, { color: theme.textSecondary }]}>
                       {label.toUpperCase()}
                     </Text>
@@ -284,7 +348,7 @@ export const CelebrationOverlay: React.FC = () => {
                         {
                           backgroundColor: active
                             ? isTodayDot
-                              ? theme.amber
+                              ? theme.brand
                               : theme.mint
                             : theme.card,
                         },
@@ -292,7 +356,7 @@ export const CelebrationOverlay: React.FC = () => {
                     >
                       {active && <Check size={12} color="#FFFFFF" strokeWidth={3} />}
                     </View>
-                  </View>
+                  </Animated.View>
                 );
               })}
             </View>
@@ -315,67 +379,78 @@ export const CelebrationOverlay: React.FC = () => {
 };
 
 const styles = StyleSheet.create({
-  bannerWrap: {
-    position: 'absolute',
-    left: 16,
-    right: 16,
-    alignItems: 'center',
-  },
-  bannerCard: {
-    width: '100%',
-    maxWidth: 400,
-    borderRadius: 20,
-    padding: 14,
-    borderWidth: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 12,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.14,
-    shadowRadius: 18,
-    elevation: 8,
-  },
-  bannerLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    flex: 1,
-  },
-  bannerIcon: {
-    width: 40,
-    height: 40,
-    borderRadius: 14,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  cheerText: {
-    fontFamily: FONTS.bold,
-    fontSize: 12,
-  },
-  bannerName: {
-    fontFamily: FONTS.bold,
-    fontSize: 14,
-  },
-  bannerStreakPill: {
-    gap: 4,
-  },
-  bannerStreakText: {
-    fontVariant: ['tabular-nums'],
-  },
   overlayBackdrop: {
     flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.52)',
+    backgroundColor: 'rgba(18, 14, 12, 0.50)',
     alignItems: 'center',
     justifyContent: 'center',
     padding: 20,
   },
+  habitCard: {
+    width: '100%',
+    maxWidth: 312,
+    borderRadius: 28,
+    paddingHorizontal: 22,
+    paddingVertical: 22,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 14 },
+    shadowOpacity: 0.22,
+    shadowRadius: 26,
+    elevation: 12,
+  },
+  habitTopPill: {
+    marginBottom: 8,
+  },
+  habitHeadline: {
+    fontFamily: FONTS.extraBold,
+    fontSize: 21,
+    letterSpacing: -0.4,
+    textAlign: 'center',
+    marginTop: 6,
+  },
+  habitSub: {
+    fontFamily: FONTS.medium,
+    fontSize: 13,
+    textAlign: 'center',
+    marginTop: 3,
+    marginBottom: 16,
+  },
+  habitActionRow: {
+    width: '100%',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+  },
+  habitGhostBtn: {
+    borderRadius: 999,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+  },
+  habitGhostText: {
+    fontFamily: FONTS.semiBold,
+    fontSize: 13,
+  },
+  habitPrimaryWrap: {
+    borderRadius: 999,
+    overflow: 'hidden',
+  },
+  habitPrimaryBtn: {
+    borderRadius: 999,
+    paddingHorizontal: 18,
+    paddingVertical: 10,
+    alignItems: 'center',
+  },
+  habitPrimaryText: {
+    color: '#FFFFFF',
+    fontFamily: FONTS.bold,
+    fontSize: 13,
+  },
   overlayCard: {
     width: '100%',
-    maxWidth: 360,
+    maxWidth: 348,
     borderRadius: 28,
-    padding: 26,
+    padding: 24,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 14 },
     shadowOpacity: 0.25,
@@ -386,35 +461,36 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   overlayBadge: {
-    marginBottom: 10,
+    marginBottom: 6,
   },
   overlayBadgeText: {
     letterSpacing: 0.5,
   },
   overlayHeadline: {
     fontFamily: FONTS.extraBold,
-    fontSize: 27,
+    fontSize: 24,
     letterSpacing: -0.4,
     fontVariant: ['tabular-nums'],
+    textAlign: 'center',
     marginTop: 6,
-    marginBottom: 6,
+    marginBottom: 4,
   },
   overlaySub: {
-    fontFamily: FONTS.regular,
+    fontFamily: FONTS.medium,
     fontSize: 13,
-    lineHeight: 20,
+    lineHeight: 19,
     textAlign: 'center',
-    marginBottom: 20,
-    paddingHorizontal: 4,
+    marginBottom: 18,
+    paddingHorizontal: 6,
   },
   stripBox: {
     width: '100%',
     flexDirection: 'row',
     justifyContent: 'space-between',
     paddingHorizontal: 10,
-    paddingVertical: 12,
+    paddingVertical: 11,
     borderRadius: 16,
-    marginBottom: 22,
+    marginBottom: 20,
   },
   stripCol: {
     alignItems: 'center',
@@ -433,7 +509,7 @@ const styles = StyleSheet.create({
   },
   ctaBtn: {
     borderRadius: RADII.input,
-    paddingVertical: 15,
+    paddingVertical: 14,
     alignItems: 'center',
   },
   ctaText: {

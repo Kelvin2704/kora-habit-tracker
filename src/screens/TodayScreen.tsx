@@ -68,6 +68,7 @@ interface TodayScreenProps {
   onOpenQuickActions: (habit: Habit, slot?: HabitSlot) => void;
   onOpenHabitsLibrary?: () => void;
   onOpenPodDetail?: (podId: string) => void;
+  onStartFocus?: (habit: Habit, slot?: HabitSlot) => void;
 }
 
 const PERIOD_ORDER: Record<TimeOfDay, number> = {
@@ -220,6 +221,7 @@ export const TodayScreen: React.FC<TodayScreenProps> = ({
   onOpenQuickActions,
   onOpenHabitsLibrary,
   onOpenPodDetail,
+  onStartFocus,
 }) => {
   const {
     state,
@@ -1091,6 +1093,7 @@ export const TodayScreen: React.FC<TodayScreenProps> = ({
                 }
                 onOpenDetail={onOpenHabitDetail}
                 onOpenQuickActions={onOpenQuickActions}
+                onStartFocus={onStartFocus}
               />
               {!isPast && (!isSoloFolderMode || soloTab === 'upcoming') && (
                 <Pressable

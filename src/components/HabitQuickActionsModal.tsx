@@ -1,12 +1,12 @@
 import React from 'react';
 import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
-import { Minus, Moon, PauseCircle, Pencil, PlayCircle, Trash2 } from 'lucide-react-native';
+import { Minus, Moon, PauseCircle, Pencil, PlayCircle, Timer, Trash2 } from 'lucide-react-native';
 import { Habit } from '../types/habit';
 import { useKora } from '../store/useKoraStore';
 import { FONTS, RADII, WEB_EASE_TRANSITION } from '../theme/tokens';
 import { getDict } from '../i18n/translations';
 import { isTodayDate } from '../utils/dates';
-import { getHabitLockedUntil, getSlotValue, HabitSlot } from '../utils/schedule';
+import { getHabitLockedUntil, getSlotValue, HabitSlot, isHabitLogComplete } from '../utils/schedule';
 
 interface HabitQuickActionsModalProps {
   habit: Habit | null;
@@ -15,6 +15,7 @@ interface HabitQuickActionsModalProps {
   onEdit: (habitId: string) => void;
   onRequestDelete: (habit: Habit) => void;
   onRequestRest: (habit: Habit) => void;
+  onStartFocus?: (habit: Habit, slot?: HabitSlot) => void;
 }
 
 export const HabitQuickActionsModal: React.FC<HabitQuickActionsModalProps> = ({
@@ -24,6 +25,7 @@ export const HabitQuickActionsModal: React.FC<HabitQuickActionsModalProps> = ({
   onEdit,
   onRequestDelete,
   onRequestRest,
+  onStartFocus,
 }) => {
   const {
     state,
@@ -43,7 +45,11 @@ export const HabitQuickActionsModal: React.FC<HabitQuickActionsModalProps> = ({
   const dict = getDict(state.settings.language);
   const canModifyLog = isTodayDate(selectedDateKey) && !habit.archived;
   const log = getLog(selectedDateKey, habit.id);
-  const canDecrease = !getHabitLockedUntil(habit, nowTime, slot?.time) && !log.skipped && habit.type === 'counter' &&
+  const lockedUntil = getHabitLockedUntil(habit, nowTime, slot?.time);
+  const isSlotOrHabitDone = slot
+    ? getSlotValue(log, slot) >= slot.target
+    : isHabitLogComplete(habit, log);
+  const canDecrease = !lockedUntil && !log.skipped && habit.type === 'counter' &&
     (slot ? slot.target > 1 && getSlotValue(log, slot) > 0 : log.value > 0);
 
   return (
@@ -59,6 +65,26 @@ export const HabitQuickActionsModal: React.FC<HabitQuickActionsModalProps> = ({
           </Text>
 
           <View style={styles.menuList}>
+            {onStartFocus && canModifyLog && !lockedUntil && !log.skipped && !isSlotOrHabitDone && (
+              <Pressable
+                onPress={() => {
+                  onClose();
+                  setTimeout(() => onStartFocus(habit, slot), 70);
+                }}
+                style={({ pressed }) => [
+                  styles.item,
+                  {
+                    backgroundColor: pressed ? theme.surfaceSubtle : 'transparent',
+                  },
+                ]}
+              >
+                <Timer size={18} color={theme.brand} strokeWidth={2.2} />
+                <Text style={[styles.itemText, { color: theme.brand }]}>
+                  {dict.focusTimerBtnShort(habit.duration || 10)}
+                </Text>
+              </Pressable>
+            )}
+
             {canModifyLog && (
               <Pressable
                 onPress={() => {

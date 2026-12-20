@@ -20,6 +20,7 @@ import {
   Lock,
   MoreHorizontal,
   Plus,
+  Timer,
   Users,
 } from 'lucide-react-native';
 import { Habit, HabitLog, Language, TimeOfDay } from '../types/habit';
@@ -57,6 +58,7 @@ interface SwipeableHabitDeckProps {
   onIncrement: (item: StackHabitItem) => void;
   onOpenDetail: (habitId: string) => void;
   onOpenQuickActions: (habit: Habit, slot?: HabitSlot) => void;
+  onStartFocus?: (habit: Habit, slot?: HabitSlot) => void;
 }
 
 const SWIPE_THRESHOLD = 88;
@@ -76,6 +78,7 @@ export const SwipeableHabitDeck: React.FC<SwipeableHabitDeckProps> = ({
   onIncrement,
   onOpenDetail,
   onOpenQuickActions,
+  onStartFocus,
 }) => {
   const dict = getDict(language);
   const [cursor, setCursor] = useState(0);
@@ -534,6 +537,27 @@ export const SwipeableHabitDeck: React.FC<SwipeableHabitDeckProps> = ({
             </View>
 
             <View style={styles.topIconActions}>
+              {onStartFocus &&
+                isToday &&
+                !frontLockedUntil &&
+                !frontItem.itemIsDone &&
+                !frontItem.log.skipped &&
+                (frontItem.habit.duration || 0) > 0 && (
+                  <Pressable
+                    onPress={() => onStartFocus(frontItem.habit, frontItem.slot)}
+                    accessibilityLabel={dict.focusTimerBtn}
+                    style={({ pressed }) => [
+                      styles.circleActionBtn,
+                      WEB_EASE_TRANSITION,
+                      {
+                        backgroundColor: theme.brandLight,
+                        opacity: pressed ? 0.72 : 1,
+                      },
+                    ]}
+                  >
+                    <Timer size={16} color={theme.brand} strokeWidth={2.2} />
+                  </Pressable>
+                )}
               <Pressable
                 onPress={() => onOpenDetail(frontItem.habit.id)}
                 accessibilityLabel={frontItem.habit.name}

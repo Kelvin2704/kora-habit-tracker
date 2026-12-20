@@ -60,6 +60,7 @@ import { NotificationsModal } from './src/components/NotificationsModal';
 import { AccountPromptModal } from './src/components/AccountPromptModal';
 import { CloudSyncChoiceModal } from './src/components/CloudSyncChoiceModal';
 import { CelebrationOverlay } from './src/components/CelebrationOverlay';
+import { FocusTarget, FocusTimerModal } from './src/components/FocusTimerModal';
 
 const KoraShell: React.FC = () => {
   const {
@@ -97,6 +98,7 @@ const KoraShell: React.FC = () => {
   const [cloneBlueprint, setCloneBlueprint] =
     useState<CommunityBlueprint | null>(null);
   const [quickAction, setQuickAction] = useState<{ habit: Habit; slot?: HabitSlot } | null>(null);
+  const [focusTarget, setFocusTarget] = useState<FocusTarget | null>(null);
   const [carePrompt, setCarePrompt] = useState<{
     mode: CareModalMode;
     habit: Habit;
@@ -104,7 +106,7 @@ const KoraShell: React.FC = () => {
   } | null>(null);
   const [notifOpen, setNotifOpen] = useState(false);
   const [undoFocused, setUndoFocused] = useState(false);
-  const showQuickUndo = quickCompletionName !== null && celebration?.kind !== 'streak';
+  const showQuickUndo = quickCompletionName !== null && celebration === null;
 
   const navLayoutsRef = useRef<Partial<Record<TabKey, { x: number; width: number }>>>({});
   const navPillX = useRef(new Animated.Value(0)).current;
@@ -527,6 +529,7 @@ const KoraShell: React.FC = () => {
                     setSelectedPodId(podId);
                     setTab('discover');
                   }}
+                  onStartFocus={(habit, slot) => setFocusTarget({ habit, slot })}
                 />
               ) : key === 'habits' ? (
                 <HabitsScreen
@@ -772,6 +775,7 @@ const KoraShell: React.FC = () => {
             setDetailHabitId(null);
             setCarePrompt({ mode: 'rest', habit, reopenDetailId: habit.id });
           }}
+          onStartFocus={(habit) => setFocusTarget({ habit })}
         />
 
         <DayDetailModal
@@ -800,6 +804,12 @@ const KoraShell: React.FC = () => {
           onEdit={openEditModal}
           onRequestDelete={(habit) => setCarePrompt({ mode: 'delete', habit })}
           onRequestRest={(habit) => setCarePrompt({ mode: 'rest', habit })}
+          onStartFocus={(habit, slot) => setFocusTarget({ habit, slot })}
+        />
+
+        <FocusTimerModal
+          target={focusTarget}
+          onClose={() => setFocusTarget(null)}
         />
 
         <HabitCareModal
@@ -839,9 +849,7 @@ const KoraShell: React.FC = () => {
               styles.toast,
               showQuickUndo && styles.undoToast,
               {
-                bottom:
-                  Math.max(insets.bottom, 16) +
-                  (showQuickUndo && celebration?.kind === 'habit' ? 174 : 86),
+                bottom: Math.max(insets.bottom, 16) + 86,
               },
             ]}
           >
