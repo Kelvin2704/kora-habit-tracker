@@ -31,6 +31,7 @@ import {
   BADGE_XS,
   BADGE_XS_TEXT,
   FONTS,
+  getBlurBackdropStyle,
   getGlassCardStyle,
   getOutlinedBrandStyle,
   getPastel,
@@ -134,6 +135,7 @@ export const DiscoverScreen: React.FC<DiscoverScreenProps> = ({
     useState<PodChallengeDays>(14);
   const [podIsOpenDraft, setPodIsOpenDraft] = useState(true);
   const [creatingPod, setCreatingPod] = useState(false);
+  const [createPodError, setCreatePodError] = useState<string | null>(null);
   const [openingPreviewId, setOpeningPreviewId] = useState<string | null>(null);
   const [joinPreview, setJoinPreview] = useState<{
     pod: MicroPod;
@@ -233,13 +235,18 @@ export const DiscoverScreen: React.FC<DiscoverScreenProps> = ({
     setPodDescDraft(defaultHabit?.note ?? '');
     setPodDurationDraft(14);
     setPodIsOpenDraft(true);
+    setCreatePodError(null);
     setCreateModalOpen(true);
   };
 
   const handleSubmitCreatePod = async () => {
     const habit =
       activeHabits.find((h) => h.id === selectedHabitId) ?? activeHabits[0];
-    if (!habit) return;
+    if (!habit) {
+      setCreatePodError(dict.podsNoHabitsHint);
+      return;
+    }
+    setCreatePodError(null);
     setCreatingPod(true);
     const res = await createPodForHabit({
       habit,
@@ -252,6 +259,10 @@ export const DiscoverScreen: React.FC<DiscoverScreenProps> = ({
     if (res.podId) {
       setCreateModalOpen(false);
       onOpenPodDetail(res.podId);
+    } else if (res.requiresAuth) {
+      setCreateModalOpen(false);
+    } else if (res.error) {
+      setCreatePodError(res.error);
     }
   };
 
@@ -1063,7 +1074,7 @@ export const DiscoverScreen: React.FC<DiscoverScreenProps> = ({
         onRequestClose={() => setCreateModalOpen(false)}
       >
         <Pressable
-          style={styles.modalBackdrop}
+          style={[styles.modalBackdrop, getBlurBackdropStyle(theme.isDark)]}
           onPress={() => setCreateModalOpen(false)}
         >
           <Pressable
@@ -1284,6 +1295,18 @@ export const DiscoverScreen: React.FC<DiscoverScreenProps> = ({
 
               {/* Sticky Footer Create Pod Action */}
               <View style={[styles.stickyFooter, { borderTopColor: theme.lineMuted }]}>
+                {Boolean(createPodError) && (
+                  <View
+                    style={[
+                      styles.createErrorBox,
+                      { backgroundColor: 'rgba(225, 29, 72, 0.10)' },
+                    ]}
+                  >
+                    <Text style={[styles.createErrorText, { color: theme.danger }]}>
+                      {createPodError}
+                    </Text>
+                  </View>
+                )}
                 <Pressable
                   disabled={creatingPod}
                   onPress={() => {
@@ -1327,7 +1350,7 @@ export const DiscoverScreen: React.FC<DiscoverScreenProps> = ({
         }}
       >
         <Pressable
-          style={styles.modalBackdrop}
+          style={[styles.modalBackdrop, getBlurBackdropStyle(theme.isDark)]}
           onPress={() => {
             if (!confirmingJoin) setJoinPreview(null);
           }}
@@ -2003,6 +2026,17 @@ const styles = StyleSheet.create({
     borderTopWidth: StyleSheet.hairlineWidth,
     paddingTop: 12,
     paddingBottom: 20,
+    gap: 10,
+  },
+  createErrorBox: {
+    borderRadius: RADII.input,
+    paddingHorizontal: 12,
+    paddingVertical: 9,
+  },
+  createErrorText: {
+    fontFamily: FONTS.semiBold,
+    fontSize: 12.5,
+    lineHeight: 17,
   },
   previewCancelBtn: {
     height: 46,

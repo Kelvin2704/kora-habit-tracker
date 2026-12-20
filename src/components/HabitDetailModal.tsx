@@ -4,7 +4,7 @@ import { Pencil, Timer, X } from 'lucide-react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Habit } from '../types/habit';
 import { useKora } from '../store/useKoraStore';
-import { FONTS, getGlassCardStyle, getOutlinedBrandStyle, getPastel, RADII } from '../theme/tokens';
+import { FONTS, getBlurBackdropStyle, getGlassCardStyle, getOutlinedBrandStyle, getPastel, RADII } from '../theme/tokens';
 import { getDict, getTimeOfDayLabel } from '../i18n/translations';
 import {
   addDays,
@@ -121,7 +121,7 @@ export const HabitDetailModal: React.FC<HabitDetailModalProps> = ({
 
   return (
     <Modal visible={!!habitId} transparent animationType="slide" onRequestClose={onClose}>
-      <Pressable style={styles.backdrop} onPress={onClose}>
+      <Pressable style={[styles.backdrop, getBlurBackdropStyle(theme.isDark)]} onPress={onClose}>
         <Pressable
           style={[
             styles.sheet,

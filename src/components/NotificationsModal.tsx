@@ -9,9 +9,10 @@ import {
 } from 'react-native';
 import { Award, Bell, CheckCheck, Sparkles, Trash2, X } from 'lucide-react-native';
 import { useKora } from '../store/useKoraStore';
-import { FONTS, WEB_EASE_TRANSITION } from '../theme/tokens';
+import { FONTS, getBlurBackdropStyle, getPastel, WEB_EASE_TRANSITION } from '../theme/tokens';
 import { getDict } from '../i18n/translations';
-import { NotificationKind } from '../types/habit';
+import { HabitIconName, NotificationKind, PastelId } from '../types/habit';
+import { HabitIcon } from './HabitIcon';
 import { MiniFlame } from './KoraLogo';
 
 interface NotificationsModalProps {
@@ -50,7 +51,28 @@ export const NotificationsModal: React.FC<NotificationsModalProps> = ({
   const lang = state.settings.language;
   const dict = getDict(lang);
 
-  const renderIcon = (kind: NotificationKind) => {
+  const resolveHabitVisual = (n: (typeof state.notifications)[number]): {
+    icon: HabitIconName;
+    color: PastelId;
+  } | null => {
+    if (n.habitIcon && n.habitColor) {
+      return { icon: n.habitIcon, color: n.habitColor };
+    }
+    if (n.habitId) {
+      const byId = state.habits.find((h) => h.id === n.habitId);
+      if (byId) return { icon: byId.icon, color: byId.color };
+    }
+    // Match saved historical notifications by habit name inside title/body
+    const haystack = `${n.title} ${n.body}`.toLowerCase();
+    const matched = state.habits.find((h) => {
+      const needle = h.name.trim().toLowerCase();
+      return needle.length >= 2 && haystack.includes(needle);
+    });
+    if (matched) return { icon: matched.icon, color: matched.color };
+    return null;
+  };
+
+  const renderFallbackIcon = (kind: NotificationKind) => {
     switch (kind) {
       case 'streak':
         return <MiniFlame size={17} color={theme.amber} />;
@@ -70,7 +92,7 @@ export const NotificationsModal: React.FC<NotificationsModalProps> = ({
       animationType="fade"
       onRequestClose={onClose}
     >
-      <Pressable style={styles.backdrop} onPress={onClose}>
+      <Pressable style={[styles.backdrop, getBlurBackdropStyle(theme.isDark)]} onPress={onClose}>
         <Pressable
           style={[styles.sheet, { backgroundColor: theme.card }]}
           onPress={(e) => e.stopPropagation()}
@@ -156,7 +178,12 @@ export const NotificationsModal: React.FC<NotificationsModalProps> = ({
                 </Text>
               </View>
             ) : (
-              state.notifications.map((n, index) => (
+              state.notifications.map((n, index) => {
+                const habitVisual = resolveHabitVisual(n);
+                const habitPastel = habitVisual
+                  ? getPastel(habitVisual.color, theme.isDark)
+                  : null;
+                return (
                 <Pressable
                   key={n.id}
                   onPress={() => markNotificationRead(n.id)}
@@ -183,14 +210,24 @@ export const NotificationsModal: React.FC<NotificationsModalProps> = ({
                     style={[
                       styles.itemIcon,
                       {
-                        backgroundColor:
-                          n.kind === 'streak'
-                            ? theme.amberSoft
-                            : theme.brandLight,
+                        backgroundColor: habitPastel
+                          ? habitPastel.bgStrong
+                          : n.kind === 'streak'
+                          ? theme.amberSoft
+                          : theme.brandLight,
                       },
                     ]}
                   >
-                    {renderIcon(n.kind)}
+                    {habitVisual && habitPastel ? (
+                      <HabitIcon
+                        name={habitVisual.icon}
+                        size={17}
+                        color={habitPastel.fg}
+                        strokeWidth={2.1}
+                      />
+                    ) : (
+                      renderFallbackIcon(n.kind)
+                    )}
                   </View>
                   <View style={{ flex: 1, gap: 2 }}>
                     <View style={styles.itemHead}>
@@ -220,7 +257,8 @@ export const NotificationsModal: React.FC<NotificationsModalProps> = ({
                     </Text>
                   </View>
                 </Pressable>
-              ))
+                );
+              })
             )}
           </ScrollView>
         </Pressable>

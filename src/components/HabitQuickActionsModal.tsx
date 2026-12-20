@@ -3,7 +3,7 @@ import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Minus, Moon, PauseCircle, Pencil, PlayCircle, Timer, Trash2 } from 'lucide-react-native';
 import { Habit } from '../types/habit';
 import { useKora } from '../store/useKoraStore';
-import { FONTS, RADII, WEB_EASE_TRANSITION } from '../theme/tokens';
+import { FONTS, getBlurBackdropStyle, RADII, WEB_EASE_TRANSITION } from '../theme/tokens';
 import { getDict } from '../i18n/translations';
 import { isTodayDate } from '../utils/dates';
 import { getHabitLockedUntil, getSlotValue, HabitSlot, isHabitLogComplete } from '../utils/schedule';
@@ -54,7 +54,7 @@ export const HabitQuickActionsModal: React.FC<HabitQuickActionsModalProps> = ({
 
   return (
     <Modal visible={!!habit} transparent animationType="fade" onRequestClose={onClose}>
-      <Pressable style={styles.backdrop} onPress={onClose}>
+      <Pressable style={[styles.backdrop, getBlurBackdropStyle(theme.isDark)]} onPress={onClose}>
         <Pressable
           style={[styles.sheet, { backgroundColor: theme.card }]}
           onPress={(e) => e.stopPropagation()}

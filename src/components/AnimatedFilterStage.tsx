@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useLayoutEffect, useRef, useState } from 'react';
 import { Animated, Easing, StyleSheet, View } from 'react-native';
 
 interface AnimatedFilterStageProps {
@@ -9,87 +9,84 @@ interface AnimatedFilterStageProps {
 }
 
 /**
- * Dual-layer filter transition: outgoing filtered content dims/recedes underneath
- * while the incoming filtered content glides smoothly on top.
+ * Calm upward fade-in transition for sub-tab filters and view toggles
+ * (distinct from horizontal slide-in used for top folder tabs).
  */
 export const AnimatedFilterStage: React.FC<AnimatedFilterStageProps> = ({
   filterKey,
-  orderIndex = 0,
   backgroundColor = 'transparent',
   children,
 }) => {
   const prevKeyRef = useRef(filterKey);
-  const prevIndexRef = useRef(orderIndex);
   const prevChildrenRef = useRef<React.ReactNode>(children);
+  const animRef = useRef<Animated.CompositeAnimation | null>(null);
+  const seqRef = useRef(0);
 
   const [leavingNode, setLeavingNode] = useState<React.ReactNode | null>(null);
-  const slideX = useRef(new Animated.Value(0)).current;
   const enterOpacity = useRef(new Animated.Value(1)).current;
+  const enterY = useRef(new Animated.Value(0)).current;
   const leaveOpacity = useRef(new Animated.Value(0)).current;
-  const leaveScale = useRef(new Animated.Value(1)).current;
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (prevKeyRef.current === filterKey) {
       prevChildrenRef.current = children;
       return;
     }
 
-    const dir = orderIndex >= prevIndexRef.current ? 1 : -1;
     const outgoing = prevChildrenRef.current;
     prevKeyRef.current = filterKey;
-    prevIndexRef.current = orderIndex;
     prevChildrenRef.current = children;
+    const seq = ++seqRef.current;
 
+    animRef.current?.stop();
     setLeavingNode(outgoing);
-    slideX.setValue(-dir * 32);
-    enterOpacity.setValue(0.25);
-    leaveOpacity.setValue(0.85);
-    leaveScale.setValue(1);
+    enterOpacity.setValue(0);
+    enterY.setValue(18);
+    leaveOpacity.setValue(0.84);
 
-    Animated.parallel([
-      Animated.timing(slideX, {
-        toValue: 0,
-        duration: 380,
-        easing: Easing.inOut(Easing.cubic),
-        useNativeDriver: true,
-      }),
-      Animated.timing(enterOpacity, {
-        toValue: 1,
-        duration: 350,
-        easing: Easing.inOut(Easing.cubic),
-        useNativeDriver: true,
-      }),
+    const anim = Animated.parallel([
+      Animated.sequence([
+        Animated.delay(35),
+        Animated.parallel([
+          Animated.timing(enterOpacity, {
+            toValue: 1,
+            duration: 360,
+            easing: Easing.out(Easing.cubic),
+            useNativeDriver: true,
+          }),
+          Animated.timing(enterY, {
+            toValue: 0,
+            duration: 380,
+            easing: Easing.out(Easing.cubic),
+            useNativeDriver: true,
+          }),
+        ]),
+      ]),
       Animated.timing(leaveOpacity, {
         toValue: 0,
-        duration: 320,
-        easing: Easing.inOut(Easing.cubic),
+        duration: 240,
+        easing: Easing.out(Easing.cubic),
         useNativeDriver: true,
       }),
-      Animated.timing(leaveScale, {
-        toValue: 0.97,
-        duration: 360,
-        easing: Easing.inOut(Easing.cubic),
-        useNativeDriver: true,
-      }),
-    ]).start(({ finished }) => {
-      if (finished) {
+    ]);
+
+    animRef.current = anim;
+    anim.start(({ finished }) => {
+      if (finished && seqRef.current === seq) {
         setLeavingNode(null);
       }
     });
-  }, [filterKey, orderIndex, children, slideX, enterOpacity, leaveOpacity, leaveScale]);
+  }, [filterKey, children, enterOpacity, enterY, leaveOpacity]);
 
   return (
-    <View style={styles.stage}>
+    <View style={[styles.stage, leavingNode !== null && styles.stageClipping]}>
       {leavingNode !== null && (
         <Animated.View
           pointerEvents="none"
           style={[
             StyleSheet.absoluteFill,
             styles.underlay,
-            {
-              opacity: leaveOpacity,
-              transform: [{ scale: leaveScale }],
-            },
+            { opacity: leaveOpacity },
           ]}
         >
           {leavingNode}
@@ -101,7 +98,7 @@ export const AnimatedFilterStage: React.FC<AnimatedFilterStageProps> = ({
           {
             backgroundColor,
             opacity: enterOpacity,
-            transform: [{ translateX: slideX }],
+            transform: [{ translateY: enterY }],
           },
         ]}
       >
@@ -114,6 +111,8 @@ export const AnimatedFilterStage: React.FC<AnimatedFilterStageProps> = ({
 const styles = StyleSheet.create({
   stage: {
     position: 'relative',
+  },
+  stageClipping: {
     overflow: 'hidden',
   },
   underlay: {

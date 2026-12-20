@@ -59,6 +59,7 @@ import {
   UpcomingReminder,
 } from '../utils/schedule';
 import { buildHabitsCalendarIcs } from '../utils/calendarExport';
+import { computeKoraMilestones } from '../utils/milestones';
 import { supabase } from '../lib/supabase';
 import {
   CloudSyncMode,
@@ -144,6 +145,7 @@ interface KoraContextValue {
   isHabitCompleted: (habit: Habit, log: HabitLog) => boolean;
   getDayStats: (dateKey: string) => DayStats;
   getOverallStreak: () => number;
+  getBestOverallStreak: () => number;
   getHabitStreak: (habit: Habit) => number;
   getHabitBestStreak: (habit: Habit) => number;
   getHabit30DayRate: (habit: Habit) => number;
@@ -194,7 +196,7 @@ interface KoraContextValue {
     description: string;
     challengeDays: PodChallengeDays;
     isOpen: boolean;
-  }) => Promise<{ podId?: string; inviteCode?: string }>;
+  }) => Promise<{ podId?: string; inviteCode?: string; error?: string; requiresAuth?: boolean }>;
   previewPodForJoin: (podIdOrCode: string) => Promise<{
     pod?: MicroPod;
     willAutoAddHabit: boolean;
@@ -291,6 +293,96 @@ function computeOverallStreak(state: AppState): number {
   return streak;
 }
 
+function computeBestOverallStreak(state: AppState): number {
+  const today = getToday();
+  const earliestCreated = state.habits
+    .filter((h) => !h.archived)
+    .reduce((min, h) => {
+      const k = getHabitCreatedKey(h, state.profile.createdAt);
+      return k < min ? k : min;
+    }, state.profile.createdAt || getTodayKey());
+  let best = 0;
+  let cur = 0;
+  for (let i = 59; i >= 0; i--) {
+    const key = toDateKey(addDays(today, -i));
+    if (key < earliestCreated) continue;
+    const stats = computeDayStats(state, key);
+    if (stats.total === 0) continue;
+    if (stats.pct >= 60 && stats.completed > 0) {
+      cur++;
+      if (cur > best) best = cur;
+    } else {
+      cur = 0;
+    }
+  }
+  return Math.max(best, computeOverallStreak(state));
+}
+
+function computeHabitBestStreakForState(state: AppState, habit: Habit): number {
+  const today = getToday();
+  const createdKey = getHabitCreatedKey(habit, state.profile.createdAt);
+  let best = 0;
+  let cur = 0;
+  for (let i = 29; i >= 0; i--) {
+    const d = addDays(today, -i);
+    const key = toDateKey(d);
+    if (key < createdKey) continue;
+    if (!habit.days.includes(d.getDay())) continue;
+    const log = state.logs[key]?.[habit.id] ?? { value: 0, skipped: false };
+    if (isHabitLogComplete(habit, log) || log.skipped) {
+      cur++;
+      if (cur > best) best = cur;
+    } else {
+      cur = 0;
+    }
+  }
+  return Math.max(best, computeHabitStreak(state, habit));
+}
+
+function applyMilestoneUnlocks(
+  targetState: AppState,
+  podCount: number,
+  silent: boolean
+): { state: AppState; unlockedIds: string[] } {
+  const dict = getDict(targetState.settings.language);
+  const overallStreak = computeOverallStreak(targetState);
+  const list = computeKoraMilestones({
+    habits: targetState.habits,
+    logs: targetState.logs,
+    overallStreak,
+    podCount,
+    getDayStats: (key) => computeDayStats(targetState, key),
+    getHabitBestStreak: (habit) => computeHabitBestStreakForState(targetState, habit),
+    dict,
+    unlockedMilestones: targetState.unlockedMilestones,
+  });
+
+  const existing = targetState.unlockedMilestones ?? {};
+  const newlyUnlocked = list.filter((m) => m.unlocked && !existing[m.id]);
+  if (newlyUnlocked.length === 0) {
+    if (targetState.unlockedMilestones === undefined && silent) {
+      return {
+        state: { ...targetState, unlockedMilestones: {} },
+        unlockedIds: [],
+      };
+    }
+    return { state: targetState, unlockedIds: [] };
+  }
+
+  const stamp = silent
+    ? targetState.profile.createdAt || getTodayKey()
+    : new Date().toISOString();
+  const nextMap = { ...existing };
+  newlyUnlocked.forEach((m) => {
+    nextMap[m.id] = stamp;
+  });
+
+  return {
+    state: { ...targetState, unlockedMilestones: nextMap },
+    unlockedIds: silent ? [] : newlyUnlocked.map((m) => m.id),
+  };
+}
+
 function computeHabitStreak(state: AppState, habit: Habit): number {
   const today = getToday();
   const todayKey = toDateKey(today);
@@ -314,7 +406,8 @@ function computeHabitStreak(state: AppState, habit: Habit): number {
 function makeNotif(
   kind: NotificationKind,
   title: string,
-  body: string
+  body: string,
+  habitMeta?: Pick<Habit, 'id' | 'icon' | 'color'>
 ): AppNotification {
   return {
     id: `n_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
@@ -323,6 +416,13 @@ function makeNotif(
     body,
     createdAt: new Date().toISOString(),
     read: false,
+    ...(habitMeta
+      ? {
+          habitId: habitMeta.id,
+          habitIcon: habitMeta.icon,
+          habitColor: habitMeta.color,
+        }
+      : {}),
   };
 }
 
@@ -404,7 +504,9 @@ export const KoraProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [selectedDateKey, setSelectedDateKey] = useState<string>(() => getTodayKey());
   const [nowTime, setNowTime] = useState(getNowTimeStr);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
-  const [celebration, setCelebration] = useState<CelebrationEvent | null>(null);
+  const [celebrationQueue, setCelebrationQueue] = useState<CelebrationEvent[]>([]);
+  const celebration = celebrationQueue[0] ?? null;
+  const milestoneSeededRef = useRef(false);
   const [accountPromptTrigger, setAccountPromptTrigger] =
     useState<AccountPromptTrigger | null>(null);
   const [cloudUser, setCloudUser] = useState<{
@@ -482,9 +584,42 @@ export const KoraProvider: React.FC<{ children: React.ReactNode }> = ({ children
     return () => clearTimeout(timer);
   }, [toastMessage]);
 
-  const dismissCelebration = useCallback(() => {
-    setCelebration(null);
+  const enqueueCelebration = useCallback((...events: CelebrationEvent[]) => {
+    if (events.length === 0) return;
+    setCelebrationQueue((prev) => [...prev, ...events]);
   }, []);
+
+  const dismissCelebration = useCallback(() => {
+    setCelebrationQueue((prev) => prev.slice(1));
+  }, []);
+
+  useEffect(() => {
+    if (!hydrated) return;
+    if (!milestoneSeededRef.current) {
+      milestoneSeededRef.current = true;
+      if (state.unlockedMilestones === undefined) {
+        const seeded = applyMilestoneUnlocks(state, myPods.length, true);
+        if (seeded.state !== state) {
+          persist(seeded.state);
+        }
+        return;
+      }
+    }
+    const { state: nextState, unlockedIds } = applyMilestoneUnlocks(
+      state,
+      myPods.length,
+      false
+    );
+    if (unlockedIds.length > 0) {
+      persist(nextState);
+      enqueueCelebration(
+        ...unlockedIds.map((badgeId) => ({
+          kind: 'badge' as const,
+          badgeId,
+        }))
+      );
+    }
+  }, [hydrated, state, myPods.length, persist, enqueueCelebration]);
 
   const isStreakCelebration = celebration?.kind === 'streak';
   useEffect(() => {
@@ -507,7 +642,7 @@ export const KoraProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const requestAccountPrompt = useCallback(
     (trigger: AccountPromptTrigger, force = false) => {
       const cur = stateRef.current;
-      if (cur.guestAccount?.isSignedIn) return;
+      if (cur.guestAccount?.isSignedIn && !(force && !cloudUser?.id)) return;
       if (!force) {
         if (isPromptInCooldown(cur.guestAccount)) return;
         if (cur.guestAccount?.seenTriggers?.includes(trigger)) return;
@@ -526,8 +661,43 @@ export const KoraProvider: React.FC<{ children: React.ReactNode }> = ({ children
       }
       setAccountPromptTrigger(trigger);
     },
-    [isPromptInCooldown, persist]
+    [cloudUser?.id, isPromptInCooldown, persist]
   );
+
+  const ensureActiveCloudUserId = useCallback(async (): Promise<string | null> => {
+    if (cloudUser?.id) return cloudUser.id;
+    if (supabase) {
+      const { data } = await supabase.auth.getSession();
+      const sessionUser = data.session?.user;
+      if (sessionUser?.id) {
+        const displayName =
+          sessionUser.user_metadata?.full_name || sessionUser.user_metadata?.name;
+        const avatarUrl =
+          sessionUser.user_metadata?.avatar_url || sessionUser.user_metadata?.picture;
+        setCloudUser({
+          id: sessionUser.id,
+          email: sessionUser.email,
+          displayName,
+          avatarUrl,
+        });
+        return sessionUser.id;
+      }
+    }
+    const cur = stateRef.current;
+    const dict = getDict(cur.settings.language);
+    if (cur.guestAccount?.isSignedIn) {
+      persist({
+        ...cur,
+        guestAccount: {
+          ...cur.guestAccount,
+          isSignedIn: false,
+        },
+      });
+      showToast(dict.toastSessionExpired);
+    }
+    setAccountPromptTrigger('community');
+    return null;
+  }, [cloudUser?.id, persist, showToast]);
 
   const dismissAccountPrompt = useCallback(
     (cooldownDays = 4) => {
@@ -610,32 +780,18 @@ export const KoraProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const getOverallStreak = useCallback(() => computeOverallStreak(state), [state]);
 
+  const getBestOverallStreak = useCallback(
+    () => computeBestOverallStreak(state),
+    [state]
+  );
+
   const getHabitStreak = useCallback(
     (habit: Habit) => computeHabitStreak(state, habit),
     [state]
   );
 
   const getHabitBestStreak = useCallback(
-    (habit: Habit) => {
-      const today = getToday();
-      const createdKey = getHabitCreatedKey(habit, state.profile.createdAt);
-      let best = 0;
-      let cur = 0;
-      for (let i = 29; i >= 0; i--) {
-        const d = addDays(today, -i);
-        const key = toDateKey(d);
-        if (key < createdKey) continue;
-        if (!habit.days.includes(d.getDay())) continue;
-        const log = state.logs[key]?.[habit.id] ?? { value: 0, skipped: false };
-        if (isHabitLogComplete(habit, log) || log.skipped) {
-          cur++;
-          if (cur > best) best = cur;
-        } else {
-          cur = 0;
-        }
-      }
-      return Math.max(best, computeHabitStreak(state, habit));
-    },
+    (habit: Habit) => computeHabitBestStreakForState(state, habit),
     [state]
   );
 
@@ -682,7 +838,7 @@ export const KoraProvider: React.FC<{ children: React.ReactNode }> = ({ children
       if (reachedFullDay || extendedStreak) {
         triggerHaptic('success');
         const streakVal = Math.max(1, newStreak);
-        setCelebration({
+        enqueueCelebration({
           kind: 'streak',
           streakCount: streakVal,
           isFullDay: reachedFullDay,
@@ -697,7 +853,8 @@ export const KoraProvider: React.FC<{ children: React.ReactNode }> = ({ children
           : makeNotif(
               'streak',
               dict.notifStreakTitle(streakVal, userName),
-              dict.notifStreakBody(habit.name, userName)
+              dict.notifStreakBody(habit.name, userName),
+              habit
             );
         updatedState = {
           ...nextState,
@@ -705,7 +862,7 @@ export const KoraProvider: React.FC<{ children: React.ReactNode }> = ({ children
         };
       } else {
         triggerHaptic('heavy');
-        setCelebration({
+        enqueueCelebration({
           kind: 'habit',
           habit,
           habitStreak: computeHabitStreak(nextState, habit),
@@ -714,7 +871,7 @@ export const KoraProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
       return updatedState;
     },
-    [selectedDateKey, triggerHaptic]
+    [selectedDateKey, triggerHaptic, enqueueCelebration]
   );
 
   const toggleCheckin = useCallback(
@@ -810,8 +967,8 @@ export const KoraProvider: React.FC<{ children: React.ReactNode }> = ({ children
         : state.notifications,
     });
     setQuickCompletion(null);
-    setCelebration((event) =>
-      event?.kind === 'habit' && event.habit?.id === habitId ? null : event
+    setCelebrationQueue((prev) =>
+      prev.filter((event) => !(event.kind === 'habit' && event.habit?.id === habitId))
     );
     triggerHaptic('light');
   }, [quickCompletion, quickCompletionHabit, state, persist, triggerHaptic]);
@@ -905,6 +1062,12 @@ export const KoraProvider: React.FC<{ children: React.ReactNode }> = ({ children
         ...state,
         logs: nextLogs,
       };
+      const activeSlot = slots.find((slot) => slot.time === time);
+      const prevSlotVal = activeSlot ? getSlotValue(current, activeSlot) : 0;
+      const nextSlotVal = activeSlot ? getSlotValue(updated, activeSlot) : 0;
+      const slotCompletedNow = Boolean(
+        activeSlot && prevSlotVal < activeSlot.target && nextSlotVal >= activeSlot.target
+      );
       const goal = updated.slotGoal ?? habit.target;
       if (current.value < goal && isHabitLogComplete(habit, updated)) {
         nextState = maybeCelebrateAndNotify(
@@ -913,6 +1076,14 @@ export const KoraProvider: React.FC<{ children: React.ReactNode }> = ({ children
           computeOverallStreak(state),
           computeDayStats(state, selectedDateKey).pct
         );
+      } else if (slotCompletedNow) {
+        triggerHaptic('heavy');
+        enqueueCelebration({
+          kind: 'habit',
+          habit,
+          slotTime: time,
+          habitStreak: computeHabitStreak(nextState, habit),
+        });
       } else {
         triggerHaptic('light');
       }
@@ -926,7 +1097,7 @@ export const KoraProvider: React.FC<{ children: React.ReactNode }> = ({ children
         );
       }
     },
-    [selectedDateKey, state, cloudUser?.id, persist, maybeCelebrateAndNotify, triggerHaptic, showToast]
+    [selectedDateKey, state, cloudUser?.id, persist, maybeCelebrateAndNotify, enqueueCelebration, triggerHaptic, showToast]
   );
 
   const toggleSkipHabit = useCallback(
@@ -1373,7 +1544,7 @@ export const KoraProvider: React.FC<{ children: React.ReactNode }> = ({ children
       ? dict.notifTestBody(slotLabel, detail, userName)
       : dict.notifTestEmptyBody(state.settings.reminderTime, userName);
 
-    const notif = makeNotif('reminder', title, body);
+    const notif = makeNotif('reminder', title, body, targetHabit);
     persist({
       ...state,
       notifications: [notif, ...state.notifications].slice(0, 30),
@@ -1439,7 +1610,7 @@ export const KoraProvider: React.FC<{ children: React.ReactNode }> = ({ children
           if (slot === nowStr) {
             const title = dict.notifDueTitle(h.name, cur.profile.name);
             const body = dict.notifDueBody(slot, detail, cur.profile.name);
-            dueNotifs.push(makeNotif('reminder', title, body));
+            dueNotifs.push(makeNotif('reminder', title, body, h));
             sendSystemNotification(title, body);
             if (!dueToastMsg) {
               dueToastMsg = dict.toastDueReminder(h.name, slot, cur.profile.name);
@@ -1447,7 +1618,7 @@ export const KoraProvider: React.FC<{ children: React.ReactNode }> = ({ children
           } else {
             const title = dict.notifMissedTitle(h.name, cur.profile.name);
             const body = dict.notifMissedBody(slot, detail, cur.profile.name);
-            dueNotifs.push(makeNotif('reminder', title, body));
+            dueNotifs.push(makeNotif('reminder', title, body, h));
             missedItems.push({ name: h.name, slot });
           }
         });
@@ -1690,6 +1861,20 @@ export const KoraProvider: React.FC<{ children: React.ReactNode }> = ({ children
       if (!user) {
         lastSyncedUserIdRef.current = null;
         setCloudUser(null);
+        const pendingOAuthRedirect =
+          Platform.OS === 'web' &&
+          typeof window !== 'undefined' &&
+          (window.location.hash.includes('access_token') ||
+            window.location.search.includes('code='));
+        if (!pendingOAuthRedirect && stateRef.current.guestAccount?.isSignedIn) {
+          persist({
+            ...stateRef.current,
+            guestAccount: {
+              ...stateRef.current.guestAccount,
+              isSignedIn: false,
+            },
+          });
+        }
         return;
       }
       const displayName =
@@ -1812,7 +1997,12 @@ export const KoraProvider: React.FC<{ children: React.ReactNode }> = ({ children
                 makeNotif(
                   c.emoji === '👋' ? 'reminder' : 'milestone',
                   title,
-                  dict.podsCheerNotifBody(c.emoji, curState.profile.name)
+                  dict.podsCheerNotifBody(c.emoji, curState.profile.name),
+                  {
+                    id: pod.id,
+                    icon: pod.habitIcon,
+                    color: pod.habitColor,
+                  }
                 )
               );
             }
@@ -1884,17 +2074,17 @@ export const KoraProvider: React.FC<{ children: React.ReactNode }> = ({ children
       description: string;
       challengeDays: PodChallengeDays;
       isOpen: boolean;
-    }): Promise<{ podId?: string; inviteCode?: string }> => {
+    }): Promise<{ podId?: string; inviteCode?: string; error?: string; requiresAuth?: boolean }> => {
       const dict = getDict(stateRef.current.settings.language);
-      if (!cloudUser?.id) {
-        requestAccountPrompt('community', true);
-        return {};
+      const activeUserId = await ensureActiveCloudUserId();
+      if (!activeUserId) {
+        return { error: dict.toastSessionExpired, requiresAuth: true };
       }
       const todayKey = getTodayKey();
       const telemetry = buildHabitPodTelemetry(stateRef.current, habit, todayKey);
 
       const res = await createMicroPodOnCloud({
-        userId: cloudUser.id,
+        userId: activeUserId,
         displayName: stateRef.current.profile.name,
         avatarUrl: stateRef.current.profile.avatarUrl,
         title,
@@ -1910,8 +2100,9 @@ export const KoraProvider: React.FC<{ children: React.ReactNode }> = ({ children
       });
 
       if (res.error || !res.inviteCode) {
-        showToast(res.error || 'Could not create pod');
-        return {};
+        const msg = res.error || 'Could not create pod';
+        showToast(msg);
+        return { error: msg };
       }
 
       triggerHaptic('success');
@@ -1919,7 +2110,7 @@ export const KoraProvider: React.FC<{ children: React.ReactNode }> = ({ children
       await refreshPods();
       return { podId: res.podId, inviteCode: res.inviteCode };
     },
-    [cloudUser?.id, refreshPods, requestAccountPrompt, showToast, triggerHaptic]
+    [ensureActiveCloudUserId, refreshPods, showToast, triggerHaptic]
   );
 
   const previewPodForJoin = useCallback(
@@ -1927,8 +2118,8 @@ export const KoraProvider: React.FC<{ children: React.ReactNode }> = ({ children
       podIdOrCode: string
     ): Promise<{ pod?: MicroPod; willAutoAddHabit: boolean; alreadyMember: boolean }> => {
       const dict = getDict(stateRef.current.settings.language);
-      if (!cloudUser?.id) {
-        requestAccountPrompt('community', true);
+      const activeUserId = await ensureActiveCloudUserId();
+      if (!activeUserId) {
         return { willAutoAddHabit: false, alreadyMember: false };
       }
 
@@ -1949,14 +2140,14 @@ export const KoraProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
       return { pod, willAutoAddHabit: !hasMatchingHabit, alreadyMember };
     },
-    [cloudUser?.id, myPods, requestAccountPrompt, showToast]
+    [ensureActiveCloudUserId, myPods, showToast]
   );
 
   const joinPod = useCallback(
     async (podIdOrCode: string): Promise<{ ok: boolean; podId?: string }> => {
       const dict = getDict(stateRef.current.settings.language);
-      if (!cloudUser?.id) {
-        requestAccountPrompt('community', true);
+      const activeUserId = await ensureActiveCloudUserId();
+      if (!activeUserId) {
         return { ok: false };
       }
 
@@ -2009,7 +2200,7 @@ export const KoraProvider: React.FC<{ children: React.ReactNode }> = ({ children
       );
 
       const res = await joinMicroPodOnCloud({
-        userId: cloudUser.id,
+        userId: activeUserId,
         displayName: curState.profile.name,
         avatarUrl: curState.profile.avatarUrl,
         podId: targetPod.id,
@@ -2041,7 +2232,7 @@ export const KoraProvider: React.FC<{ children: React.ReactNode }> = ({ children
           habits: [...curState.habits, linkedHabit],
           firedReminderKeys,
         });
-        await pushHabitToCloud(cloudUser.id, linkedHabit);
+        await pushHabitToCloud(activeUserId, linkedHabit);
       }
 
       triggerHaptic('success');
@@ -2053,7 +2244,7 @@ export const KoraProvider: React.FC<{ children: React.ReactNode }> = ({ children
       await refreshPods();
       return { ok: true, podId: targetPod.id };
     },
-    [cloudUser?.id, persist, refreshPods, requestAccountPrompt, showToast, triggerHaptic]
+    [ensureActiveCloudUserId, persist, refreshPods, showToast, triggerHaptic]
   );
 
   const leavePod = useCallback(
@@ -2281,15 +2472,21 @@ export const KoraProvider: React.FC<{ children: React.ReactNode }> = ({ children
   );
 
   const syncNowWithCloud = useCallback(async () => {
-    if (!cloudUser?.id) return;
+    const activeUserId = await ensureActiveCloudUserId();
+    if (!activeUserId) return;
+    const session = supabase ? (await supabase.auth.getSession()).data.session : null;
     await runCloudSyncForSession(
-      cloudUser.id,
-      cloudUser.email,
-      cloudUser.displayName,
-      cloudUser.avatarUrl,
+      activeUserId,
+      cloudUser?.email ?? session?.user?.email,
+      cloudUser?.displayName ??
+        session?.user?.user_metadata?.full_name ??
+        session?.user?.user_metadata?.name,
+      cloudUser?.avatarUrl ??
+        session?.user?.user_metadata?.avatar_url ??
+        session?.user?.user_metadata?.picture,
       true
     );
-  }, [cloudUser, runCloudSyncForSession]);
+  }, [cloudUser, ensureActiveCloudUserId, runCloudSyncForSession]);
 
   const signInGoogle = useCallback(async () => {
     return await signInWithGoogleOAuth();
@@ -2430,6 +2627,7 @@ export const KoraProvider: React.FC<{ children: React.ReactNode }> = ({ children
       isHabitCompleted,
       getDayStats,
       getOverallStreak,
+      getBestOverallStreak,
       getHabitStreak,
       getHabitBestStreak,
       getHabit30DayRate,
@@ -2518,6 +2716,7 @@ export const KoraProvider: React.FC<{ children: React.ReactNode }> = ({ children
       isHabitCompleted,
       getDayStats,
       getOverallStreak,
+      getBestOverallStreak,
       getHabitStreak,
       getHabitBestStreak,
       getHabit30DayRate,

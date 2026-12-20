@@ -3,7 +3,7 @@ import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-nati
 import { X } from 'lucide-react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useKora } from '../store/useKoraStore';
-import { FONTS, RADII } from '../theme/tokens';
+import { FONTS, getBlurBackdropStyle, RADII } from '../theme/tokens';
 import { getDict, getTimeOfDayLabel } from '../i18n/translations';
 import { formatLongDate, getTodayKey, parseDateKey } from '../utils/dates';
 
@@ -38,7 +38,7 @@ export const DayDetailModal: React.FC<DayDetailModalProps> = ({
 
   return (
     <Modal visible={!!dateKey} transparent animationType="slide" onRequestClose={onClose}>
-      <Pressable style={styles.backdrop} onPress={onClose}>
+      <Pressable style={[styles.backdrop, getBlurBackdropStyle(theme.isDark)]} onPress={onClose}>
         <Pressable
           style={[styles.sheet, { backgroundColor: theme.card }]}
           onPress={(e) => e.stopPropagation()}

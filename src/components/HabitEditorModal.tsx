@@ -15,6 +15,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { useKora } from '../store/useKoraStore';
 import {
   FONTS,
+  getBlurBackdropStyle,
   getOutlinedBrandStyle,
   getPastel,
   isCustomHexColor,
@@ -311,7 +312,7 @@ export const HabitEditorModal: React.FC<HabitEditorModalProps> = ({
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
       <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-        style={styles.backdrop}
+        style={[styles.backdrop, getBlurBackdropStyle(theme.isDark)]}
       >
         <Pressable style={StyleSheet.absoluteFill} onPress={onClose} />
         <View style={[styles.sheet, { backgroundColor: theme.card }]}>

@@ -28,6 +28,7 @@ import {
   BADGE_XS,
   BADGE_XS_TEXT,
   FONTS,
+  getBlurBackdropStyle,
   getDarkRimStyle,
   getGlassCardStyle,
   getOutlinedBrandStyle,
@@ -44,12 +45,15 @@ import {
   resizeImageFileToAvatarDataUrl,
   SAMPLE_AVATAR_PRESETS,
 } from '../components/KoraArtwork';
-import { MilestoneShieldGraphic } from '../components/CelebrationGraphics';
+import { HexBadgeGraphic } from '../components/CelebrationGraphics';
+import { MilestoneSheetModal } from '../components/MilestoneSheetModal';
 import { computeKoraMilestones, KoraMilestone } from '../utils/milestones';
 
 interface AccountScreenProps {
   onOpenSettings: () => void;
   onOpenInsights: () => void;
+  onOpenStreakDetail?: () => void;
+  onOpenMilestones?: () => void;
   onOpenAuth: () => void;
   onOpenPodDetail: (podId: string) => void;
   onOpenDiscoverPods: () => void;
@@ -61,6 +65,8 @@ const RHYTHM_BAR_COUNT = 16;
 export const AccountScreen: React.FC<AccountScreenProps> = ({
   onOpenSettings,
   onOpenInsights,
+  onOpenStreakDetail,
+  onOpenMilestones,
   onOpenAuth,
   onOpenPodDetail,
   onOpenDiscoverPods,
@@ -145,8 +151,18 @@ export const AccountScreen: React.FC<AccountScreenProps> = ({
         getDayStats,
         getHabitBestStreak,
         dict,
+        unlockedMilestones: state.unlockedMilestones,
       }),
-    [state.habits, state.logs, streak, myPods.length, getDayStats, getHabitBestStreak, dict]
+    [
+      state.habits,
+      state.logs,
+      state.unlockedMilestones,
+      streak,
+      myPods.length,
+      getDayStats,
+      getHabitBestStreak,
+      dict,
+    ]
   );
 
   const unlockedMilestonesCount = useMemo(
@@ -325,44 +341,60 @@ export const AccountScreen: React.FC<AccountScreenProps> = ({
           </View>
         </View>
 
-        {/* 3-Column Stat Footer (tap to open Insights) */}
-        <Pressable
-          onPress={onOpenInsights}
-          style={({ pressed }) => [
+        {/* 3-Column Stat Footer (tap Streak for Streak Detail, Habits/Rate for Insights) */}
+        <View
+          style={[
             styles.statsFooter,
-            WEB_EASE_TRANSITION,
-            Platform.OS === 'web' && ({ outlineStyle: 'none' } as object),
-            {
-              borderTopColor: theme.surfaceSubtle,
-              opacity: pressed ? 0.78 : 1,
-            },
+            { borderTopColor: theme.surfaceSubtle },
           ]}
         >
-          <View style={styles.statCell}>
+          <Pressable
+            onPress={onOpenInsights}
+            style={({ pressed }) => [
+              styles.statCell,
+              WEB_EASE_TRANSITION,
+              { opacity: pressed ? 0.72 : 1 },
+            ]}
+          >
             <Text style={[styles.statVal, { color: theme.textPrimary }]}>
               {activeHabits.length}
             </Text>
             <Text style={[styles.statLbl, { color: theme.textSecondary }]}>
               {dict.accountStatsHabits}
             </Text>
-          </View>
-          <View style={[styles.statCell, styles.statCellMid, { borderColor: theme.surfaceSubtle }]}>
+          </Pressable>
+          <Pressable
+            onPress={onOpenStreakDetail ?? onOpenInsights}
+            style={({ pressed }) => [
+              styles.statCell,
+              styles.statCellMid,
+              WEB_EASE_TRANSITION,
+              { borderColor: theme.surfaceSubtle, opacity: pressed ? 0.72 : 1 },
+            ]}
+          >
             <Text style={[styles.statVal, { color: theme.amber }]}>
               {streak}
             </Text>
             <Text style={[styles.statLbl, { color: theme.textSecondary }]}>
               {dict.accountStatsStreak}
             </Text>
-          </View>
-          <View style={styles.statCell}>
+          </Pressable>
+          <Pressable
+            onPress={onOpenInsights}
+            style={({ pressed }) => [
+              styles.statCell,
+              WEB_EASE_TRANSITION,
+              { opacity: pressed ? 0.72 : 1 },
+            ]}
+          >
             <Text style={[styles.statVal, { color: theme.brand }]}>
               {avg30DayRate}%
             </Text>
             <Text style={[styles.statLbl, { color: theme.textSecondary }]}>
               {dict.accountStatsRate}
             </Text>
-          </View>
-        </Pressable>
+          </Pressable>
+        </View>
       </View>
 
       {/* Milestones Showcase Card */}
@@ -402,6 +434,29 @@ export const AccountScreen: React.FC<AccountScreenProps> = ({
               </Text>
             </View>
           </View>
+          {onOpenMilestones && (
+            <Pressable
+              onPress={onOpenMilestones}
+              accessibilityLabel={dict.milestonesSeeAllBtn}
+              style={({ pressed }) => [
+                BADGE_XS,
+                WEB_EASE_TRANSITION,
+                Platform.OS === 'web' && ({ outlineStyle: 'none' } as object),
+                getOutlinedBrandStyle(theme),
+                {
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  gap: 2,
+                  opacity: pressed ? 0.78 : 1,
+                },
+              ]}
+            >
+              <Text style={[BADGE_XS_TEXT, { color: theme.brand }]}>
+                {dict.milestonesSeeAllBtn}
+              </Text>
+              <ChevronRight size={12} color={theme.brand} strokeWidth={2.4} />
+            </Pressable>
+          )}
         </View>
 
         <ScrollView
@@ -409,7 +464,9 @@ export const AccountScreen: React.FC<AccountScreenProps> = ({
           showsHorizontalScrollIndicator={false}
           contentContainerStyle={styles.milestonesStrip}
         >
-          {milestones.map((m) => (
+          {[...milestones]
+            .sort((a, b) => Number(b.unlocked) - Number(a.unlocked))
+            .map((m) => (
             <Pressable
               key={m.id}
               onPress={() => setSelectedMilestone(m)}
@@ -429,7 +486,7 @@ export const AccountScreen: React.FC<AccountScreenProps> = ({
                 ];
               }}
             >
-              <MilestoneShieldGraphic
+              <HexBadgeGraphic
                 valueLabel={m.valueLabel}
                 unitLabel={m.unitLabel}
                 tone={m.tone}
@@ -823,106 +880,11 @@ export const AccountScreen: React.FC<AccountScreenProps> = ({
         </Pressable>
       )}
 
-      {/* Milestone Detail Modal */}
-      <Modal
-        visible={!!selectedMilestone}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setSelectedMilestone(null)}
-      >
-        <Pressable
-          style={styles.milestoneBackdrop}
-          onPress={() => setSelectedMilestone(null)}
-        >
-          {selectedMilestone && (
-            <Pressable
-              style={[styles.milestoneModalCard, { backgroundColor: theme.card }]}
-              onPress={(e) => e.stopPropagation()}
-            >
-              <View
-                style={[
-                  BADGE_XS,
-                  {
-                    backgroundColor: selectedMilestone.unlocked
-                      ? theme.amberSoft
-                      : theme.surfaceSubtle,
-                    marginBottom: 8,
-                  },
-                ]}
-              >
-                <Text
-                  style={[
-                    BADGE_XS_TEXT,
-                    {
-                      color: selectedMilestone.unlocked
-                        ? theme.amber
-                        : theme.textSecondary,
-                    },
-                  ]}
-                >
-                  {selectedMilestone.unlocked
-                    ? dict.milestonesUnlockedBadge
-                    : dict.milestonesLockedBadge}
-                </Text>
-              </View>
-
-              <MilestoneShieldGraphic
-                valueLabel={selectedMilestone.valueLabel}
-                unitLabel={selectedMilestone.unitLabel}
-                tone={selectedMilestone.tone}
-                unlocked={selectedMilestone.unlocked}
-                isDark={theme.isDark}
-                size={112}
-              />
-
-              <Text style={[styles.milestoneModalTitle, { color: theme.textPrimary }]}>
-                {selectedMilestone.title}
-              </Text>
-              <Text style={[styles.milestoneModalDesc, { color: theme.textSecondary }]}>
-                {selectedMilestone.description}
-              </Text>
-
-              <View
-                style={[
-                  styles.milestoneProgressTrack,
-                  { backgroundColor: theme.surfaceSubtle },
-                ]}
-              >
-                <View
-                  style={[
-                    styles.milestoneProgressFill,
-                    {
-                      backgroundColor: selectedMilestone.unlocked
-                        ? theme.mint
-                        : theme.brand,
-                      width: `${Math.min(
-                        100,
-                        Math.round(
-                          (selectedMilestone.current /
-                            Math.max(1, selectedMilestone.target)) *
-                            100
-                        )
-                      )}%`,
-                    },
-                  ]}
-                />
-              </View>
-              <Text style={[styles.milestoneProgressText, { color: theme.textSecondary }]}>
-                {selectedMilestone.current} / {selectedMilestone.target}
-              </Text>
-
-              <Pressable
-                onPress={() => setSelectedMilestone(null)}
-                style={[styles.milestoneCloseBtn, { backgroundColor: theme.surfaceSubtle }]}
-              >
-                <Text style={[styles.milestoneCloseText, { color: theme.textPrimary }]}>
-                  {dict.milestonesClose}
-                </Text>
-              </Pressable>
-            </Pressable>
-          )}
-        </Pressable>
-      </Modal>
+      {/* Earned / In-Progress Hex Badge Sheet (Image 2 style with blurred backdrop) */}
+      <MilestoneSheetModal
+        milestone={selectedMilestone}
+        onClose={() => setSelectedMilestone(null)}
+      />
 
       {/* Edit Profile Modal (Avatar Upload / Google Photo / Sample Presets + Name + Bio + Goal) */}
       <Modal
@@ -931,7 +893,10 @@ export const AccountScreen: React.FC<AccountScreenProps> = ({
         animationType="slide"
         onRequestClose={() => setEditOpen(false)}
       >
-        <Pressable style={styles.modalBackdrop} onPress={() => setEditOpen(false)}>
+        <Pressable
+          style={[styles.modalBackdrop, getBlurBackdropStyle(theme.isDark)]}
+          onPress={() => setEditOpen(false)}
+        >
           <Pressable
             style={[styles.modalSheet, { backgroundColor: theme.card }]}
             onPress={(e) => e.stopPropagation()}
@@ -1568,66 +1533,5 @@ const styles = StyleSheet.create({
     fontFamily: FONTS.bold,
     fontSize: 10.5,
     fontVariant: ['tabular-nums'],
-  },
-  milestoneBackdrop: {
-    flex: 1,
-    backgroundColor: 'rgba(18, 14, 12, 0.52)',
-    alignItems: 'center',
-    justifyContent: 'center',
-    padding: 20,
-  },
-  milestoneModalCard: {
-    width: '100%',
-    maxWidth: 320,
-    borderRadius: 28,
-    padding: 22,
-    alignItems: 'center',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 14 },
-    shadowOpacity: 0.24,
-    shadowRadius: 26,
-    elevation: 12,
-  },
-  milestoneModalTitle: {
-    fontFamily: FONTS.extraBold,
-    fontSize: 19,
-    textAlign: 'center',
-    marginTop: 8,
-  },
-  milestoneModalDesc: {
-    fontFamily: FONTS.regular,
-    fontSize: 13,
-    lineHeight: 19,
-    textAlign: 'center',
-    marginTop: 4,
-    marginBottom: 14,
-  },
-  milestoneProgressTrack: {
-    width: '100%',
-    height: 7,
-    borderRadius: 999,
-    overflow: 'hidden',
-  },
-  milestoneProgressFill: {
-    height: '100%',
-    borderRadius: 999,
-  },
-  milestoneProgressText: {
-    fontFamily: FONTS.bold,
-    fontSize: 11.5,
-    fontVariant: ['tabular-nums'],
-    marginTop: 6,
-    marginBottom: 14,
-  },
-  milestoneCloseBtn: {
-    width: '100%',
-    height: 42,
-    borderRadius: RADII.input,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  milestoneCloseText: {
-    fontFamily: FONTS.bold,
-    fontSize: 14,
   },
 });

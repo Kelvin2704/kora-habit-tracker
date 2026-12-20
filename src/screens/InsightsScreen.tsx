@@ -9,7 +9,7 @@ import {
   Text,
   View,
 } from 'react-native';
-import { ChevronLeft } from 'lucide-react-native';
+import { ChevronLeft, ChevronRight } from 'lucide-react-native';
 import { useKora } from '../store/useKoraStore';
 import { FONTS, getGlassCardStyle, RADII, ThemePalette, WEB_EASE_TRANSITION } from '../theme/tokens';
 import { getDict } from '../i18n/translations';
@@ -24,6 +24,7 @@ import {
 interface InsightsScreenProps {
   onOpenHabitDetail: (habitId: string) => void;
   onOpenDayDetail: (dateKey: string) => void;
+  onOpenStreakDetail?: () => void;
   onBack?: () => void;
 }
 
@@ -90,6 +91,7 @@ const AnimatedCapsuleBar: React.FC<{
 export const InsightsScreen: React.FC<InsightsScreenProps> = ({
   onOpenHabitDetail,
   onOpenDayDetail,
+  onOpenStreakDetail,
   onBack,
 }) => {
   const {
@@ -201,24 +203,35 @@ export const InsightsScreen: React.FC<InsightsScreenProps> = ({
 
       {/* 2x2 Bento Summary Cards */}
       <View style={styles.bentoGrid}>
-        <View
-          style={[
+        <Pressable
+          disabled={!onOpenStreakDetail}
+          onPress={onOpenStreakDetail}
+          style={({ pressed }) => [
             styles.bentoCard,
-            { backgroundColor: theme.card },
+            WEB_EASE_TRANSITION,
+            {
+              backgroundColor: theme.card,
+              opacity: pressed && onOpenStreakDetail ? 0.8 : 1,
+            },
             !theme.isDark && !theme.isGlass && styles.cardShadow,
             glassCard,
           ]}
         >
-          <Text style={[styles.bentoLabel, { color: theme.textSecondary }]}>
-            {dict.currentStreak}
-          </Text>
+          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+            <Text style={[styles.bentoLabel, { color: theme.textSecondary }]}>
+              {dict.currentStreak}
+            </Text>
+            {onOpenStreakDetail && (
+              <ChevronRight size={14} color={theme.textSecondary} strokeWidth={2.2} />
+            )}
+          </View>
           <View style={styles.bentoValueRow}>
             <Text style={[styles.bentoBig, { color: theme.amber }]}>{streak}</Text>
             <Text style={[styles.bentoUnit, { color: theme.textSecondary }]}>
               {dict.daysLabel}
             </Text>
           </View>
-        </View>
+        </Pressable>
 
         <View
           style={[

@@ -265,6 +265,7 @@ export function FolderTabsSheet<T extends string>({
         }}
         style={[
           styles.sheet,
+          leavingContent !== null && styles.sheetClipping,
           { backgroundColor: theme.card },
           Platform.OS === 'web'
             ? ({
@@ -382,9 +383,11 @@ const styles = StyleSheet.create({
     borderBottomRightRadius: RADII.card,
     paddingHorizontal: 16,
     paddingTop: 14,
-    paddingBottom: 20,
-    overflow: 'hidden',
+    paddingBottom: 22,
     zIndex: 1,
+  },
+  sheetClipping: {
+    overflow: 'hidden',
   },
   sheetShadowNative: {
     shadowColor: '#1C1917',

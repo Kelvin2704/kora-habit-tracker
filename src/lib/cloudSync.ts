@@ -1122,33 +1122,45 @@ export async function createMicroPodOnCloud(params: {
   if (!supabase) return { error: 'Supabase not configured' };
 
   const inviteCode = makeInviteCode();
-  const { data: podRow, error: podErr } = await supabase
+  const buildPodPayload = (blueprintId: string | null) => ({
+    blueprint_id: blueprintId,
+    title: params.title.trim() || params.habit.name,
+    description: params.description.trim(),
+    creator_name: params.displayName.trim() || 'Kora User',
+    creator_avatar_url: params.avatarUrl?.trim() || null,
+    challenge_days: params.challengeDays,
+    start_date_key: params.todayDateKey,
+    habit_name: params.habit.name,
+    habit_icon: params.habit.icon,
+    habit_color: params.habit.color,
+    habit_type: params.habit.type,
+    habit_target: Math.max(1, params.habit.target || 1),
+    habit_unit: params.habit.unit ?? '',
+    habit_time_of_day: params.habit.timeOfDay,
+    habit_time: params.habit.time || '08:00',
+    habit_duration: Math.max(1, params.habit.duration || 15),
+    habit_days: params.habit.days,
+    creator_id: params.userId,
+    invite_code: inviteCode,
+    max_members: 5,
+    is_open: params.isOpen,
+  });
+
+  let { data: podRow, error: podErr } = await supabase
     .from('kora_pods')
-    .insert({
-      blueprint_id: params.habit.sourceBlueprintId ?? null,
-      title: params.title.trim() || params.habit.name,
-      description: params.description.trim(),
-      creator_name: params.displayName.trim() || 'Kora User',
-      creator_avatar_url: params.avatarUrl?.trim() || null,
-      challenge_days: params.challengeDays,
-      start_date_key: params.todayDateKey,
-      habit_name: params.habit.name,
-      habit_icon: params.habit.icon,
-      habit_color: params.habit.color,
-      habit_type: params.habit.type,
-      habit_target: Math.max(1, params.habit.target || 1),
-      habit_unit: params.habit.unit ?? '',
-      habit_time_of_day: params.habit.timeOfDay,
-      habit_time: params.habit.time || '08:00',
-      habit_duration: Math.max(1, params.habit.duration || 15),
-      habit_days: params.habit.days,
-      creator_id: params.userId,
-      invite_code: inviteCode,
-      max_members: 5,
-      is_open: params.isOpen,
-    })
+    .insert(buildPodPayload(params.habit.sourceBlueprintId ?? null))
     .select('id, invite_code')
     .single();
+
+  if (podErr && (podErr.code === '23503' || podErr.message?.includes('blueprint_id')) && params.habit.sourceBlueprintId) {
+    const retry = await supabase
+      .from('kora_pods')
+      .insert(buildPodPayload(null))
+      .select('id, invite_code')
+      .single();
+    podRow = retry.data;
+    podErr = retry.error;
+  }
 
   if (podErr || !podRow) {
     return { error: podErr?.message || 'Could not create pod' };

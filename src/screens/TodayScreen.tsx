@@ -251,13 +251,96 @@ export const TodayScreen: React.FC<TodayScreenProps> = ({
   const [soloTab, setSoloTab] = useState<'upcoming' | 'done'>('upcoming');
   const [statusFilter, setStatusFilter] = useState<'all' | 'pending' | 'done'>('all');
   const [viewMode, setViewMode] = useState<'timeline' | 'stack'>('stack');
+  const [exitingRows, setExitingRows] = useState<Record<string, boolean>>({});
+  const exitTimersRef = useRef<Record<string, ReturnType<typeof setTimeout>>>({});
   const [carouselIdx, setCarouselIdx] = useState(0);
   const [carouselWidth, setCarouselWidth] = useState(0);
   const carouselRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
+  const carouselDotAnims = useRef([
+    new Animated.Value(1),
+    new Animated.Value(0),
+    new Animated.Value(0),
+  ]).current;
   const viewSliderX = useRef(new Animated.Value(30)).current;
   const viewSlideX = useRef(new Animated.Value(0)).current;
   const viewOpacity = useRef(new Animated.Value(1)).current;
   const prevViewModeRef = useRef<'timeline' | 'stack'>('stack');
+
+  useEffect(() => {
+    Animated.parallel(
+      carouselDotAnims.map((anim, i) =>
+        Animated.timing(anim, {
+          toValue: i === carouselIdx ? 1 : 0,
+          duration: 280,
+          easing: Easing.inOut(Easing.cubic),
+          useNativeDriver: false,
+        })
+      )
+    ).start();
+  }, [carouselIdx, carouselDotAnims]);
+
+  useEffect(() => {
+    return () => {
+      Object.values(exitTimersRef.current).forEach(clearTimeout);
+    };
+  }, []);
+
+  const runTimelineRowAction = (
+    item: {
+      habit: Habit;
+      log: HabitLog;
+      slot?: HabitSlot;
+      itemIsDone: boolean;
+    },
+    kind: 'toggle' | 'increment'
+  ) => {
+    const rowKey = `${item.habit.id}:${item.slot?.time ?? 'daily'}`;
+    if (exitingRows[rowKey] !== undefined) return;
+
+    const commit = () => {
+      if (kind === 'toggle') {
+        if (item.slot) changeHabitSlot(item.habit.id, item.slot.time, 'toggle');
+        else toggleCheckin(item.habit.id, 'timeline');
+      } else {
+        if (item.slot) changeHabitSlot(item.habit.id, item.slot.time, 1);
+        else incrementHabit(item.habit.id, 1);
+      }
+    };
+
+    const lockedUntil = isToday
+      ? getHabitLockedUntil(item.habit, nowStr, item.slot?.time)
+      : 'locked';
+    if (!isToday || lockedUntil || item.log.skipped) {
+      commit();
+      return;
+    }
+
+    const target = item.slot?.target ?? item.habit.target;
+    const isCounter = item.habit.type === 'counter' && (!item.slot || target > 1);
+    const willFlipDone =
+      kind === 'toggle'
+        ? !(isCounter && item.itemIsDone)
+        : !item.itemIsDone && item.log.value + 1 >= target;
+    const filtersByDone = isSoloFolderMode || statusFilter !== 'all';
+
+    if (!filtersByDone || !willFlipDone) {
+      commit();
+      return;
+    }
+
+    const nextDone = !item.itemIsDone;
+    setExitingRows((prev) => ({ ...prev, [rowKey]: nextDone }));
+    exitTimersRef.current[rowKey] = setTimeout(() => {
+      delete exitTimersRef.current[rowKey];
+      setExitingRows((prev) => {
+        if (prev[rowKey] === undefined) return prev;
+        const next = { ...prev };
+        delete next[rowKey];
+        return next;
+      });
+      commit();
+    }, 320);
+  };
 
   useEffect(() => {
     if (prevViewModeRef.current === viewMode) return;
@@ -519,10 +602,21 @@ export const TodayScreen: React.FC<TodayScreenProps> = ({
             pagingEnabled
             showsHorizontalScrollIndicator={false}
             scrollEventThrottle={16}
+            onScroll={(e) => {
+              if (carouselWidth <= 0) return;
+              const page = Math.max(
+                0,
+                Math.min(2, Math.round(e.nativeEvent.contentOffset.x / carouselWidth))
+              );
+              if (page !== carouselIdx) setCarouselIdx(page);
+            }}
             onMomentumScrollEnd={(e) => {
               if (carouselWidth <= 0) return;
-              const page = Math.round(e.nativeEvent.contentOffset.x / carouselWidth);
-              setCarouselIdx(Math.max(0, Math.min(2, page)));
+              const page = Math.max(
+                0,
+                Math.min(2, Math.round(e.nativeEvent.contentOffset.x / carouselWidth))
+              );
+              if (page !== carouselIdx) setCarouselIdx(page);
             }}
             style={
               Platform.OS === 'web'
@@ -777,26 +871,43 @@ export const TodayScreen: React.FC<TodayScreenProps> = ({
           </ScrollView>
         </View>
 
-        {/* iOS Widget Pagination Dots */}
+        {/* iOS Widget Pagination Dots (Smooth animated pill morph on scroll & tap) */}
         <View style={styles.carouselDotsRow}>
           {[0, 1, 2].map((idx) => {
-            const active = carouselIdx === idx;
+            const anim = carouselDotAnims[idx];
+            const dotWidth = anim.interpolate({
+              inputRange: [0, 1],
+              outputRange: [6, 20],
+            });
+            const dotBg = anim.interpolate({
+              inputRange: [0, 1],
+              outputRange: [theme.surfaceHover, theme.brand],
+            });
+            const dotOpacity = anim.interpolate({
+              inputRange: [0, 1],
+              outputRange: [0.65, 1],
+            });
             return (
               <Pressable
                 key={idx}
                 onPress={() => jumpCarouselTo(idx)}
-                hitSlop={6}
+                hitSlop={8}
                 style={({ pressed }) => [
-                  styles.carouselDot,
-                  WEB_EASE_TRANSITION,
                   Platform.OS === 'web' && ({ outlineStyle: 'none' } as object),
-                  {
-                    width: active ? 18 : 6,
-                    backgroundColor: active ? theme.brand : theme.surfaceHover,
-                    opacity: pressed ? 0.72 : 1,
-                  },
+                  { opacity: pressed ? 0.72 : 1, paddingVertical: 2 },
                 ]}
-              />
+              >
+                <Animated.View
+                  style={[
+                    styles.carouselDot,
+                    {
+                      width: dotWidth,
+                      backgroundColor: dotBg,
+                      opacity: dotOpacity,
+                    },
+                  ]}
+                />
+              </Pressable>
             );
           })}
         </View>
@@ -1115,8 +1226,12 @@ export const TodayScreen: React.FC<TodayScreenProps> = ({
             </View>
           ) : (
               <>
-                {visibleOrdered.map(({ habit, log, slot, period, unassigned, itemIsDone }) => {
-                  const isDone = itemIsDone;
+                {visibleOrdered.map((item) => {
+                  const { habit, log, slot, period, unassigned, itemIsDone } = item;
+                  const rowKey = `${habit.id}:${slot?.time ?? 'daily'}`;
+                  const pendingDone = exitingRows[rowKey];
+                  const isExiting = pendingDone !== undefined;
+                  const isDone = isExiting ? pendingDone : itemIsDone;
                   const isSkipped = !isFuture && log.skipped;
                   const lockedUntil = isToday ? getHabitLockedUntil(habit, nowStr, slot?.time) : null;
                   const isNextUp =
@@ -1205,6 +1320,7 @@ export const TodayScreen: React.FC<TodayScreenProps> = ({
                         isNextUp={isNextUp}
                         isFuture={isFuture}
                         isPast={isPast}
+                        exiting={isExiting}
                         streak={slot ? 0 : getHabitStreak(habit)}
                         podBadgeText={podBadgeText}
                         onPressPodBadge={
@@ -1215,12 +1331,8 @@ export const TodayScreen: React.FC<TodayScreenProps> = ({
                         theme={theme}
                         language={lang}
                         onPressCard={() => onOpenHabitDetail(habit.id)}
-                        onToggleCheckin={() => slot
-                          ? changeHabitSlot(habit.id, slot.time, 'toggle')
-                          : toggleCheckin(habit.id, 'timeline')}
-                        onIncrement={() => slot
-                          ? changeHabitSlot(habit.id, slot.time, 1)
-                          : incrementHabit(habit.id, 1)}
+                        onToggleCheckin={() => runTimelineRowAction(item, 'toggle')}
+                        onIncrement={() => runTimelineRowAction(item, 'increment')}
                         onToggleSkip={() => toggleSkipHabit(habit.id)}
                         onOpenOptions={() => onOpenQuickActions(habit, slot)}
                       />

@@ -282,6 +282,36 @@ export const SwipeableHabitDeck: React.FC<SwipeableHabitDeckProps> = ({
     });
   };
 
+  const triggerButtonAction = (item: StackHabitItem) => {
+    if (animatingRef.current) return;
+    if (isReadOnly) {
+      onOpenDetail(item.habit.id);
+      return;
+    }
+    const target = item.slot?.target ?? item.habit.target;
+    const isCounter = item.habit.type === 'counter' && (!item.slot || target > 1);
+    const willFinishCounter = isCounter && item.log.value + 1 >= target;
+
+    if (isCounter && !willFinishCounter) {
+      onIncrement(item);
+      return;
+    }
+
+    animatingRef.current = true;
+    const exitX = item.itemIsDone ? -400 : 400;
+    Animated.timing(pan, {
+      toValue: { x: exitX, y: 18 },
+      duration: 270,
+      easing: Easing.inOut(Easing.cubic),
+      useNativeDriver: false,
+    }).start(() => {
+      pan.setValue({ x: 0, y: 0 });
+      animatingRef.current = false;
+      if (isCounter) onIncrement(item);
+      else onToggleCheckin(item);
+    });
+  };
+
   const panResponder = useMemo(
     () =>
       PanResponder.create({
@@ -323,6 +353,12 @@ export const SwipeableHabitDeck: React.FC<SwipeableHabitDeckProps> = ({
   const rotate = pan.x.interpolate({
     inputRange: [-220, 0, 220],
     outputRange: ['-7deg', '0deg', '7deg'],
+    extrapolate: 'clamp',
+  });
+
+  const cardOpacity = pan.x.interpolate({
+    inputRange: [-380, -150, 0, 150, 380],
+    outputRange: [0.22, 0.92, 1, 0.92, 0.22],
     extrapolate: 'clamp',
   });
 
@@ -395,10 +431,21 @@ export const SwipeableHabitDeck: React.FC<SwipeableHabitDeckProps> = ({
               styles.backCard,
               styles.backCard2,
               {
-                backgroundColor: theme.isDark ? '#221E20' : '#E7DFD5',
+                backgroundColor: theme.isDark ? '#221E20' : '#F2ECE4',
+                borderColor: backPastel2 ? backPastel2.border : 'transparent',
+                borderWidth: backPastel2 ? 0.75 : 0,
               },
             ]}
-          />
+          >
+            {backPastel2 && (
+              <LinearGradient
+                colors={backPastel2.gradient}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 1, y: 1 }}
+                style={[StyleSheet.absoluteFill, { borderRadius: 24 }]}
+              />
+            )}
+          </View>
         )}
 
         {/* Back Card +1 */}
@@ -409,7 +456,9 @@ export const SwipeableHabitDeck: React.FC<SwipeableHabitDeckProps> = ({
               styles.backCard,
               styles.backCard1,
               {
-                backgroundColor: theme.isDark ? '#2D272A' : '#EFE9E0',
+                backgroundColor: theme.isDark ? '#262123' : '#FFFFFF',
+                borderColor: backPastel1.border,
+                borderWidth: 0.75,
                 transform: [
                   { scale: backScale1 },
                   { translateY: backTranslateY1 },
@@ -417,6 +466,12 @@ export const SwipeableHabitDeck: React.FC<SwipeableHabitDeckProps> = ({
               },
             ]}
           >
+            <LinearGradient
+              colors={backPastel1.gradient}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 1 }}
+              style={[StyleSheet.absoluteFill, { borderRadius: 24 }]}
+            />
             <Text
               numberOfLines={1}
               style={[styles.backPeekTitle, { color: backPastel1.fg }]}
@@ -426,7 +481,7 @@ export const SwipeableHabitDeck: React.FC<SwipeableHabitDeckProps> = ({
           </Animated.View>
         )}
 
-        {/* Draggable Front Hero Card (opaque base so back cards never bleed through) */}
+        {/* Draggable Front Hero Card (gradient depth + subtle thin border + unclipped soft shadow) */}
         <Animated.View
           {...panResponder.panHandlers}
           style={[
@@ -438,22 +493,32 @@ export const SwipeableHabitDeck: React.FC<SwipeableHabitDeckProps> = ({
                 userSelect: 'none',
               } as object),
             {
-              backgroundColor: theme.isDark ? '#262123' : '#FAF7F2',
+              backgroundColor: theme.isDark ? '#242023' : '#FFFFFF',
+              borderColor: pastel.border,
+              borderWidth: 1,
+              opacity: cardOpacity,
               transform: [
                 { translateX: pan.x },
                 { translateY: pan.y },
                 { rotate },
               ],
             },
-            getPebbleShadowStyle(theme),
+            Platform.OS === 'web'
+              ? ({
+                  boxShadow: theme.isDark
+                    ? '0 10px 26px rgba(0, 0, 0, 0.42)'
+                    : '0 10px 24px rgba(28, 25, 23, 0.085), 0 2px 6px rgba(28, 25, 23, 0.04)',
+                } as object)
+              : getPebbleShadowStyle(theme),
           ]}
         >
-          {frontItem.itemIsDone && (
-            <View
-              pointerEvents="none"
-              style={[StyleSheet.absoluteFill, { backgroundColor: pastel.bg }]}
-            />
-          )}
+          <LinearGradient
+            pointerEvents="none"
+            colors={pastel.gradient}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 1 }}
+            style={[StyleSheet.absoluteFill, { borderRadius: 28 }]}
+          />
           {/* Swipe Right Feedback Stamp */}
           <Animated.View
             pointerEvents="none"
@@ -537,27 +602,6 @@ export const SwipeableHabitDeck: React.FC<SwipeableHabitDeckProps> = ({
             </View>
 
             <View style={styles.topIconActions}>
-              {onStartFocus &&
-                isToday &&
-                !frontLockedUntil &&
-                !frontItem.itemIsDone &&
-                !frontItem.log.skipped &&
-                (frontItem.habit.duration || 0) > 0 && (
-                  <Pressable
-                    onPress={() => onStartFocus(frontItem.habit, frontItem.slot)}
-                    accessibilityLabel={dict.focusTimerBtn}
-                    style={({ pressed }) => [
-                      styles.circleActionBtn,
-                      WEB_EASE_TRANSITION,
-                      {
-                        backgroundColor: theme.brandLight,
-                        opacity: pressed ? 0.72 : 1,
-                      },
-                    ]}
-                  >
-                    <Timer size={16} color={theme.brand} strokeWidth={2.2} />
-                  </Pressable>
-                )}
               <Pressable
                 onPress={() => onOpenDetail(frontItem.habit.id)}
                 accessibilityLabel={frontItem.habit.name}
@@ -596,9 +640,11 @@ export const SwipeableHabitDeck: React.FC<SwipeableHabitDeckProps> = ({
               style={[
                 styles.heroIconWrap,
                 {
-                  backgroundColor: frontItem.itemIsDone
-                    ? pastel.bgStrong
-                    : pastel.bg,
+                  backgroundColor: theme.isDark
+                    ? 'rgba(255, 255, 255, 0.12)'
+                    : 'rgba(255, 255, 255, 0.90)',
+                  borderColor: pastel.border,
+                  borderWidth: 1,
                 },
               ]}
             >
@@ -675,17 +721,7 @@ export const SwipeableHabitDeck: React.FC<SwipeableHabitDeckProps> = ({
 
             <Pressable
               disabled={!!frontLockedUntil}
-              onPress={() => {
-                if (isReadOnly) {
-                  onOpenDetail(frontItem.habit.id);
-                  return;
-                }
-                if (isCounter) {
-                  onIncrement(frontItem);
-                } else {
-                  onToggleCheckin(frontItem);
-                }
-              }}
+              onPress={() => triggerButtonAction(frontItem)}
               style={({ pressed }) => [
                 styles.centerActionWrap,
                 WEB_EASE_TRANSITION,
@@ -747,6 +783,31 @@ export const SwipeableHabitDeck: React.FC<SwipeableHabitDeckProps> = ({
               )}
             </Pressable>
 
+            {onStartFocus &&
+              isToday &&
+              !frontLockedUntil &&
+              !frontItem.itemIsDone &&
+              !frontItem.log.skipped &&
+              (frontItem.habit.duration || 0) > 0 && (
+                <Pressable
+                  onPress={() => onStartFocus(frontItem.habit, frontItem.slot)}
+                  accessibilityLabel={dict.focusTimerBtn}
+                  style={({ pressed }) => [
+                    styles.navOrbBtn,
+                    WEB_EASE_TRANSITION,
+                    Platform.OS === 'web' && ({ outlineStyle: 'none' } as object),
+                    {
+                      backgroundColor: theme.card,
+                      borderColor: theme.brand,
+                      borderWidth: 1.5,
+                      opacity: pressed ? 0.72 : 1,
+                    },
+                  ]}
+                >
+                  <Timer size={18} color={theme.brand} strokeWidth={2.2} />
+                </Pressable>
+              )}
+
             <Pressable
               disabled={items.length <= 1}
               onPress={cycleNextWithSlide}
@@ -779,9 +840,10 @@ export const SwipeableHabitDeck: React.FC<SwipeableHabitDeckProps> = ({
 
 const styles = StyleSheet.create({
   container: {
-    paddingTop: 4,
-    paddingBottom: 6,
-    gap: 12,
+    paddingTop: 6,
+    paddingBottom: 14,
+    paddingHorizontal: 2,
+    gap: 14,
   },
   deckStage: {
     position: 'relative',
@@ -796,6 +858,7 @@ const styles = StyleSheet.create({
     borderRadius: 24,
     paddingHorizontal: 16,
     paddingTop: 6,
+    overflow: 'hidden',
   },
   backCard2: {
     left: 24,
@@ -818,7 +881,6 @@ const styles = StyleSheet.create({
     gap: 16,
     zIndex: 2,
     position: 'relative',
-    overflow: 'hidden',
   },
   dragStamp: {
     position: 'absolute',

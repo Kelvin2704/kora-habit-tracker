@@ -3,7 +3,7 @@ import { Modal, Platform, Pressable, StyleSheet, Text, View } from 'react-native
 import { Cloud, Flame, LockOpen, Sparkles, Users, X } from 'lucide-react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useKora } from '../store/useKoraStore';
-import { FONTS, RADII, WEB_EASE_TRANSITION } from '../theme/tokens';
+import { FONTS, getBlurBackdropStyle, RADII, WEB_EASE_TRANSITION } from '../theme/tokens';
 import { getDict } from '../i18n/translations';
 import { AccountPromptTrigger } from '../types/habit';
 
@@ -70,7 +70,10 @@ export const AccountPromptModal: React.FC<AccountPromptModalProps> = ({
       animationType="fade"
       onRequestClose={() => dismissAccountPrompt(4)}
     >
-      <Pressable style={styles.backdrop} onPress={() => dismissAccountPrompt(4)}>
+      <Pressable
+        style={[styles.backdrop, getBlurBackdropStyle(theme.isDark)]}
+        onPress={() => dismissAccountPrompt(4)}
+      >
         <Pressable
           style={[styles.sheet, { backgroundColor: theme.card }]}
           onPress={(e) => e.stopPropagation()}

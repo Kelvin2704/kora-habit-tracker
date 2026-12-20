@@ -10,6 +10,7 @@ import {
   View,
 } from 'react-native';
 import { Check, Lock, Moon, MoreVertical, Plus, Users } from 'lucide-react-native';
+import { LinearGradient } from 'expo-linear-gradient';
 import { Habit, HabitLog, Language } from '../types/habit';
 import {
   BADGE_XS,
@@ -36,6 +37,7 @@ interface TimelineHabitRowProps {
   isNextUp: boolean;
   isFuture: boolean;
   isPast: boolean;
+  exiting?: boolean;
   streak: number;
   podBadgeText?: string;
   onPressPodBadge?: () => void;
@@ -59,6 +61,7 @@ export const TimelineHabitRow: React.FC<TimelineHabitRowProps> = ({
   isNextUp,
   isFuture,
   isPast,
+  exiting = false,
   streak,
   podBadgeText,
   onPressPodBadge,
@@ -91,7 +94,22 @@ export const TimelineHabitRow: React.FC<TimelineHabitRowProps> = ({
   const lineAnim = useRef(new Animated.Value(isDone ? 100 : 0)).current;
   const nodeScale = useRef(new Animated.Value(1)).current;
   const barAnim = useRef(new Animated.Value(pct)).current;
+  const exitAnim = useRef(new Animated.Value(1)).current;
   const prevDoneRef = useRef(isDone);
+
+  useEffect(() => {
+    if (!exiting) {
+      exitAnim.setValue(1);
+      return;
+    }
+    Animated.timing(exitAnim, {
+      toValue: 0,
+      duration: 280,
+      delay: 70,
+      easing: Easing.inOut(Easing.cubic),
+      useNativeDriver: true,
+    }).start();
+  }, [exiting, exitAnim]);
 
   useEffect(() => {
     Animated.timing(lineAnim, {
@@ -400,8 +418,27 @@ export const TimelineHabitRow: React.FC<TimelineHabitRowProps> = ({
   const webCardTransition =
     Platform.OS === 'web' ? WEB_EASE_TRANSITION : undefined;
 
+  const exitTranslateX = exitAnim.interpolate({
+    inputRange: [0, 1],
+    outputRange: [isDone ? 26 : -26, 0],
+  });
+  const exitScale = exitAnim.interpolate({
+    inputRange: [0, 1],
+    outputRange: [0.96, 1],
+  });
+
   return (
-    <View style={[styles.rowContainer, compact && styles.compactRowContainer]}>
+    <Animated.View
+      pointerEvents={exiting ? 'none' : 'auto'}
+      style={[
+        styles.rowContainer,
+        compact && styles.compactRowContainer,
+        {
+          opacity: exitAnim,
+          transform: [{ translateX: exitTranslateX }, { scale: exitScale }],
+        },
+      ]}
+    >
       {/* Left-aligned Time Label */}
       <Text
         numberOfLines={1}
@@ -457,18 +494,34 @@ export const TimelineHabitRow: React.FC<TimelineHabitRowProps> = ({
           webCardTransition,
           Platform.OS === 'web' && ({ outlineStyle: 'none' } as object),
           {
-            backgroundColor:
-              isDone && !isSkipped
-                ? pastel.bg
-                : isNextUp
-                ? theme.card
-                : theme.surfaceSubtle,
+            backgroundColor: theme.isDark ? '#221E22' : '#FFFFFF',
+            borderColor: isSkipped ? theme.lineMuted : pastel.border,
+            borderWidth: 1,
             opacity: isSkipped ? 0.65 : isPast && !isDone ? 0.85 : pressed ? 0.94 : 1,
             transform: [{ scale: pressed ? 0.985 : 1 }],
           },
-          isNextUp && getPebbleShadowStyle(theme),
+          Platform.OS === 'web'
+            ? ({
+                boxShadow: theme.isDark
+                  ? '0 4px 14px rgba(0, 0, 0, 0.32)'
+                  : isNextUp
+                  ? '0 8px 20px rgba(28, 25, 23, 0.08), 0 2px 6px rgba(28, 25, 23, 0.04)'
+                  : '0 4px 14px rgba(28, 25, 23, 0.05)',
+              } as object)
+            : isNextUp
+            ? getPebbleShadowStyle(theme)
+            : styles.cardShadow,
         ]}
       >
+        {!isSkipped && (
+          <LinearGradient
+            pointerEvents="none"
+            colors={isDone ? pastel.gradient : pastel.softGradient}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 1 }}
+            style={[StyleSheet.absoluteFill, { borderRadius: 21 }]}
+          />
+        )}
         <View style={styles.cardMain}>
           {renderInternalIcon()}
           <View style={styles.titleBlock}>
@@ -557,7 +610,7 @@ export const TimelineHabitRow: React.FC<TimelineHabitRowProps> = ({
           </View>
         )}
       </Pressable>
-    </View>
+    </Animated.View>
   );
 };
 

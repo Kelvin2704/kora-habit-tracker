@@ -1,4 +1,4 @@
-import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Animated,
@@ -48,6 +48,8 @@ import { HabitsScreen } from './src/screens/HabitsScreen';
 import { DiscoverScreen } from './src/screens/DiscoverScreen';
 import { PodDetailScreen } from './src/screens/PodDetailScreen';
 import { InsightsScreen } from './src/screens/InsightsScreen';
+import { StreakDetailScreen } from './src/screens/StreakDetailScreen';
+import { MilestonesScreen } from './src/screens/MilestonesScreen';
 import { AccountScreen } from './src/screens/AccountScreen';
 import { AuthScreen } from './src/screens/AuthScreen';
 import { SettingsScreen } from './src/screens/SettingsScreen';
@@ -61,6 +63,8 @@ import { AccountPromptModal } from './src/components/AccountPromptModal';
 import { CloudSyncChoiceModal } from './src/components/CloudSyncChoiceModal';
 import { CelebrationOverlay } from './src/components/CelebrationOverlay';
 import { FocusTarget, FocusTimerModal } from './src/components/FocusTimerModal';
+import { MilestoneSheetModal } from './src/components/MilestoneSheetModal';
+import { computeKoraMilestones } from './src/utils/milestones';
 
 const KoraShell: React.FC = () => {
   const {
@@ -77,6 +81,9 @@ const KoraShell: React.FC = () => {
     canCreateMoreHabits,
     requestAccountPrompt,
     getOverallStreak,
+    getDayStats,
+    getHabitBestStreak,
+    myPods,
   } = useKora();
 
   const insets = useSafeAreaInsets();
@@ -86,8 +93,9 @@ const KoraShell: React.FC = () => {
 
   const [tab, setTab] = useState<TabKey>('today');
   const [accountView, setAccountView] = useState<
-    'profile' | 'insights' | 'podDetail' | 'settings' | 'auth'
+    'profile' | 'insights' | 'streak' | 'milestones' | 'podDetail' | 'settings' | 'auth'
   >('profile');
+  const [inspectedBadgeId, setInspectedBadgeId] = useState<string | null>(null);
   const [accountPodId, setAccountPodId] = useState<string | null>(null);
   const [discoverSubTab, setDiscoverSubTab] = useState<'blueprints' | 'pods'>('blueprints');
   const [selectedPodId, setSelectedPodId] = useState<string | null>(null);
@@ -189,6 +197,31 @@ const KoraShell: React.FC = () => {
     subPageAnimRef.current = anim;
     anim.start();
   }, [subPageKey, subPageOpacity]);
+
+  const inspectedMilestone = useMemo(() => {
+    if (!inspectedBadgeId) return null;
+    const list = computeKoraMilestones({
+      habits: state.habits,
+      logs: state.logs,
+      overallStreak,
+      podCount: myPods.length,
+      getDayStats,
+      getHabitBestStreak,
+      dict,
+      unlockedMilestones: state.unlockedMilestones,
+    });
+    return list.find((m) => m.id === inspectedBadgeId) ?? null;
+  }, [
+    inspectedBadgeId,
+    state.habits,
+    state.logs,
+    state.unlockedMilestones,
+    overallStreak,
+    myPods.length,
+    getDayStats,
+    getHabitBestStreak,
+    dict,
+  ]);
 
   const animateNavPill = (x: number, width: number, immediate: boolean) => {
     if (immediate) {
@@ -444,10 +477,10 @@ const KoraShell: React.FC = () => {
           </View>
 
           <View style={styles.headerActions}>
-            {/* External Streak Pill (taps into Insights) */}
+            {/* External Streak Pill (taps into Streak Detail) */}
             <Pressable
               onPress={() => {
-                setAccountView('insights');
+                setAccountView('streak');
                 setTab('account');
               }}
               accessibilityLabel={dict.dayStreak(overallStreak)}
@@ -562,7 +595,16 @@ const KoraShell: React.FC = () => {
                   onBack={() => setAccountView('profile')}
                   onOpenHabitDetail={setDetailHabitId}
                   onOpenDayDetail={setDayDetailKey}
+                  onOpenStreakDetail={() => setAccountView('streak')}
                 />
+              ) : accountView === 'streak' ? (
+                <StreakDetailScreen
+                  onBack={() => setAccountView('profile')}
+                  onOpenHabitDetail={setDetailHabitId}
+                  onOpenDayDetail={setDayDetailKey}
+                />
+              ) : accountView === 'milestones' ? (
+                <MilestonesScreen onBack={() => setAccountView('profile')} />
               ) : accountView === 'podDetail' && accountPodId ? (
                 <PodDetailScreen
                   podId={accountPodId}
@@ -579,6 +621,8 @@ const KoraShell: React.FC = () => {
                 <AccountScreen
                   onOpenSettings={() => setAccountView('settings')}
                   onOpenInsights={() => setAccountView('insights')}
+                  onOpenStreakDetail={() => setAccountView('streak')}
+                  onOpenMilestones={() => setAccountView('milestones')}
                   onOpenAuth={() => setAccountView('auth')}
                   onOpenPodDetail={(podId) => {
                     setAccountPodId(podId);
@@ -839,7 +883,12 @@ const KoraShell: React.FC = () => {
 
         <CloudSyncChoiceModal />
 
-        <CelebrationOverlay />
+        <CelebrationOverlay onViewBadge={(id) => setInspectedBadgeId(id)} />
+
+        <MilestoneSheetModal
+          milestone={inspectedMilestone}
+          onClose={() => setInspectedBadgeId(null)}
+        />
 
         {/* Toast */}
         {(showQuickUndo || toastMessage) && (

@@ -228,15 +228,105 @@ export interface PastelSwatch {
   bgStrongDark: string;
   fg: string;
   fgDark: string;
+  grad: [string, string];
+  gradDark: [string, string];
+  softGrad: [string, string];
+  softGradDark: [string, string];
+  border: string;
+  borderDark: string;
 }
 
 export const PASTELS: PastelSwatch[] = [
-  { id: 'teal', bg: 'rgba(15, 118, 110, 0.08)', bgDark: 'rgba(20, 184, 166, 0.15)', bgStrong: 'rgba(15, 118, 110, 0.17)', bgStrongDark: 'rgba(20, 184, 166, 0.26)', fg: '#0F766E', fgDark: '#2DD4BF' },
-  { id: 'sky', bg: 'rgba(14, 165, 233, 0.08)', bgDark: 'rgba(56, 189, 248, 0.15)', bgStrong: 'rgba(14, 165, 233, 0.18)', bgStrongDark: 'rgba(56, 189, 248, 0.26)', fg: '#0284C7', fgDark: '#38BDF8' },
-  { id: 'amber', bg: 'rgba(217, 119, 6, 0.08)', bgDark: 'rgba(245, 158, 11, 0.15)', bgStrong: 'rgba(217, 119, 6, 0.18)', bgStrongDark: 'rgba(245, 158, 11, 0.26)', fg: '#B45309', fgDark: '#FBBF24' },
-  { id: 'emerald', bg: 'rgba(16, 185, 129, 0.08)', bgDark: 'rgba(16, 185, 129, 0.15)', bgStrong: 'rgba(16, 185, 129, 0.18)', bgStrongDark: 'rgba(16, 185, 129, 0.26)', fg: '#047857', fgDark: '#34D399' },
-  { id: 'lavender', bg: 'rgba(124, 58, 237, 0.08)', bgDark: 'rgba(167, 139, 250, 0.15)', bgStrong: 'rgba(124, 58, 237, 0.17)', bgStrongDark: 'rgba(167, 139, 250, 0.26)', fg: '#6D28D9', fgDark: '#A78BFA' },
-  { id: 'rose', bg: 'rgba(225, 29, 72, 0.08)', bgDark: 'rgba(251, 113, 133, 0.15)', bgStrong: 'rgba(225, 29, 72, 0.16)', bgStrongDark: 'rgba(251, 113, 133, 0.25)', fg: '#BE123C', fgDark: '#FB7185' },
+  {
+    id: 'teal',
+    bg: 'rgba(15, 118, 110, 0.08)',
+    bgDark: 'rgba(20, 184, 166, 0.15)',
+    bgStrong: 'rgba(15, 118, 110, 0.17)',
+    bgStrongDark: 'rgba(20, 184, 166, 0.26)',
+    fg: '#0F766E',
+    fgDark: '#2DD4BF',
+    grad: ['#F1FCF9', '#CEEFE8'],
+    gradDark: ['#182927', '#133732'],
+    softGrad: ['#FFFFFF', '#E6F8F4'],
+    softGradDark: ['#1D2224', '#162C29'],
+    border: 'rgba(15, 118, 110, 0.13)',
+    borderDark: 'rgba(45, 212, 191, 0.16)',
+  },
+  {
+    id: 'sky',
+    bg: 'rgba(14, 165, 233, 0.08)',
+    bgDark: 'rgba(56, 189, 248, 0.15)',
+    bgStrong: 'rgba(14, 165, 233, 0.18)',
+    bgStrongDark: 'rgba(56, 189, 248, 0.26)',
+    fg: '#0284C7',
+    fgDark: '#38BDF8',
+    grad: ['#F2FAFF', '#D2ECFE'],
+    gradDark: ['#182432', '#132D45'],
+    softGrad: ['#FFFFFF', '#E8F5FE'],
+    softGradDark: ['#1C2026', '#152739'],
+    border: 'rgba(14, 165, 233, 0.14)',
+    borderDark: 'rgba(56, 189, 248, 0.16)',
+  },
+  {
+    id: 'amber',
+    bg: 'rgba(217, 119, 6, 0.08)',
+    bgDark: 'rgba(245, 158, 11, 0.15)',
+    bgStrong: 'rgba(217, 119, 6, 0.18)',
+    bgStrongDark: 'rgba(245, 158, 11, 0.26)',
+    fg: '#B45309',
+    fgDark: '#FBBF24',
+    grad: ['#FFFBF0', '#FCE6B2'],
+    gradDark: ['#292217', '#3B2B15'],
+    softGrad: ['#FFFFFF', '#FEF4D8'],
+    softGradDark: ['#221F1B', '#2F2516'],
+    border: 'rgba(217, 119, 6, 0.15)',
+    borderDark: 'rgba(245, 158, 11, 0.17)',
+  },
+  {
+    id: 'emerald',
+    bg: 'rgba(16, 185, 129, 0.08)',
+    bgDark: 'rgba(16, 185, 129, 0.15)',
+    bgStrong: 'rgba(16, 185, 129, 0.18)',
+    bgStrongDark: 'rgba(16, 185, 129, 0.26)',
+    fg: '#047857',
+    fgDark: '#34D399',
+    grad: ['#F1FCF6', '#C9F3DF'],
+    gradDark: ['#162821', '#12382A'],
+    softGrad: ['#FFFFFF', '#E4F9EF'],
+    softGradDark: ['#1B221F', '#142C23'],
+    border: 'rgba(16, 185, 129, 0.14)',
+    borderDark: 'rgba(52, 211, 153, 0.16)',
+  },
+  {
+    id: 'lavender',
+    bg: 'rgba(124, 58, 237, 0.08)',
+    bgDark: 'rgba(167, 139, 250, 0.15)',
+    bgStrong: 'rgba(124, 58, 237, 0.17)',
+    bgStrongDark: 'rgba(167, 139, 250, 0.26)',
+    fg: '#6D28D9',
+    fgDark: '#A78BFA',
+    grad: ['#F7F4FF', '#E2D4FD'],
+    gradDark: ['#231D32', '#2F2248'],
+    softGrad: ['#FFFFFF', '#EFE8FE'],
+    softGradDark: ['#1F1C26', '#28203B'],
+    border: 'rgba(124, 58, 237, 0.13)',
+    borderDark: 'rgba(167, 139, 250, 0.16)',
+  },
+  {
+    id: 'rose',
+    bg: 'rgba(225, 29, 72, 0.08)',
+    bgDark: 'rgba(251, 113, 133, 0.15)',
+    bgStrong: 'rgba(225, 29, 72, 0.16)',
+    bgStrongDark: 'rgba(251, 113, 133, 0.25)',
+    fg: '#BE123C',
+    fgDark: '#FB7185',
+    grad: ['#FFF3F6', '#FFD6E0'],
+    gradDark: ['#2B1B21', '#401E2B'],
+    softGrad: ['#FFFFFF', '#FFE8EE'],
+    softGradDark: ['#221B1F', '#331C26'],
+    border: 'rgba(225, 29, 72, 0.13)',
+    borderDark: 'rgba(251, 113, 133, 0.16)',
+  },
 ];
 
 export const FONTS = {
@@ -314,6 +404,20 @@ export const WEB_EASE_TRANSITION: ViewStyle =
       } as ViewStyle)
     : {};
 
+/** Shared subtle frosted blur overlay for bottom sheets & modals. */
+export function getBlurBackdropStyle(isDark = false): ViewStyle {
+  if (Platform.OS === 'web') {
+    return {
+      backgroundColor: isDark ? 'rgba(10, 10, 14, 0.54)' : 'rgba(18, 14, 12, 0.32)',
+      backdropFilter: 'blur(9px)',
+      WebkitBackdropFilter: 'blur(9px)',
+    } as ViewStyle;
+  }
+  return {
+    backgroundColor: isDark ? 'rgba(10, 10, 14, 0.54)' : 'rgba(18, 14, 12, 0.34)',
+  };
+}
+
 /** Shared secondary action / active tag style: crisp white background with brand border. */
 export function getOutlinedBrandStyle(theme: ThemePalette): ViewStyle {
   return {
@@ -372,6 +476,21 @@ function formatReadableForeground(r: number, g: number, b: number, isDark: boole
   return `rgb(${nr}, ${ng}, ${nb})`;
 }
 
+function mixRgbHex(
+  r: number,
+  g: number,
+  b: number,
+  baseR: number,
+  baseG: number,
+  baseB: number,
+  ratio: number
+): string {
+  const mr = Math.round(baseR + (r - baseR) * ratio);
+  const mg = Math.round(baseG + (g - baseG) * ratio);
+  const mb = Math.round(baseB + (b - baseB) * ratio);
+  return `rgb(${mr}, ${mg}, ${mb})`;
+}
+
 export function getPastel(colorId: PastelId, isDark: boolean) {
   const found = PASTELS.find((p) => p.id === colorId);
   if (found) {
@@ -379,14 +498,27 @@ export function getPastel(colorId: PastelId, isDark: boolean) {
       bg: isDark ? found.bgDark : found.bg,
       bgStrong: isDark ? found.bgStrongDark : found.bgStrong,
       fg: isDark ? found.fgDark : found.fg,
+      gradient: isDark ? found.gradDark : found.grad,
+      softGradient: isDark ? found.softGradDark : found.softGrad,
+      border: isDark ? found.borderDark : found.border,
     };
   }
   const rgb = parseHexRgb(colorId);
   if (rgb) {
+    const base = isDark ? [28, 25, 29] : [255, 255, 255];
     return {
       bg: `rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, ${isDark ? 0.16 : 0.10})`,
       bgStrong: `rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, ${isDark ? 0.27 : 0.19})`,
       fg: formatReadableForeground(rgb.r, rgb.g, rgb.b, isDark),
+      gradient: [
+        mixRgbHex(rgb.r, rgb.g, rgb.b, base[0], base[1], base[2], isDark ? 0.10 : 0.06),
+        mixRgbHex(rgb.r, rgb.g, rgb.b, base[0], base[1], base[2], isDark ? 0.24 : 0.20),
+      ] as [string, string],
+      softGradient: [
+        mixRgbHex(rgb.r, rgb.g, rgb.b, base[0], base[1], base[2], isDark ? 0.06 : 0.02),
+        mixRgbHex(rgb.r, rgb.g, rgb.b, base[0], base[1], base[2], isDark ? 0.16 : 0.11),
+      ] as [string, string],
+      border: `rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, ${isDark ? 0.18 : 0.14})`,
     };
   }
   const fallback = PASTELS[0];
@@ -394,5 +526,8 @@ export function getPastel(colorId: PastelId, isDark: boolean) {
     bg: isDark ? fallback.bgDark : fallback.bg,
     bgStrong: isDark ? fallback.bgStrongDark : fallback.bgStrong,
     fg: isDark ? fallback.fgDark : fallback.fg,
+    gradient: isDark ? fallback.gradDark : fallback.grad,
+    softGradient: isDark ? fallback.softGradDark : fallback.softGrad,
+    border: isDark ? fallback.borderDark : fallback.border,
   };
 }

@@ -18,6 +18,7 @@ import {
   BADGE_XS,
   BADGE_XS_TEXT,
   FONTS,
+  getBlurBackdropStyle,
   getGlassCardStyle,
   getOutlinedBrandStyle,
   RADII,
@@ -476,7 +477,7 @@ export const CalendarHeader: React.FC = () => {
       onRequestClose={() => setMonthModalOpen(false)}
     >
       <Pressable
-        style={styles.sheetBackdrop}
+        style={[styles.sheetBackdrop, getBlurBackdropStyle(theme.isDark)]}
         onPress={() => setMonthModalOpen(false)}
       >
         <Pressable

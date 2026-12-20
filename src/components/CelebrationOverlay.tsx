@@ -10,26 +10,29 @@ import {
   Text,
   View,
 } from 'react-native';
-import { Check } from 'lucide-react-native';
+import Svg, { Circle, Defs, Path, RadialGradient, Stop } from 'react-native-svg';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useKora } from '../store/useKoraStore';
 import {
   BADGE_XS,
   BADGE_XS_TEXT,
   FONTS,
-  getPastel,
+  getBlurBackdropStyle,
   RADII,
   WEB_EASE_TRANSITION,
 } from '../theme/tokens';
 import { getDict } from '../i18n/translations';
-import { addDays, getToday, toDateKey } from '../utils/dates';
+import { computeKoraMilestones } from '../utils/milestones';
 import {
   FullDaySunburstGraphic,
-  HabitCompleteGraphic,
+  HEX_TONE_PALETTE,
+  HexBadgeGraphic,
+  MedalCompleteGraphic,
   StreakFlameGraphic,
 } from './CelebrationGraphics';
+import { ConnectedStreakStrip } from './ConnectedStreakStrip';
 
-const CONFETTI_COLORS = ['#EA580C', '#10B981', '#F59E0B', '#38BDF8', '#FB923C', '#34D399'];
+const CONFETTI_COLORS = ['#FF7A1A', '#10B981', '#F59E0B', '#38BDF8', '#FB7185', '#A855F7'];
 
 const ConfettiBurst: React.FC<{ count: number; triggerKey: number }> = ({
   count,
@@ -83,7 +86,7 @@ const ConfettiBurst: React.FC<{ count: number; triggerKey: number }> = ({
             style={{
               position: 'absolute',
               left: width / 2,
-              top: height * 0.42,
+              top: height * 0.4,
               width: p.size,
               height: p.isCircle ? p.size : p.size * 0.55,
               borderRadius: p.isCircle ? p.size / 2 : 2,
@@ -98,13 +101,41 @@ const ConfettiBurst: React.FC<{ count: number; triggerKey: number }> = ({
   );
 };
 
-export const CelebrationOverlay: React.FC = () => {
+const SunburstGlowBackdrop: React.FC<{ color: string }> = ({ color }) => (
+  <Svg width={240} height={190} viewBox="0 0 240 190" fill="none" style={styles.sunburstSvg}>
+    <Defs>
+      <RadialGradient id="badgeSpotAura" cx="50%" cy="54%" r="50%">
+        <Stop offset="0%" stopColor={color} stopOpacity={0.28} />
+        <Stop offset="65%" stopColor={color} stopOpacity={0.07} />
+        <Stop offset="100%" stopColor={color} stopOpacity={0} />
+      </RadialGradient>
+    </Defs>
+    <Circle cx={120} cy={104} r={90} fill="url(#badgeSpotAura)" />
+    <Path d="M120 104L74 12H98L120 104Z" fill={color} fillOpacity={0.08} />
+    <Path d="M120 104L142 12H166L120 104Z" fill={color} fillOpacity={0.08} />
+    <Path d="M120 104L22 52L34 32L120 104Z" fill={color} fillOpacity={0.08} />
+    <Path d="M120 104L206 32L218 52L120 104Z" fill={color} fillOpacity={0.08} />
+    <Path d="M120 104L12 104V82L120 104Z" fill={color} fillOpacity={0.07} />
+    <Path d="M120 104L228 82V104L120 104Z" fill={color} fillOpacity={0.07} />
+  </Svg>
+);
+
+interface CelebrationOverlayProps {
+  onViewBadge?: (badgeId: string) => void;
+}
+
+export const CelebrationOverlay: React.FC<CelebrationOverlayProps> = ({
+  onViewBadge,
+}) => {
   const {
     state,
     theme,
     celebration,
     dismissCelebration,
     getDayStats,
+    getOverallStreak,
+    getHabitBestStreak,
+    myPods,
     quickCompletionName,
     undoQuickCompletion,
   } = useKora();
@@ -135,7 +166,7 @@ export const CelebrationOverlay: React.FC = () => {
           easing: Easing.out(Easing.cubic),
           useNativeDriver: true,
         }).start(() => dismissCelebration());
-      }, 2500);
+      }, 2600);
       return () => clearTimeout(timer);
     }
 
@@ -157,6 +188,31 @@ export const CelebrationOverlay: React.FC = () => {
     }
   }, [celebration, cardAnim, dotAnims, dismissCelebration]);
 
+  const badgeMilestone = useMemo(() => {
+    if (celebration?.kind !== 'badge' || !celebration.badgeId) return null;
+    const list = computeKoraMilestones({
+      habits: state.habits,
+      logs: state.logs,
+      overallStreak: getOverallStreak(),
+      podCount: myPods.length,
+      getDayStats,
+      getHabitBestStreak,
+      dict,
+      unlockedMilestones: state.unlockedMilestones,
+    });
+    return list.find((m) => m.id === celebration.badgeId) ?? null;
+  }, [
+    celebration,
+    state.habits,
+    state.logs,
+    state.unlockedMilestones,
+    myPods.length,
+    getOverallStreak,
+    getDayStats,
+    getHabitBestStreak,
+    dict,
+  ]);
+
   if (!celebration) return null;
 
   const scale = cardAnim.interpolate({
@@ -164,9 +220,106 @@ export const CelebrationOverlay: React.FC = () => {
     outputRange: [0.86, 1],
   });
 
+  // 1. First-Time Badge Unlock Spotlight (Image 1 style)
+  if (celebration.kind === 'badge' && badgeMilestone) {
+    const palette = HEX_TONE_PALETTE[badgeMilestone.tone];
+
+    return (
+      <Modal
+        visible
+        transparent
+        animationType="fade"
+        onRequestClose={dismissCelebration}
+      >
+        <Pressable
+          style={[styles.overlayBackdrop, getBlurBackdropStyle(theme.isDark)]}
+          onPress={dismissCelebration}
+        >
+          <ConfettiBurst count={36} triggerKey={triggerRef.current} />
+          <Animated.View
+            style={[
+              styles.badgeUnlockCard,
+              {
+                backgroundColor: theme.card,
+                opacity: cardAnim,
+                transform: [{ scale }],
+              },
+            ]}
+          >
+            <Pressable onPress={(e) => e.stopPropagation()} style={styles.overlayInner}>
+              <View style={styles.sunburstStage}>
+                <SunburstGlowBackdrop color={palette.faceTop} />
+                <HexBadgeGraphic
+                  valueLabel={badgeMilestone.valueLabel}
+                  unitLabel={badgeMilestone.unitLabel}
+                  tone={badgeMilestone.tone}
+                  unlocked
+                  isDark={theme.isDark}
+                  size={108}
+                />
+              </View>
+
+              <Text style={[styles.badgeCaptionName, { color: theme.textSecondary }]}>
+                {badgeMilestone.title}
+              </Text>
+
+              <Text style={[styles.badgeUnlockHeadline, { color: theme.textPrimary }]}>
+                {dict.badgeUnlockHeadline}
+              </Text>
+              <Text style={[styles.badgeUnlockSub, { color: theme.textSecondary }]}>
+                {dict.badgeUnlockSub(state.profile.name)}
+              </Text>
+
+              <Pressable
+                onPress={() => {
+                  const id = badgeMilestone.id;
+                  dismissCelebration();
+                  setTimeout(() => onViewBadge?.(id), 80);
+                }}
+                style={({ pressed }) => [
+                  styles.badgePrimaryBtn,
+                  WEB_EASE_TRANSITION,
+                  Platform.OS === 'web' && ({ outlineStyle: 'none' } as object),
+                  {
+                    backgroundColor: theme.ink,
+                    opacity: pressed ? 0.85 : 1,
+                  },
+                ]}
+              >
+                <Text
+                  style={[
+                    styles.badgePrimaryText,
+                    { color: theme.isDark ? '#1C1917' : '#FFFFFF' },
+                  ]}
+                >
+                  {dict.badgeUnlockViewBtn}
+                </Text>
+              </Pressable>
+
+              <Pressable
+                onPress={dismissCelebration}
+                style={({ pressed }) => [
+                  styles.badgeGhostBtn,
+                  { opacity: pressed ? 0.65 : 1 },
+                ]}
+              >
+                <Text style={[styles.badgeGhostText, { color: theme.textSecondary }]}>
+                  {dict.badgeUnlockHomeBtn}
+                </Text>
+              </Pressable>
+            </Pressable>
+          </Animated.View>
+        </Pressable>
+      </Modal>
+    );
+  }
+
+  // 2. Single Habit / Slot Completion Medal Celebration (Image 3 style)
   if (celebration.kind === 'habit' && celebration.habit) {
     const habit = celebration.habit;
-    const pastel = getPastel(habit.color, theme.isDark);
+    const habitDisplayName = celebration.slotTime
+      ? `${habit.name} · ${celebration.slotTime}`
+      : habit.name;
     const cheerList = dict.cheers(state.profile.name);
     const cheer = cheerList[triggerRef.current % cheerList.length];
     const canUndoHere = quickCompletionName === habit.name;
@@ -178,8 +331,11 @@ export const CelebrationOverlay: React.FC = () => {
         animationType="fade"
         onRequestClose={dismissCelebration}
       >
-        <Pressable style={styles.overlayBackdrop} onPress={dismissCelebration}>
-          <ConfettiBurst count={28} triggerKey={triggerRef.current} />
+        <Pressable
+          style={[styles.overlayBackdrop, getBlurBackdropStyle(theme.isDark)]}
+          onPress={dismissCelebration}
+        >
+          <ConfettiBurst count={30} triggerKey={triggerRef.current} />
           <Animated.View
             style={[
               styles.habitCard,
@@ -195,15 +351,15 @@ export const CelebrationOverlay: React.FC = () => {
                 style={[
                   BADGE_XS,
                   styles.habitTopPill,
-                  { backgroundColor: pastel.bg },
+                  { backgroundColor: 'rgba(16, 185, 129, 0.14)' },
                 ]}
               >
-                <Text style={[BADGE_XS_TEXT, { color: pastel.fg }]}>
+                <Text style={[BADGE_XS_TEXT, { color: '#059669' }]}>
                   {dict.habitPlusOneBadge(celebration.habitStreak ?? 1)}
                 </Text>
               </View>
 
-              <HabitCompleteGraphic habit={habit} isDark={theme.isDark} size={116} />
+              <MedalCompleteGraphic size={126} />
 
               <Text style={[styles.habitHeadline, { color: theme.textPrimary }]}>
                 {cheer}
@@ -212,7 +368,7 @@ export const CelebrationOverlay: React.FC = () => {
                 numberOfLines={1}
                 style={[styles.habitSub, { color: theme.textSecondary }]}
               >
-                {dict.habitDoneLine(habit.name)}
+                {dict.habitDoneLine(habitDisplayName)}
               </Text>
 
               <View style={styles.habitActionRow}>
@@ -239,7 +395,7 @@ export const CelebrationOverlay: React.FC = () => {
                   onPress={dismissCelebration}
                   style={({ pressed }) => [
                     styles.habitPrimaryWrap,
-                    canUndoHere ? { flex: 1 } : { minWidth: 150 },
+                    canUndoHere ? { flex: 1 } : { minWidth: 164 },
                     { opacity: pressed ? 0.85 : 1 },
                   ]}
                 >
@@ -260,15 +416,16 @@ export const CelebrationOverlay: React.FC = () => {
     );
   }
 
-  // Full-Day or Streak Milestone Center Celebration
-  const today = getToday();
-  const locale = lang === 'vi' ? 'vi-VN' : 'en-US';
+  // 3. Full-Day or Streak Milestone Celebration (Image 4 Flame + Connected 7-Day Strip)
   const streakCount = celebration.streakCount ?? 1;
   const isFullDay = !!celebration.isFullDay;
 
   return (
     <Modal visible transparent animationType="fade" onRequestClose={dismissCelebration}>
-      <Pressable style={styles.overlayBackdrop} onPress={dismissCelebration}>
+      <Pressable
+        style={[styles.overlayBackdrop, getBlurBackdropStyle(theme.isDark)]}
+        onPress={dismissCelebration}
+      >
         <ConfettiBurst count={44} triggerKey={triggerRef.current} />
         <Animated.View
           style={[
@@ -285,14 +442,14 @@ export const CelebrationOverlay: React.FC = () => {
               style={[
                 BADGE_XS,
                 styles.overlayBadge,
-                { backgroundColor: isFullDay ? theme.brandLight : theme.amberSoft },
+                { backgroundColor: isFullDay ? theme.brandLight : 'rgba(255, 122, 26, 0.14)' },
               ]}
             >
               <Text
                 style={[
                   BADGE_XS_TEXT,
                   styles.overlayBadgeText,
-                  { color: isFullDay ? theme.brand : theme.amber },
+                  { color: isFullDay ? theme.brand : '#EA580C' },
                 ]}
               >
                 {isFullDay ? dict.streakBadgeFull : dict.streakBadgeExt}
@@ -316,54 +473,18 @@ export const CelebrationOverlay: React.FC = () => {
                 : dict.streakSubExt(celebration.habitName ?? '', state.profile.name)}
             </Text>
 
-            {/* 7-day Staggered Streak Strip */}
-            <View style={[styles.stripBox, { backgroundColor: theme.surfaceSubtle }]}>
-              {Array.from({ length: 7 }).map((_, idx) => {
-                const offset = 6 - idx;
-                const d = addDays(today, -offset);
-                const st = getDayStats(toDateKey(d));
-                const active = st.pct >= 60;
-                const isTodayDot = offset === 0;
-                const label = d
-                  .toLocaleDateString(locale, { weekday: 'short' })
-                  .slice(0, 2);
-
-                return (
-                  <Animated.View
-                    key={idx}
-                    style={[
-                      styles.stripCol,
-                      {
-                        opacity: dotAnims[idx],
-                        transform: [{ scale: dotAnims[idx] }],
-                      },
-                    ]}
-                  >
-                    <Text style={[styles.stripDay, { color: theme.textSecondary }]}>
-                      {label.toUpperCase()}
-                    </Text>
-                    <View
-                      style={[
-                        styles.stripDot,
-                        {
-                          backgroundColor: active
-                            ? isTodayDot
-                              ? theme.brand
-                              : theme.mint
-                            : theme.card,
-                        },
-                      ]}
-                    >
-                      {active && <Check size={12} color="#FFFFFF" strokeWidth={3} />}
-                    </View>
-                  </Animated.View>
-                );
-              })}
+            <View style={styles.streakStripWrap}>
+              <ConnectedStreakStrip
+                getDayStats={getDayStats}
+                language={lang}
+                theme={theme}
+                dotAnims={dotAnims}
+              />
             </View>
 
             <Pressable onPress={dismissCelebration} style={{ width: '100%' }}>
               <LinearGradient
-                colors={theme.brandGradient}
+                colors={['#FF8A2B', '#FF6200']}
                 start={{ x: 0, y: 0 }}
                 end={{ x: 1, y: 1 }}
                 style={styles.ctaBtn}
@@ -381,14 +502,13 @@ export const CelebrationOverlay: React.FC = () => {
 const styles = StyleSheet.create({
   overlayBackdrop: {
     flex: 1,
-    backgroundColor: 'rgba(18, 14, 12, 0.50)',
     alignItems: 'center',
     justifyContent: 'center',
     padding: 20,
   },
   habitCard: {
     width: '100%',
-    maxWidth: 312,
+    maxWidth: 316,
     borderRadius: 28,
     paddingHorizontal: 22,
     paddingVertical: 22,
@@ -399,21 +519,21 @@ const styles = StyleSheet.create({
     elevation: 12,
   },
   habitTopPill: {
-    marginBottom: 8,
+    marginBottom: 6,
   },
   habitHeadline: {
     fontFamily: FONTS.extraBold,
-    fontSize: 21,
+    fontSize: 22,
     letterSpacing: -0.4,
     textAlign: 'center',
-    marginTop: 6,
+    marginTop: 4,
   },
   habitSub: {
     fontFamily: FONTS.medium,
     fontSize: 13,
     textAlign: 'center',
     marginTop: 3,
-    marginBottom: 16,
+    marginBottom: 18,
   },
   habitActionRow: {
     width: '100%',
@@ -425,7 +545,7 @@ const styles = StyleSheet.create({
   habitGhostBtn: {
     borderRadius: 999,
     paddingHorizontal: 14,
-    paddingVertical: 10,
+    paddingVertical: 11,
   },
   habitGhostText: {
     fontFamily: FONTS.semiBold,
@@ -437,28 +557,29 @@ const styles = StyleSheet.create({
   },
   habitPrimaryBtn: {
     borderRadius: 999,
-    paddingHorizontal: 18,
-    paddingVertical: 10,
+    paddingHorizontal: 20,
+    paddingVertical: 11,
     alignItems: 'center',
   },
   habitPrimaryText: {
     color: '#FFFFFF',
     fontFamily: FONTS.bold,
-    fontSize: 13,
+    fontSize: 13.5,
   },
   overlayCard: {
     width: '100%',
-    maxWidth: 348,
+    maxWidth: 356,
     borderRadius: 28,
     padding: 24,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 14 },
-    shadowOpacity: 0.25,
+    shadowOpacity: 0.24,
     shadowRadius: 28,
     elevation: 12,
   },
   overlayInner: {
     alignItems: 'center',
+    width: '100%',
   },
   overlayBadge: {
     marginBottom: 6,
@@ -472,7 +593,7 @@ const styles = StyleSheet.create({
     letterSpacing: -0.4,
     fontVariant: ['tabular-nums'],
     textAlign: 'center',
-    marginTop: 6,
+    marginTop: 4,
     marginBottom: 4,
   },
   overlaySub: {
@@ -480,35 +601,15 @@ const styles = StyleSheet.create({
     fontSize: 13,
     lineHeight: 19,
     textAlign: 'center',
-    marginBottom: 18,
+    marginBottom: 16,
     paddingHorizontal: 6,
   },
-  stripBox: {
+  streakStripWrap: {
     width: '100%',
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    paddingHorizontal: 10,
-    paddingVertical: 11,
-    borderRadius: 16,
-    marginBottom: 20,
-  },
-  stripCol: {
-    alignItems: 'center',
-    gap: 6,
-  },
-  stripDay: {
-    fontFamily: FONTS.semiBold,
-    fontSize: 10,
-  },
-  stripDot: {
-    width: 28,
-    height: 28,
-    borderRadius: 14,
-    alignItems: 'center',
-    justifyContent: 'center',
+    marginBottom: 18,
   },
   ctaBtn: {
-    borderRadius: RADII.input,
+    borderRadius: RADII.pill,
     paddingVertical: 14,
     alignItems: 'center',
   },
@@ -516,5 +617,69 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
     fontFamily: FONTS.bold,
     fontSize: 15,
+  },
+  badgeUnlockCard: {
+    width: '100%',
+    maxWidth: 344,
+    borderRadius: 30,
+    paddingHorizontal: 24,
+    paddingVertical: 26,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 16 },
+    shadowOpacity: 0.25,
+    shadowRadius: 30,
+    elevation: 14,
+  },
+  sunburstStage: {
+    position: 'relative',
+    width: 220,
+    height: 156,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  sunburstSvg: {
+    position: 'absolute',
+    top: -16,
+  },
+  badgeCaptionName: {
+    fontFamily: FONTS.semiBold,
+    fontSize: 12.5,
+    marginTop: 2,
+    marginBottom: 12,
+  },
+  badgeUnlockHeadline: {
+    fontFamily: FONTS.extraBold,
+    fontSize: 24,
+    letterSpacing: -0.5,
+    textAlign: 'center',
+    marginBottom: 6,
+  },
+  badgeUnlockSub: {
+    fontFamily: FONTS.regular,
+    fontSize: 13,
+    lineHeight: 19,
+    textAlign: 'center',
+    marginBottom: 22,
+    paddingHorizontal: 6,
+  },
+  badgePrimaryBtn: {
+    width: '100%',
+    height: 48,
+    borderRadius: RADII.pill,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 8,
+  },
+  badgePrimaryText: {
+    fontFamily: FONTS.bold,
+    fontSize: 15,
+  },
+  badgeGhostBtn: {
+    paddingVertical: 8,
+    paddingHorizontal: 16,
+  },
+  badgeGhostText: {
+    fontFamily: FONTS.semiBold,
+    fontSize: 13.5,
   },
 });

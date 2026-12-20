@@ -131,6 +131,9 @@ export interface AppNotification {
   body: string;
   createdAt: string; // ISO timestamp
   read: boolean;
+  habitId?: string;
+  habitIcon?: HabitIconName;
+  habitColor?: PastelId;
 }
 
 export interface AppSettings {
@@ -153,6 +156,7 @@ export interface AppState {
   settings: AppSettings;
   firedReminderKeys?: Record<string, string[]>;
   guestAccount?: GuestAccountState;
+  unlockedMilestones?: Record<string, string>;
 }
 
 export interface DayStats {
@@ -164,12 +168,14 @@ export interface DayStats {
 }
 
 export interface CelebrationEvent {
-  kind: 'habit' | 'streak';
+  kind: 'habit' | 'streak' | 'badge';
   habit?: Habit;
+  slotTime?: string;
   habitStreak?: number;
   streakCount?: number;
   isFullDay?: boolean;
   habitName?: string;
+  badgeId?: string;
 }
 
 export interface CommunityBlueprint {
