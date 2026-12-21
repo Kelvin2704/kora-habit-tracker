@@ -227,6 +227,8 @@ export const WeeklyStoryModal: React.FC<WeeklyStoryModalProps> = ({
       getHabitBestStreak,
       dict,
       unlockedMilestones: state.unlockedMilestones,
+      shieldUsedCount: streakShields.protectedDates.length,
+      reflectionCount: Object.keys(state.dailyReflections ?? {}).length,
     });
     const unlockedBadges = milestones.filter((m) => m.unlocked);
 

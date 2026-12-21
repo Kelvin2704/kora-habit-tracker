@@ -8,7 +8,7 @@ import {
   useWindowDimensions,
   View,
 } from 'react-native';
-import { Award, CheckCircle2, ChevronLeft } from 'lucide-react-native';
+import { Award, Check, CheckCircle2, ChevronLeft, Compass } from 'lucide-react-native';
 import { useKora } from '../store/useKoraStore';
 import {
   BADGE_XS,
@@ -16,6 +16,7 @@ import {
   FONTS,
   getDarkRimStyle,
   getGlassCardStyle,
+  getOutlinedBrandStyle,
   RADII,
   WEB_EASE_TRANSITION,
 } from '../theme/tokens';
@@ -32,13 +33,32 @@ interface MilestonesScreenProps {
   onBack: () => void;
 }
 
-const CATEGORY_ORDER: MilestoneCategory[] = ['start', 'streak', 'volume'];
+type MilestoneFilter = 'all' | 'unlocked' | 'locked';
+
+const CATEGORY_ORDER: MilestoneCategory[] = [
+  'start',
+  'streak',
+  'resilience',
+  'mastery',
+  'rhythm',
+];
+
+const ROADMAP_STREAK_IDS = [
+  'streak_3',
+  'streak_7',
+  'streak_14',
+  'streak_21',
+  'streak_30',
+  'streak_66',
+  'streak_100',
+];
 
 export const MilestonesScreen: React.FC<MilestonesScreenProps> = ({ onBack }) => {
   const {
     state,
     theme,
     myPods,
+    streakShields,
     getOverallStreak,
     getDayStats,
     getHabitBestStreak,
@@ -54,6 +74,10 @@ export const MilestonesScreen: React.FC<MilestonesScreenProps> = ({ onBack }) =>
   const streak = getOverallStreak();
 
   const [selectedMilestone, setSelectedMilestone] = useState<KoraMilestone | null>(null);
+  const [filter, setFilter] = useState<MilestoneFilter>('all');
+
+  const shieldUsedCount = streakShields.protectedDates.length;
+  const reflectionCount = Object.keys(state.dailyReflections ?? {}).length;
 
   const milestones = useMemo(
     () =>
@@ -66,6 +90,8 @@ export const MilestonesScreen: React.FC<MilestonesScreenProps> = ({ onBack }) =>
         getHabitBestStreak,
         dict,
         unlockedMilestones: state.unlockedMilestones,
+        shieldUsedCount,
+        reflectionCount,
       }),
     [
       state.habits,
@@ -76,6 +102,8 @@ export const MilestonesScreen: React.FC<MilestonesScreenProps> = ({ onBack }) =>
       getDayStats,
       getHabitBestStreak,
       dict,
+      shieldUsedCount,
+      reflectionCount,
     ]
   );
 
@@ -83,23 +111,49 @@ export const MilestonesScreen: React.FC<MilestonesScreenProps> = ({ onBack }) =>
   const completionPct =
     milestones.length > 0 ? Math.round((unlockedCount / milestones.length) * 100) : 0;
 
+  const roadmapNodes = useMemo(
+    () =>
+      ROADMAP_STREAK_IDS.map((id) => milestones.find((m) => m.id === id)).filter(
+        (m): m is KoraMilestone => Boolean(m)
+      ),
+    [milestones]
+  );
+
+  const nextCloseMilestone = useMemo(() => {
+    const locked = milestones.filter((m) => !m.unlocked);
+    if (locked.length === 0) return null;
+    return locked.sort(
+      (a, b) =>
+        b.current / Math.max(1, b.target) - a.current / Math.max(1, a.target)
+    )[0];
+  }, [milestones]);
+
   const groupedSections = useMemo(() => {
     const titleMap: Record<MilestoneCategory, string> = {
       start: dict.milestoneCatStart,
       streak: dict.milestoneCatStreak,
-      volume: dict.milestoneCatVolume,
+      resilience: dict.milestoneCatResilience,
+      mastery: dict.milestoneCatMastery,
+      rhythm: dict.milestoneCatRhythm,
     };
     return CATEGORY_ORDER.map((category) => {
-      const items = milestones.filter((m) => m.category === category);
-      const groupUnlocked = items.filter((m) => m.unlocked).length;
+      const allInCat = milestones.filter((m) => m.category === category);
+      const groupUnlocked = allInCat.filter((m) => m.unlocked).length;
+      const items =
+        filter === 'all'
+          ? allInCat
+          : allInCat.filter((m) =>
+              filter === 'unlocked' ? m.unlocked : !m.unlocked
+            );
       return {
         category,
         title: titleMap[category],
         items,
+        totalInCat: allInCat.length,
         groupUnlocked,
       };
-    });
-  }, [milestones, dict]);
+    }).filter((g) => g.items.length > 0);
+  }, [milestones, dict, filter]);
 
   return (
     <ScrollView
@@ -186,6 +240,186 @@ export const MilestonesScreen: React.FC<MilestonesScreenProps> = ({ onBack }) =>
             ]}
           />
         </View>
+
+        {nextCloseMilestone && (
+          <Pressable
+            onPress={() => setSelectedMilestone(nextCloseMilestone)}
+            style={({ pressed }) => [
+              styles.nextTargetHintRow,
+              {
+                backgroundColor: theme.surfaceSubtle,
+                opacity: pressed ? 0.78 : 1,
+              },
+            ]}
+          >
+            <Compass size={14} color={theme.brand} strokeWidth={2.3} />
+            <Text
+              numberOfLines={1}
+              style={[styles.nextTargetText, { color: theme.textPrimary }]}
+            >
+              {dict.milestonesNextTarget(
+                nextCloseMilestone.title,
+                Math.max(1, nextCloseMilestone.target - nextCloseMilestone.current)
+              )}
+            </Text>
+          </Pressable>
+        )}
+      </View>
+
+      {/* Biểu đồ lộ trình duy trì (Habit Maintenance Progression Chart) */}
+      <View
+        style={[
+          styles.groupCard,
+          { backgroundColor: theme.card },
+          !theme.isDark && !theme.isGlass && styles.cardShadow,
+          getDarkRimStyle(theme),
+          glassCard,
+        ]}
+      >
+        <View style={{ gap: 2 }}>
+          <Text style={[styles.groupTitle, { color: theme.textPrimary }]}>
+            {dict.milestonesRoadmapTitle}
+          </Text>
+          <Text style={[styles.roadmapSub, { color: theme.textSecondary }]}>
+            {dict.milestonesRoadmapSub}
+          </Text>
+        </View>
+
+        <View style={styles.roadmapRow}>
+          {roadmapNodes.map((node, idx) => {
+            const isNextTarget =
+              !node.unlocked &&
+              (idx === 0 || roadmapNodes[idx - 1].unlocked);
+            const nodeBg = node.unlocked
+              ? '#10B981'
+              : isNextTarget
+              ? theme.brandLight
+              : theme.surfaceSubtle;
+            const nodeBorder = node.unlocked
+              ? '#10B981'
+              : isNextTarget
+              ? theme.brand
+              : theme.lineMuted;
+            return (
+              <React.Fragment key={node.id}>
+                {idx > 0 && (
+                  <View
+                    style={[
+                      styles.roadmapConnector,
+                      {
+                        backgroundColor: node.unlocked
+                          ? '#10B981'
+                          : isNextTarget
+                          ? theme.brand
+                          : theme.lineMuted,
+                        opacity: node.unlocked || isNextTarget ? 0.85 : 0.45,
+                      },
+                    ]}
+                  />
+                )}
+                <Pressable
+                  onPress={() => setSelectedMilestone(node)}
+                  style={({ pressed }) => [
+                    styles.roadmapNodeCol,
+                    WEB_EASE_TRANSITION,
+                    Platform.OS === 'web' && ({ outlineStyle: 'none' } as object),
+                    { opacity: pressed ? 0.78 : 1 },
+                  ]}
+                >
+                  <View
+                    style={[
+                      styles.roadmapCircle,
+                      {
+                        backgroundColor: nodeBg,
+                        borderColor: nodeBorder,
+                        borderWidth: isNextTarget ? 2 : 1.5,
+                      },
+                    ]}
+                  >
+                    {node.unlocked ? (
+                      <Check size={14} color="#FFFFFF" strokeWidth={2.8} />
+                    ) : (
+                      <Text
+                        style={[
+                          styles.roadmapValText,
+                          {
+                            color: isNextTarget
+                              ? theme.brand
+                              : theme.textSecondary,
+                          },
+                        ]}
+                      >
+                        {node.valueLabel}
+                      </Text>
+                    )}
+                  </View>
+                  <Text
+                    style={[
+                      styles.roadmapDayLbl,
+                      {
+                        color: node.unlocked
+                          ? '#059669'
+                          : isNextTarget
+                          ? theme.brand
+                          : theme.textSecondary,
+                        fontFamily:
+                          node.unlocked || isNextTarget
+                            ? FONTS.bold
+                            : FONTS.medium,
+                      },
+                    ]}
+                  >
+                    {node.valueLabel}d
+                  </Text>
+                </Pressable>
+              </React.Fragment>
+            );
+          })}
+        </View>
+      </View>
+
+      {/* Filter Pills */}
+      <View style={styles.filterRow}>
+        {(
+          [
+            { key: 'all', label: `${dict.milestonesFilterAll} (${milestones.length})` },
+            { key: 'unlocked', label: `${dict.milestonesFilterUnlocked} (${unlockedCount})` },
+            {
+              key: 'locked',
+              label: `${dict.milestonesFilterLocked} (${milestones.length - unlockedCount})`,
+            },
+          ] as { key: MilestoneFilter; label: string }[]
+        ).map((item) => {
+          const active = filter === item.key;
+          return (
+            <Pressable
+              key={item.key}
+              onPress={() => setFilter(item.key)}
+              style={({ pressed }) => [
+                styles.filterChip,
+                WEB_EASE_TRANSITION,
+                Platform.OS === 'web' && ({ outlineStyle: 'none' } as object),
+                active
+                  ? getOutlinedBrandStyle(theme)
+                  : {
+                      backgroundColor: theme.card,
+                      borderWidth: 1.25,
+                      borderColor: theme.lineMuted,
+                    },
+                { opacity: pressed ? 0.78 : 1 },
+              ]}
+            >
+              <Text
+                style={[
+                  styles.filterChipText,
+                  { color: active ? theme.brand : theme.textSecondary },
+                ]}
+              >
+                {item.label}
+              </Text>
+            </Pressable>
+          );
+        })}
       </View>
 
       {/* Categorized Grids */}
@@ -222,7 +456,7 @@ export const MilestonesScreen: React.FC<MilestonesScreenProps> = ({ onBack }) =>
                   },
                 ]}
               >
-                {group.groupUnlocked}/{group.items.length}
+                {group.groupUnlocked}/{group.totalInCat}
               </Text>
             </View>
           </View>
@@ -410,6 +644,72 @@ const styles = StyleSheet.create({
   progressFill: {
     height: '100%',
     borderRadius: RADII.pill,
+  },
+  nextTargetHintRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 7,
+    paddingHorizontal: 11,
+    paddingVertical: 8,
+    borderRadius: 12,
+  },
+  nextTargetText: {
+    flex: 1,
+    fontFamily: FONTS.semiBold,
+    fontSize: 12,
+  },
+  roadmapSub: {
+    fontFamily: FONTS.regular,
+    fontSize: 12,
+  },
+  roadmapRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    width: '100%',
+    paddingVertical: 4,
+  },
+  roadmapConnector: {
+    flex: 1,
+    minWidth: 6,
+    height: 3,
+    borderRadius: 999,
+    marginBottom: 18,
+    marginHorizontal: 1,
+  },
+  roadmapNodeCol: {
+    alignItems: 'center',
+    gap: 5,
+    width: 34,
+  },
+  roadmapCircle: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  roadmapValText: {
+    fontFamily: FONTS.bold,
+    fontSize: 11,
+    fontVariant: ['tabular-nums'],
+  },
+  roadmapDayLbl: {
+    fontSize: 10.5,
+    fontVariant: ['tabular-nums'],
+  },
+  filterRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+  },
+  filterChip: {
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: RADII.pill,
+  },
+  filterChipText: {
+    fontFamily: FONTS.semiBold,
+    fontSize: 12,
   },
   groupCard: {
     borderRadius: RADII.card,

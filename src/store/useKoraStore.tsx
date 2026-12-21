@@ -403,6 +403,8 @@ function applyMilestoneUnlocks(
     getHabitBestStreak: (habit) => computeHabitBestStreakForState(targetState, habit),
     dict,
     unlockedMilestones: targetState.unlockedMilestones,
+    shieldUsedCount: targetState.streakShields?.protectedDates.length ?? 0,
+    reflectionCount: Object.keys(targetState.dailyReflections ?? {}).length,
   });
 
   const existing = targetState.unlockedMilestones ?? {};

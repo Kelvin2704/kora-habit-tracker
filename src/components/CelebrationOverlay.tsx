@@ -296,6 +296,8 @@ export const CelebrationOverlay: React.FC<CelebrationOverlayProps> = ({
       getHabitBestStreak,
       dict,
       unlockedMilestones: state.unlockedMilestones,
+      shieldUsedCount: state.streakShields?.protectedDates.length ?? 0,
+      reflectionCount: Object.keys(state.dailyReflections ?? {}).length,
     });
     return list.find((m) => m.id === celebration.badgeId) ?? null;
   }, [
