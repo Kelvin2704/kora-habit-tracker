@@ -948,6 +948,106 @@ export default function App() {
     return () => clearTimeout(timer);
   }, []);
 
+  // Block text highlighting, hold-to-select, context menu, and HTML/content copying on web pages
+  // while keeping editable inputs/textareas functional.
+  useEffect(() => {
+    if (Platform.OS !== 'web' || typeof document === 'undefined') return;
+
+    const styleId = 'kora-copy-guard-style';
+    if (!document.getElementById(styleId)) {
+      const styleEl = document.createElement('style');
+      styleEl.id = styleId;
+      styleEl.textContent = [
+        'html, body, #root, #root * {',
+        '  -webkit-user-select: none !important;',
+        '  -moz-user-select: none !important;',
+        '  -ms-user-select: none !important;',
+        '  user-select: none !important;',
+        '  -webkit-touch-callout: none !important;',
+        '  -webkit-user-drag: none !important;',
+        '}',
+        'input, textarea, [contenteditable="true"], input *, textarea *, [contenteditable="true"] * {',
+        '  -webkit-user-select: text !important;',
+        '  -moz-user-select: text !important;',
+        '  -ms-user-select: text !important;',
+        '  user-select: text !important;',
+        '  -webkit-touch-callout: default !important;',
+        '}',
+        '@media print {',
+        '  body { display: none !important; }',
+        '}',
+      ].join('\n');
+      document.head.appendChild(styleEl);
+    }
+
+    const isEditableTarget = (target: EventTarget | null): boolean => {
+      if (!target || typeof (target as Element).closest !== 'function') return false;
+      return Boolean((target as Element).closest('input, textarea, [contenteditable="true"]'));
+    };
+
+    const handleSelectStart = (e: Event) => {
+      if (isEditableTarget(e.target)) return;
+      e.preventDefault();
+      if (typeof window !== 'undefined' && window.getSelection) {
+        window.getSelection()?.removeAllRanges?.();
+      }
+    };
+
+    const handleCopyOrCut = (e: ClipboardEvent) => {
+      if (isEditableTarget(e.target)) return;
+      e.preventDefault();
+      try {
+        e.clipboardData?.clearData?.();
+        e.clipboardData?.setData?.('text/plain', '');
+      } catch {
+        // Ignore browser clipboard restrictions
+      }
+      if (typeof window !== 'undefined' && window.getSelection) {
+        window.getSelection()?.removeAllRanges?.();
+      }
+    };
+
+    const handleContextMenu = (e: MouseEvent) => {
+      if (isEditableTarget(e.target)) return;
+      e.preventDefault();
+    };
+
+    const handleDragStart = (e: DragEvent) => {
+      e.preventDefault();
+    };
+
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (!(e.ctrlKey || e.metaKey)) return;
+      const key = e.key.toLowerCase();
+      if (key === 'u' || key === 's' || key === 'p') {
+        e.preventDefault();
+        return;
+      }
+      if (!isEditableTarget(e.target) && (key === 'c' || key === 'x' || key === 'a')) {
+        e.preventDefault();
+        if (typeof window !== 'undefined' && window.getSelection) {
+          window.getSelection()?.removeAllRanges?.();
+        }
+      }
+    };
+
+    document.addEventListener('selectstart', handleSelectStart, true);
+    document.addEventListener('copy', handleCopyOrCut as EventListener, true);
+    document.addEventListener('cut', handleCopyOrCut as EventListener, true);
+    document.addEventListener('contextmenu', handleContextMenu, true);
+    document.addEventListener('dragstart', handleDragStart, true);
+    document.addEventListener('keydown', handleKeyDown, true);
+
+    return () => {
+      document.removeEventListener('selectstart', handleSelectStart, true);
+      document.removeEventListener('copy', handleCopyOrCut as EventListener, true);
+      document.removeEventListener('cut', handleCopyOrCut as EventListener, true);
+      document.removeEventListener('contextmenu', handleContextMenu, true);
+      document.removeEventListener('dragstart', handleDragStart, true);
+      document.removeEventListener('keydown', handleKeyDown, true);
+    };
+  }, []);
+
   if (!fontsLoaded && !fontError && !fontTimedOut) {
     return (
       <View style={styles.loadingWrap}>

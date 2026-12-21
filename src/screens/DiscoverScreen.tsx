@@ -20,6 +20,7 @@ import {
   Layers,
   List,
   Lock,
+  LogIn,
   Plus,
   RefreshCw,
   Users,
@@ -726,6 +727,8 @@ export const DiscoverScreen: React.FC<DiscoverScreenProps> = ({
                 />
                 <Pressable
                   disabled={!inviteInput.trim() || joiningCode}
+                  accessibilityRole="button"
+                  accessibilityLabel={dict.podsJoinBtn}
                   onPress={() => {
                     void handleJoinByCode();
                   }}
@@ -744,11 +747,15 @@ export const DiscoverScreen: React.FC<DiscoverScreenProps> = ({
                     },
                   ]}
                 >
-                  <Text style={[styles.bpApplyText, { color: theme.brand }]}>
-                    {dict.podsJoinBtn}
-                  </Text>
+                  {joiningCode ? (
+                    <ActivityIndicator size="small" color={theme.brand} />
+                  ) : (
+                    <LogIn size={16} color={theme.brand} strokeWidth={2.3} />
+                  )}
                 </Pressable>
                 <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={dict.podsCreateBtn}
                   onPress={openCreateModal}
                   style={({ pressed }) => [
                     WEB_EASE_TRANSITION,
@@ -762,10 +769,7 @@ export const DiscoverScreen: React.FC<DiscoverScreenProps> = ({
                     end={{ x: 1, y: 1 }}
                     style={styles.toolbarPrimaryBtn}
                   >
-                    <Plus size={14} color="#FFFFFF" strokeWidth={2.4} />
-                    <Text style={styles.toolbarPrimaryText}>
-                      {dict.podsCreateBtn}
-                    </Text>
+                    <Plus size={17} color="#FFFFFF" strokeWidth={2.5} />
                   </LinearGradient>
                 </Pressable>
               </View>
@@ -1744,27 +1748,20 @@ const styles = StyleSheet.create({
     fontSize: 13,
   },
   toolbarOutlineBtn: {
+    width: 36,
     height: 36,
-    paddingHorizontal: 12,
-    borderRadius: RADII.pill,
+    borderRadius: 18,
     alignItems: 'center',
     justifyContent: 'center',
     flexShrink: 0,
   },
   toolbarPrimaryBtn: {
+    width: 36,
     height: 36,
-    paddingHorizontal: 13,
-    borderRadius: RADII.pill,
-    flexDirection: 'row',
+    borderRadius: 18,
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 4,
     flexShrink: 0,
-  },
-  toolbarPrimaryText: {
-    color: '#FFFFFF',
-    fontFamily: FONTS.bold,
-    fontSize: 12.5,
   },
   podCard: {
     borderRadius: RADII.card,
