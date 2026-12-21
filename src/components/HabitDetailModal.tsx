@@ -1,6 +1,6 @@
 import React from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { Pencil, Timer, X } from 'lucide-react-native';
+import { Award, BellOff, CheckCircle2, Pencil, RotateCcw, Sparkles, Timer, X } from 'lucide-react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Habit } from '../types/habit';
 import { useKora } from '../store/useKoraStore';
@@ -46,6 +46,10 @@ export const HabitDetailModal: React.FC<HabitDetailModalProps> = ({
     toggleCheckin,
     incrementHabit,
     toggleSkipHabit,
+    getAutonomyProgress,
+    startAutonomyChallenge,
+    graduateHabit,
+    reactivateMasteredHabit,
   } = useKora();
 
   const habit = habitId ? state.habits.find((h) => h.id === habitId) : null;
@@ -111,6 +115,12 @@ export const HabitDetailModal: React.FC<HabitDetailModalProps> = ({
     habit.days.length === 7
       ? dict.everyDay
       : habit.days.map((d) => dayNames[d]).join(', ');
+
+  const autonomy = getAutonomyProgress(habit);
+  const compounding30Text =
+    habit.type === 'counter'
+      ? dict.compounding30dReps(habit.target * 30, habit.unit)
+      : dict.compounding30dMins((habit.duration || 10) * 30);
 
   const subText =
     habit.timeOfDay === 'Anytime'
@@ -246,6 +256,122 @@ export const HabitDetailModal: React.FC<HabitDetailModalProps> = ({
                   ))}
                 </View>
               </View>
+            </View>
+
+            {/* Real Impact / Benefit & 30d Compounding */}
+            <View
+              style={[
+                styles.noteCard,
+                {
+                  backgroundColor: theme.isDark
+                    ? 'rgba(16, 185, 129, 0.14)'
+                    : 'rgba(16, 185, 129, 0.08)',
+                },
+              ]}
+            >
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                <Sparkles size={14} color="#10B981" strokeWidth={2.3} />
+                <Text style={[styles.noteLabel, { color: '#10B981', marginBottom: 0 }]}>
+                  {dict.benefitCardTitle.toUpperCase()}
+                </Text>
+              </View>
+              <Text style={[styles.noteText, { color: theme.textPrimary, fontFamily: FONTS.semiBold }]}>
+                {habit.benefit || dict.atomicIdentityCue}
+              </Text>
+              <Text style={[styles.compoundingSub, { color: theme.textSecondary }]}>
+                {compounding30Text}
+              </Text>
+            </View>
+
+            {/* Autonomy Challenge / Graduation Section */}
+            <View style={[styles.noteCard, { backgroundColor: theme.surfaceSubtle }]}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                {autonomy.stage === 'mastered' ? (
+                  <Award size={15} color="#10B981" strokeWidth={2.3} />
+                ) : (
+                  <BellOff size={15} color={theme.brand} strokeWidth={2.2} />
+                )}
+                <Text style={[styles.noteLabel, { color: theme.textSecondary, marginBottom: 0 }]}>
+                  {(autonomy.stage === 'mastered'
+                    ? dict.autonomyMasteredTitle
+                    : dict.autonomySectionTitle
+                  ).toUpperCase()}
+                </Text>
+              </View>
+
+              {autonomy.stage === 'building' && (
+                <>
+                  <Text style={[styles.noteText, { color: theme.textSecondary }]}>
+                    {dict.autonomyBuildingDesc}
+                  </Text>
+                  <Pressable
+                    onPress={() => startAutonomyChallenge(habit.id, 7)}
+                    style={[styles.autonomyBtn, getOutlinedBrandStyle(theme)]}
+                  >
+                    <BellOff size={14} color={theme.brand} strokeWidth={2.2} />
+                    <Text style={[styles.autonomyBtnText, { color: theme.brand }]}>
+                      {dict.autonomyStartBtn}
+                    </Text>
+                  </Pressable>
+                </>
+              )}
+
+              {autonomy.stage === 'autonomy' && (
+                <>
+                  <Text style={[styles.noteText, { color: theme.textPrimary, fontFamily: FONTS.semiBold }]}>
+                    {dict.autonomyActiveProgress(autonomy.daysCompleted, autonomy.targetDays)}
+                  </Text>
+                  <View style={[styles.autonomyTrack, { backgroundColor: theme.card }]}>
+                    <View
+                      style={[
+                        styles.autonomyFill,
+                        {
+                          backgroundColor: autonomy.readyToGraduate ? '#22C55E' : theme.brand,
+                          width: `${Math.min(
+                            100,
+                            Math.round((autonomy.daysCompleted / Math.max(1, autonomy.targetDays)) * 100)
+                          )}%`,
+                        },
+                      ]}
+                    />
+                  </View>
+                  <Text style={[styles.compoundingSub, { color: theme.textSecondary }]}>
+                    {dict.autonomyReadyGraduate}
+                  </Text>
+                  <Pressable
+                    onPress={() => {
+                      graduateHabit(habit.id);
+                      onClose();
+                    }}
+                    style={[styles.autonomySolidBtn, { backgroundColor: '#10B981' }]}
+                  >
+                    <CheckCircle2 size={15} color="#FFFFFF" strokeWidth={2.4} />
+                    <Text style={styles.autonomySolidBtnText}>
+                      {dict.autonomyGraduateBtn}
+                    </Text>
+                  </Pressable>
+                </>
+              )}
+
+              {autonomy.stage === 'mastered' && (
+                <>
+                  <Text style={[styles.noteText, { color: theme.textSecondary }]}>
+                    {dict.autonomyMasteredDesc}
+                  </Text>
+                  <Pressable
+                    onPress={() => {
+                      reactivateMasteredHabit(habit.id);
+                      onClose();
+                    }}
+                    style={[styles.autonomyBtn, getOutlinedBrandStyle(theme)]}
+                  >
+                    <RotateCcw size={14} color={theme.brand} strokeWidth={2.2} />
+                    <Text style={[styles.autonomyBtnText, { color: theme.brand }]}>
+                      {dict.autonomyReactivateBtn}
+                    </Text>
+                  </Pressable>
+                </>
+              )}
             </View>
 
             {/* Personal Note */}
@@ -615,5 +741,46 @@ const styles = StyleSheet.create({
     paddingTop: 12,
     paddingBottom: 20,
     marginTop: 8,
+  },
+  compoundingSub: {
+    fontFamily: FONTS.medium,
+    fontSize: 12,
+    lineHeight: 17,
+  },
+  autonomyBtn: {
+    marginTop: 4,
+    height: 40,
+    borderRadius: RADII.pill,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 7,
+  },
+  autonomyBtnText: {
+    fontFamily: FONTS.bold,
+    fontSize: 13,
+  },
+  autonomyTrack: {
+    height: 7,
+    borderRadius: 999,
+    overflow: 'hidden',
+  },
+  autonomyFill: {
+    height: '100%',
+    borderRadius: 999,
+  },
+  autonomySolidBtn: {
+    marginTop: 4,
+    height: 42,
+    borderRadius: RADII.pill,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 7,
+  },
+  autonomySolidBtnText: {
+    color: '#FFFFFF',
+    fontFamily: FONTS.bold,
+    fontSize: 13.5,
   },
 });

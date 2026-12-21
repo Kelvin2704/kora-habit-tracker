@@ -11,7 +11,6 @@ import {
 } from 'react-native';
 import {
   Bell,
-  Calendar,
   ChevronLeft,
   ChevronRight,
   Clock,
@@ -21,7 +20,6 @@ import {
   Layers,
   Palette,
   RotateCcw,
-  Send,
   Smartphone,
   Sun,
   Trash2,
@@ -73,14 +71,9 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({ onBack }) => {
     setReminderTime,
     exportBackupJson,
     importBackupJson,
-    exportCalendarIcs,
     replayOnboarding,
     clearAllData,
     showToast,
-    webPushStatus,
-    enableBackgroundPush,
-    disableBackgroundPush,
-    testBackgroundPush,
   } = useKora();
 
   const lang = state.settings.language;
@@ -179,13 +172,6 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({ onBack }) => {
     state.settings.notificationsEnabled && nextReminder
       ? `${dict.nextReminderPrefix}: ${nextReminder.habit.name} · ${nextReminder.time}`
       : dict.notificationsSub;
-
-  const webPushSubText =
-    webPushStatus === 'subscribed'
-      ? dict.webPushSubActive
-      : webPushStatus === 'denied'
-      ? dict.webPushSubDenied
-      : dict.webPushSubReady;
 
   const iconBoxBg = theme.surfaceSubtle;
   const dangerSoftBg = theme.isDark
@@ -462,88 +448,6 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({ onBack }) => {
           </View>
         </View>
 
-        {/* Background Web Push */}
-        {webPushStatus !== 'unsupported' && (
-          <>
-            <View
-              style={[styles.rowDivider, { backgroundColor: theme.lineMuted }]}
-            />
-            <View style={styles.rowInline}>
-              <View style={[styles.iconBox, { backgroundColor: iconBoxBg }]}>
-                <Send size={16} color={theme.brand} strokeWidth={2.1} />
-              </View>
-              <View style={styles.rowTextWrap}>
-                <Text style={[styles.rowTitle, { color: theme.textPrimary }]}>
-                  {dict.webPushTitle}
-                </Text>
-                <Text style={[styles.rowSub, { color: theme.textSecondary }]}>
-                  {webPushSubText}
-                </Text>
-              </View>
-              <View style={styles.inlineActions}>
-                {webPushStatus === 'subscribed' ? (
-                  <>
-                    <Pressable
-                      onPress={() => {
-                        void testBackgroundPush();
-                      }}
-                      style={({ pressed }) => [
-                        BADGE_XS,
-                        WEB_EASE_TRANSITION,
-                        WEB_OUTLINE_NONE,
-                        getOutlinedBrandStyle(theme),
-                        pressed && styles.pressedFade,
-                      ]}
-                    >
-                      <Text style={[BADGE_XS_TEXT, { color: theme.brand }]}>
-                        {dict.webPushTestBtn}
-                      </Text>
-                    </Pressable>
-                    <Pressable
-                      onPress={() => {
-                        void disableBackgroundPush();
-                      }}
-                      style={({ pressed }) => [
-                        BADGE_XS,
-                        WEB_EASE_TRANSITION,
-                        WEB_OUTLINE_NONE,
-                        { backgroundColor: theme.surfaceSubtle },
-                        pressed && styles.pressedFade,
-                      ]}
-                    >
-                      <Text
-                        style={[
-                          BADGE_XS_TEXT,
-                          { color: theme.textSecondary },
-                        ]}
-                      >
-                        {dict.webPushDisableBtn}
-                      </Text>
-                    </Pressable>
-                  </>
-                ) : (
-                  <Pressable
-                    onPress={() => {
-                      void enableBackgroundPush();
-                    }}
-                    style={({ pressed }) => [
-                      BADGE_XS,
-                      WEB_EASE_TRANSITION,
-                      WEB_OUTLINE_NONE,
-                      getOutlinedBrandStyle(theme),
-                      pressed && styles.pressedFade,
-                    ]}
-                  >
-                    <Text style={[BADGE_XS_TEXT, { color: theme.brand }]}>
-                      {dict.webPushEnableBtn}
-                    </Text>
-                  </Pressable>
-                )}
-              </View>
-            </View>
-          </>
-        )}
-
         <View
           style={[styles.rowDivider, { backgroundColor: theme.lineMuted }]}
         />
@@ -576,38 +480,6 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({ onBack }) => {
             ]}
           />
         </View>
-
-        <View
-          style={[styles.rowDivider, { backgroundColor: theme.lineMuted }]}
-        />
-
-        {/* Export Calendar (.ics) */}
-        <Pressable
-          onPress={exportCalendarIcs}
-          style={({ pressed }) => [
-            styles.rowInline,
-            WEB_EASE_TRANSITION,
-            WEB_OUTLINE_NONE,
-            pressed && { backgroundColor: theme.surfaceSubtle },
-          ]}
-        >
-          <View style={[styles.iconBox, { backgroundColor: iconBoxBg }]}>
-            <Calendar size={16} color={theme.brand} strokeWidth={2.1} />
-          </View>
-          <View style={styles.rowTextWrap}>
-            <Text style={[styles.rowTitle, { color: theme.textPrimary }]}>
-              {dict.exportCalendarBtn}
-            </Text>
-            <Text style={[styles.rowSub, { color: theme.textSecondary }]}>
-              {dict.exportCalendarSub}
-            </Text>
-          </View>
-          <View style={[BADGE_XS, getOutlinedBrandStyle(theme)]}>
-            <Text style={[BADGE_XS_TEXT, { color: theme.brand }]}>
-              {dict.exportBtn}
-            </Text>
-          </View>
-        </Pressable>
       </View>
 
       {/* Group 3: Data & System */}

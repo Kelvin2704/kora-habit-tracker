@@ -126,6 +126,7 @@ export const HabitEditorModal: React.FC<HabitEditorModalProps> = ({
   const [counterSlotCount, setCounterSlotCount] = useState('');
   const [reminderEnabled, setReminderEnabled] = useState(true);
   const [visibility, setVisibility] = useState<HabitVisibility>('private');
+  const [benefit, setBenefit] = useState('');
   const [liteLabel, setLiteLabel] = useState('');
   const [stackAfterHabitId, setStackAfterHabitId] = useState<string | undefined>(
     undefined
@@ -171,6 +172,7 @@ export const HabitEditorModal: React.FC<HabitEditorModalProps> = ({
         setCounterSlotCount(counterCount && counterCount !== Math.min(10, h.target) ? String(counterCount) : '');
         setReminderEnabled(h.reminderEnabled !== false);
         setVisibility(h.visibility ?? 'private');
+        setBenefit(h.benefit || '');
         setLiteLabel(h.liteLabel || '');
         setStackAfterHabitId(h.stackAfterHabitId);
         setCategoryDraft(h.category);
@@ -207,6 +209,7 @@ export const HabitEditorModal: React.FC<HabitEditorModalProps> = ({
       setCounterSlotCount(counterCount && counterCount !== Math.min(10, bp.target) ? String(counterCount) : '');
       setReminderEnabled(true);
       setVisibility('private');
+      setBenefit('');
       setLiteLabel('');
       setStackAfterHabitId(undefined);
       setCategoryDraft(bp.category);
@@ -234,6 +237,7 @@ export const HabitEditorModal: React.FC<HabitEditorModalProps> = ({
     setCounterSlotCount('');
     setReminderEnabled(true);
     setVisibility('private');
+    setBenefit('');
     setLiteLabel('');
     setStackAfterHabitId(undefined);
     setCategoryDraft(undefined);
@@ -310,6 +314,7 @@ export const HabitEditorModal: React.FC<HabitEditorModalProps> = ({
       reminderSlots: isSplit ? previewSlots : undefined,
       reminderEnabled,
       visibility,
+      benefit: benefit.trim() || undefined,
       liteLabel: liteLabel.trim() || undefined,
       stackAfterHabitId,
       category: categoryDraft,
@@ -1046,7 +1051,27 @@ export const HabitEditorModal: React.FC<HabitEditorModalProps> = ({
               />
             </View>
 
-            {/* Optional 2-Minute Lite Label & Habit Stack Anchor */}
+            {/* Optional Benefit (Real Impact), 2-Minute Lite Label & Habit Stack Anchor */}
+            <View style={styles.field}>
+              <Text style={[styles.label, { color: theme.textSecondary }]}>
+                {dict.benefitLabel.toUpperCase()}
+              </Text>
+              <TextInput
+                value={benefit}
+                onChangeText={setBenefit}
+                maxLength={100}
+                placeholder={dict.benefitPlaceholder}
+                placeholderTextColor={theme.textSecondary}
+                style={[
+                  styles.input,
+                  {
+                    backgroundColor: theme.surfaceSubtle,
+                    color: theme.textPrimary,
+                  },
+                ]}
+              />
+            </View>
+
             <View style={styles.field}>
               <Text style={[styles.label, { color: theme.textSecondary }]}>
                 {dict.liteLabelField.toUpperCase()}

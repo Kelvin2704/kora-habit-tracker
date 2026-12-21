@@ -173,7 +173,13 @@ export function applyHabitSlotAction(
  * Returns all reminder times (HH:MM) for a habit if reminders are enabled.
  */
 export function getHabitReminderTimes(habit: Habit): string[] {
-  if (habit.reminderEnabled === false) return [];
+  if (
+    habit.reminderEnabled === false ||
+    habit.autonomyStage === 'autonomy' ||
+    habit.autonomyStage === 'mastered'
+  ) {
+    return [];
+  }
   if (habit.timeOfDay === 'Anytime') {
     return getHabitSlots(habit).map((slot) => slot.time);
   }

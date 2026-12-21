@@ -50,7 +50,7 @@ const REMINDER_PRESETS = [
 ];
 
 export const OnboardingStepper: React.FC = () => {
-  const { state, theme, setLanguage, completeOnboarding } = useKora();
+  const { state, theme, setLanguage, completeOnboarding, showToast } = useKora();
   const lang = state.settings.language;
   const dict = getDict(lang);
 
@@ -74,11 +74,16 @@ export const OnboardingStepper: React.FC = () => {
   );
 
   const toggleTemplate = (templateId: string) => {
-    setSelectedIds((prev) =>
-      prev.includes(templateId)
-        ? prev.filter((id) => id !== templateId)
-        : [...prev, templateId]
-    );
+    setSelectedIds((prev) => {
+      if (prev.includes(templateId)) {
+        return prev.filter((id) => id !== templateId);
+      }
+      if (prev.length >= 3) {
+        showToast(dict.onbMaxLimitToast);
+        return prev;
+      }
+      return [...prev, templateId];
+    });
   };
 
   const handleFinish = () => {
@@ -426,6 +431,7 @@ export const OnboardingStepper: React.FC = () => {
                   const pastel = getPastel(tpl.color, theme.isDark);
                   const title = lang === 'vi' ? tpl.nameVi : tpl.nameEn;
                   const unit = lang === 'vi' ? tpl.unitVi : tpl.unitEn;
+                  const benefit = lang === 'vi' ? tpl.benefitVi : tpl.benefitEn;
                   const meta =
                     tpl.type === 'counter'
                       ? `${getTimeOfDayLabel(lang, tpl.timeOfDay)} · ${tpl.target} ${unit}`
@@ -450,7 +456,7 @@ export const OnboardingStepper: React.FC = () => {
                       >
                         <HabitIcon name={tpl.icon} size={19} color={pastel.fg} />
                       </View>
-                      <View style={{ flex: 1 }}>
+                      <View style={{ flex: 1, gap: 2 }}>
                         <Text
                           style={[styles.tplTitle, { color: theme.textPrimary }]}
                         >
@@ -460,6 +466,15 @@ export const OnboardingStepper: React.FC = () => {
                           style={[styles.tplMeta, { color: theme.textSecondary }]}
                         >
                           {meta}
+                        </Text>
+                        <Text
+                          numberOfLines={1}
+                          style={[
+                            styles.tplMeta,
+                            { color: theme.isDark ? '#34D399' : '#059669' },
+                          ]}
+                        >
+                          → {benefit}
                         </Text>
                       </View>
                       <View

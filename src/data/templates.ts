@@ -26,6 +26,10 @@ export const HABIT_TEMPLATES: HabitTemplate[] = [
     activeWindowEnd: '20:30',
     reminderSlots: ['08:00', '10:30', '13:00', '15:30', '18:00', '20:30'],
     reminderEnabled: true,
+    benefitVi: 'Đầu óc tỉnh táo hơn, giảm mệt mỏi & da sáng khỏe.',
+    benefitEn: 'Sharper afternoon focus, less fatigue, and hydrated skin.',
+    liteLabelVi: 'Uống 1 ngụm nhỏ ngay lúc này',
+    liteLabelEn: 'Drink just half a glass right now',
   },
   {
     templateId: 'tpl_meditation',
@@ -44,6 +48,10 @@ export const HABIT_TEMPLATES: HabitTemplate[] = [
     time: '07:00',
     duration: 10,
     days: [0, 1, 2, 3, 4, 5, 6],
+    benefitVi: 'Giảm lo âu, bình tĩnh xử lý áp lực & rõ mục tiêu.',
+    benefitEn: 'Lower stress, calmer reactions, and clearer daily priorities.',
+    liteLabelVi: 'Nhắm mắt hít thở sâu 5 nhịp (~2 phút)',
+    liteLabelEn: 'Take 5 slow deep breaths (~2 mins)',
   },
   {
     templateId: 'tpl_deepwork',
@@ -62,6 +70,10 @@ export const HABIT_TEMPLATES: HabitTemplate[] = [
     time: '09:30',
     duration: 50,
     days: [1, 2, 3, 4, 5],
+    benefitVi: 'Xong việc quan trọng sớm hơn để tối nghỉ ngơi trọn vẹn.',
+    benefitEn: 'Finish key work faster and reclaim peaceful evenings.',
+    liteLabelVi: 'Tắt thông báo & làm tập trung 5 phút đầu tiên',
+    liteLabelEn: 'Silence phone and focus for just 5 minutes',
   },
   {
     templateId: 'tpl_walk',
@@ -80,6 +92,10 @@ export const HABIT_TEMPLATES: HabitTemplate[] = [
     time: '17:30',
     duration: 20,
     days: [0, 1, 2, 3, 4, 5, 6],
+    benefitVi: 'Tăng tuần hoàn máu, hết đau lưng & ngủ ngon hơn.',
+    benefitEn: 'Better circulation, looser back, and deeper sleep.',
+    liteLabelVi: 'Đi bộ thả lỏng quanh phòng hoặc sân 2 phút',
+    liteLabelEn: 'Take a gentle 2-minute stretch walk',
   },
   {
     templateId: 'tpl_read',
@@ -98,6 +114,10 @@ export const HABIT_TEMPLATES: HabitTemplate[] = [
     time: '21:30',
     duration: 20,
     days: [0, 1, 2, 3, 4, 5, 6],
+    benefitVi: 'Tích lũy ~1,5 cuốn sách/tháng và ngủ sâu dễ hơn.',
+    benefitEn: 'Read ~1.5 books a month and fall asleep faster.',
+    liteLabelVi: 'Đọc đúng 2 trang để giữ nhịp trước khi ngủ',
+    liteLabelEn: 'Read just 2 pages before sleep',
   },
   {
     templateId: 'tpl_workout',
@@ -116,6 +136,10 @@ export const HABIT_TEMPLATES: HabitTemplate[] = [
     time: '18:00',
     duration: 30,
     days: [1, 3, 5, 6],
+    benefitVi: 'Cơ thể dẻo dai, tăng sức bền và năng lượng tích cực.',
+    benefitEn: 'Stronger stamina, brighter mood, and steady energy.',
+    liteLabelVi: 'Khởi động nhẹ hoặc squat 2 phút tại chỗ',
+    liteLabelEn: '2-minute warmup or gentle mobility at home',
   },
   {
     templateId: 'tpl_plan',
@@ -134,6 +158,10 @@ export const HABIT_TEMPLATES: HabitTemplate[] = [
     time: '08:00',
     duration: 5,
     days: [1, 2, 3, 4, 5],
+    benefitVi: 'Bớt rối việc, luôn chủ động hoàn thành đúng hạn.',
+    benefitEn: 'Zero overwhelm — stay calm and finish what matters.',
+    liteLabelVi: 'Chọn duy nhất 1 việc quan trọng nhất hôm nay',
+    liteLabelEn: 'Pick just 1 top priority for today',
   },
   {
     templateId: 'tpl_sleep',
@@ -152,6 +180,10 @@ export const HABIT_TEMPLATES: HabitTemplate[] = [
     time: '22:30',
     duration: 15,
     days: [0, 1, 2, 3, 4, 5, 6],
+    benefitVi: 'Sáng thức dậy nhẹ đầu, tỉnh táo không cần báo thức gấp.',
+    benefitEn: 'Wake up refreshed with stable morning energy.',
+    liteLabelVi: 'Đặt điện thoại ra xa giường trước khi nằm xuống',
+    liteLabelEn: 'Place phone across the room before bed',
   },
   {
     templateId: 'tpl_gratitude',
@@ -170,6 +202,10 @@ export const HABIT_TEMPLATES: HabitTemplate[] = [
     time: '21:00',
     duration: 5,
     days: [0, 1, 2, 3, 4, 5, 6],
+    benefitVi: 'Tâm trí bình an hơn, rèn thói quen nhìn thấy điều tốt đẹp.',
+    benefitEn: 'Stronger optimism and calmer mental closure each night.',
+    liteLabelVi: 'Nghĩ hoặc ghi 1 điều nhỏ khiến bạn mỉm cười hôm nay',
+    liteLabelEn: 'Note just 1 small good thing from today',
   },
   {
     templateId: 'tpl_stretch',
@@ -188,6 +224,10 @@ export const HABIT_TEMPLATES: HabitTemplate[] = [
     time: '15:00',
     duration: 5,
     days: [1, 2, 3, 4, 5],
+    benefitVi: 'Giảm mỏi cổ vai gáy, giữ dáng thẳng & tỉnh táo chiều.',
+    benefitEn: 'Relieves neck tension and restores afternoon focus.',
+    liteLabelVi: 'Đứng dậy xoay vai và hít sâu 60 giây',
+    liteLabelEn: 'Stand up and roll shoulders for 60 seconds',
   },
 ];
 
@@ -198,6 +238,8 @@ export function templateToHabit(tpl: HabitTemplate, lang: Language, indexOffset 
     templateId: tpl.templateId,
     name: isVi ? tpl.nameVi : tpl.nameEn,
     note: isVi ? tpl.noteVi : tpl.noteEn,
+    benefit: isVi ? tpl.benefitVi : tpl.benefitEn,
+    liteLabel: isVi ? tpl.liteLabelVi : tpl.liteLabelEn,
     unit: isVi ? tpl.unitVi : tpl.unitEn,
     category: tpl.category,
     icon: tpl.icon,
@@ -215,6 +257,7 @@ export function templateToHabit(tpl: HabitTemplate, lang: Language, indexOffset 
     activeWindowEnd: tpl.activeWindowEnd,
     reminderSlots: tpl.reminderSlots ? [...tpl.reminderSlots] : undefined,
     reminderEnabled: tpl.reminderEnabled ?? true,
+    autonomyStage: 'building',
   };
 }
 
@@ -237,6 +280,8 @@ export function createInitialAppState(): AppState {
       hapticsEnabled: true,
       reminderTime: '08:00',
       notificationsEnabled: true,
+      notificationSoundEnabled: true,
+      notificationSoundId: 'windchime',
       language: 'vi',
     },
   };

@@ -56,7 +56,10 @@ export type AccountPromptTrigger =
   | 'limit_5_habits'
   | 'community';
 
-export const GUEST_HABIT_LIMIT = 5;
+export const GUEST_HABIT_LIMIT = 3;
+export const ACTIVE_HABIT_LIMIT = 3;
+
+export type HabitAutonomyStage = 'building' | 'autonomy' | 'mastered';
 
 export interface GuestAccountState {
   isSignedIn?: boolean;
@@ -103,6 +106,11 @@ export interface Habit {
   syncStatus?: HabitSyncStatus;
   liteLabel?: string;
   stackAfterHabitId?: string;
+  benefit?: string;
+  autonomyStage?: HabitAutonomyStage;
+  autonomyStartDate?: string; // YYYY-MM-DD when self-challenge without reminders started
+  autonomyTargetDays?: number; // e.g. 7 days without app reminders
+  masteredAt?: string; // YYYY-MM-DD when graduated
 }
 
 export interface HabitTemplate {
@@ -127,6 +135,10 @@ export interface HabitTemplate {
   activeWindowEnd?: string;
   reminderSlots?: string[];
   reminderEnabled?: boolean;
+  benefitVi: string;
+  benefitEn: string;
+  liteLabelVi?: string;
+  liteLabelEn?: string;
 }
 
 export interface HabitLog {
@@ -156,6 +168,8 @@ export interface AppNotification {
   habitColor?: PastelId;
 }
 
+export type NotificationSoundId = 'kalimba' | 'dewdrop' | 'windchime' | 'marimba';
+
 export interface AppSettings {
   themeMode?: ThemeMode;
   colorTheme?: ColorThemeId;
@@ -164,6 +178,8 @@ export interface AppSettings {
   hapticsEnabled: boolean;
   reminderTime: string;
   notificationsEnabled: boolean;
+  notificationSoundEnabled?: boolean;
+  notificationSoundId?: NotificationSoundId;
   language: Language;
 }
 

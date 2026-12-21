@@ -66,6 +66,48 @@ function normalizeState(raw: Partial<AppState> | null | undefined): AppState {
       )
     : [];
 
+  const unlockedMilestones: Record<string, string> | undefined =
+    raw.unlockedMilestones &&
+    typeof raw.unlockedMilestones === 'object' &&
+    !Array.isArray(raw.unlockedMilestones)
+      ? Object.fromEntries(
+          Object.entries(raw.unlockedMilestones).filter(
+            ([k, v]) => typeof k === 'string' && typeof v === 'string'
+          )
+        )
+      : undefined;
+
+  const streakShields =
+    raw.streakShields && typeof raw.streakShields === 'object'
+      ? {
+          count:
+            typeof raw.streakShields.count === 'number'
+              ? Math.max(0, raw.streakShields.count)
+              : 1,
+          maxCount:
+            typeof raw.streakShields.maxCount === 'number'
+              ? Math.max(1, raw.streakShields.maxCount)
+              : 2,
+          protectedDates: Array.isArray(raw.streakShields.protectedDates)
+            ? raw.streakShields.protectedDates.filter(
+                (d): d is string => typeof d === 'string'
+              )
+            : [],
+          awardedMilestones: Array.isArray(raw.streakShields.awardedMilestones)
+            ? raw.streakShields.awardedMilestones.filter(
+                (n): n is number => typeof n === 'number'
+              )
+            : [],
+        }
+      : undefined;
+
+  const dailyReflections =
+    raw.dailyReflections &&
+    typeof raw.dailyReflections === 'object' &&
+    !Array.isArray(raw.dailyReflections)
+      ? raw.dailyReflections
+      : undefined;
+
   return {
     version: APP_STATE_VERSION,
     profile: {
@@ -83,6 +125,9 @@ function normalizeState(raw: Partial<AppState> | null | undefined): AppState {
     logs,
     notifications,
     firedReminderKeys,
+    unlockedMilestones,
+    streakShields,
+    dailyReflections,
     guestAccount: {
       isSignedIn: Boolean(raw.guestAccount?.isSignedIn),
       userId:
@@ -114,6 +159,12 @@ function normalizeState(raw: Partial<AppState> | null | undefined): AppState {
             ? 'dark'
             : 'light'
           : 'system',
+      colorTheme:
+        raw.settings?.colorTheme === 'emerald' ||
+        raw.settings?.colorTheme === 'lavender' ||
+        raw.settings?.colorTheme === 'apricot'
+          ? raw.settings.colorTheme
+          : 'apricot',
       darkMode: raw.settings?.darkMode ?? false,
       liquidGlass: raw.settings?.liquidGlass ?? false,
       hapticsEnabled: raw.settings?.hapticsEnabled ?? true,
@@ -122,6 +173,14 @@ function normalizeState(raw: Partial<AppState> | null | undefined): AppState {
           ? raw.settings.reminderTime
           : '08:00',
       notificationsEnabled: raw.settings?.notificationsEnabled ?? true,
+      notificationSoundEnabled: raw.settings?.notificationSoundEnabled ?? true,
+      notificationSoundId:
+        raw.settings?.notificationSoundId === 'kalimba' ||
+        raw.settings?.notificationSoundId === 'dewdrop' ||
+        raw.settings?.notificationSoundId === 'windchime' ||
+        raw.settings?.notificationSoundId === 'marimba'
+          ? raw.settings.notificationSoundId
+          : 'windchime',
       language: raw.settings?.language === 'en' ? 'en' : 'vi',
     },
   };

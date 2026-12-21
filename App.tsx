@@ -77,6 +77,7 @@ const KoraShell: React.FC = () => {
     toastMessage,
     quickCompletionName,
     undoQuickCompletion,
+    showToast,
     celebration,
     canCreateMoreHabits,
     requestAccountPrompt,
@@ -323,7 +324,8 @@ const KoraShell: React.FC = () => {
 
   const openCreateModal = () => {
     if (!canCreateMoreHabits) {
-      requestAccountPrompt('limit_5_habits', true);
+      showToast(dict.activeLimitBody);
+      setTab('habits');
       return;
     }
     setCloneBlueprint(null);

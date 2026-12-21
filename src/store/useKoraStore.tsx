@@ -11,6 +11,7 @@ import { AppState as NativeAppState, Platform, Share, useColorScheme } from 'rea
 import * as Haptics from 'expo-haptics';
 import {
   AccountPromptTrigger,
+  ACTIVE_HABIT_LIMIT,
   AppNotification,
   AppState,
   CelebrationEvent,
@@ -27,6 +28,7 @@ import {
   MicroPodDetail,
   MoodLevel,
   NotificationKind,
+  NotificationSoundId,
   PodChallengeDays,
   PodCheerEmoji,
   PodDayStatus,
@@ -60,6 +62,7 @@ import {
   sendSystemNotification,
   UpcomingReminder,
 } from '../utils/schedule';
+import { playKoraNotificationSound } from '../utils/sound';
 import { buildHabitsCalendarIcs } from '../utils/calendarExport';
 import { computeKoraMilestones } from '../utils/milestones';
 import { supabase } from '../lib/supabase';
@@ -125,6 +128,16 @@ interface KoraContextValue {
   theme: ThemePalette;
   activeHabits: Habit[];
   archivedHabits: Habit[];
+  masteredHabits: Habit[];
+  getAutonomyProgress: (habit: Habit) => {
+    stage: 'building' | 'autonomy' | 'mastered';
+    daysCompleted: number;
+    targetDays: number;
+    readyToGraduate: boolean;
+  };
+  startAutonomyChallenge: (habitId: string, targetDays?: number) => void;
+  graduateHabit: (habitId: string) => void;
+  reactivateMasteredHabit: (habitId: string) => void;
   unreadNotifications: number;
   nextReminder: UpcomingReminder | null;
   isGuestMode: boolean;
@@ -178,6 +191,8 @@ interface KoraContextValue {
   setColorTheme: (colorTheme: ColorThemeId) => void;
   toggleLiquidGlass: () => void;
   toggleNotifications: () => void;
+  toggleNotificationSound: () => void;
+  setNotificationSoundId: (soundId: NotificationSoundId) => void;
   triggerTestReminder: () => void;
   toggleHaptics: () => void;
   setLanguage: (lang: Language) => void;
@@ -248,6 +263,10 @@ function isHabitActiveOnDate(
   fallbackCreatedAt?: string
 ): boolean {
   if (habit.archived) return false;
+  if (habit.autonomyStage === 'mastered') {
+    const mDate = habit.masteredAt || getTodayKey();
+    if (dateKey >= mDate) return false;
+  }
   const createdKey = getHabitCreatedKey(habit, fallbackCreatedAt);
   if (dateKey < createdKey) return false;
   const dow = parseDateKey(dateKey).getDay();
@@ -536,6 +555,8 @@ export const KoraProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [celebrationQueue, setCelebrationQueue] = useState<CelebrationEvent[]>([]);
   const celebration = celebrationQueue[0] ?? null;
   const milestoneSeededRef = useRef(false);
+  const celebratedBadgeIdsRef = useRef<Set<string>>(new Set());
+  const myPodsCountRef = useRef(0);
   const [accountPromptTrigger, setAccountPromptTrigger] =
     useState<AccountPromptTrigger | null>(null);
   const [cloudUser, setCloudUser] = useState<{
@@ -550,6 +571,7 @@ export const KoraProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [communityBlueprints, setCommunityBlueprints] = useState<CommunityBlueprint[]>([]);
   const [isLoadingBlueprints, setIsLoadingBlueprints] = useState(false);
   const [myPods, setMyPods] = useState<MicroPodDetail[]>([]);
+  myPodsCountRef.current = myPods.length;
   const [openPods, setOpenPods] = useState<MicroPod[]>([]);
   const [isLoadingPods, setIsLoadingPods] = useState(false);
   const seenPodCheerIdsRef = useRef<Set<string>>(new Set());
@@ -570,6 +592,11 @@ export const KoraProvider: React.FC<{ children: React.ReactNode }> = ({ children
       .then((loaded) => {
         if (!mounted) return;
         if (loaded) {
+          if (loaded.unlockedMilestones) {
+            Object.keys(loaded.unlockedMilestones).forEach((id) =>
+              celebratedBadgeIdsRef.current.add(id)
+            );
+          }
           setState(loaded);
         }
       })
@@ -626,13 +653,14 @@ export const KoraProvider: React.FC<{ children: React.ReactNode }> = ({ children
     if (!hydrated) return;
     if (!milestoneSeededRef.current) {
       milestoneSeededRef.current = true;
-      if (state.unlockedMilestones === undefined) {
-        const seeded = applyMilestoneUnlocks(state, myPods.length, true);
-        if (seeded.state !== state) {
-          persist(seeded.state);
-        }
-        return;
+      const seeded = applyMilestoneUnlocks(state, myPods.length, true);
+      Object.keys(seeded.state.unlockedMilestones ?? {}).forEach((id) =>
+        celebratedBadgeIdsRef.current.add(id)
+      );
+      if (seeded.state !== state) {
+        persist(seeded.state);
       }
+      return;
     }
     const { state: nextState, unlockedIds } = applyMilestoneUnlocks(
       state,
@@ -640,13 +668,19 @@ export const KoraProvider: React.FC<{ children: React.ReactNode }> = ({ children
       false
     );
     if (unlockedIds.length > 0) {
-      persist(nextState);
-      enqueueCelebration(
-        ...unlockedIds.map((badgeId) => ({
-          kind: 'badge' as const,
-          badgeId,
-        }))
+      const freshUncelebrated = unlockedIds.filter(
+        (id) => !celebratedBadgeIdsRef.current.has(id)
       );
+      unlockedIds.forEach((id) => celebratedBadgeIdsRef.current.add(id));
+      persist(nextState);
+      if (freshUncelebrated.length > 0) {
+        enqueueCelebration(
+          ...freshUncelebrated.map((badgeId) => ({
+            kind: 'badge' as const,
+            badgeId,
+          }))
+        );
+      }
     }
   }, [hydrated, state, myPods.length, persist, enqueueCelebration]);
 
@@ -759,10 +793,13 @@ export const KoraProvider: React.FC<{ children: React.ReactNode }> = ({ children
   );
 
   const activeHabits = useMemo(
-    () => state.habits.filter((h) => !h.archived),
+    () =>
+      state.habits.filter(
+        (h) => !h.archived && h.autonomyStage !== 'mastered'
+      ),
     [state.habits]
   );
-  const canCreateMoreHabits = !isGuestMode || activeHabits.length < GUEST_HABIT_LIMIT;
+  const canCreateMoreHabits = activeHabits.length < ACTIVE_HABIT_LIMIT;
 
   useEffect(() => {
     if (!hydrated || !state.profile.onboardingCompleted || !isGuestMode) return;
@@ -773,8 +810,58 @@ export const KoraProvider: React.FC<{ children: React.ReactNode }> = ({ children
   }, [hydrated, state, isGuestMode, celebration, requestAccountPrompt]);
 
   const archivedHabits = useMemo(
-    () => state.habits.filter((h) => Boolean(h.archived)),
+    () =>
+      state.habits.filter(
+        (h) => Boolean(h.archived) && h.autonomyStage !== 'mastered'
+      ),
     [state.habits]
+  );
+  const masteredHabits = useMemo(
+    () => state.habits.filter((h) => h.autonomyStage === 'mastered'),
+    [state.habits]
+  );
+
+  const getAutonomyProgress = useCallback(
+    (habit: Habit) => {
+      const stage = habit.autonomyStage ?? 'building';
+      const targetDays = habit.autonomyTargetDays ?? 7;
+      if (stage === 'mastered') {
+        return {
+          stage: 'mastered' as const,
+          daysCompleted: targetDays,
+          targetDays,
+          readyToGraduate: true,
+        };
+      }
+      if (stage !== 'autonomy' || !habit.autonomyStartDate) {
+        return {
+          stage: 'building' as const,
+          daysCompleted: 0,
+          targetDays,
+          readyToGraduate: false,
+        };
+      }
+      const startKey = habit.autonomyStartDate;
+      const todayKey = getTodayKey();
+      const today = getToday();
+      let daysCompleted = 0;
+      for (let i = 0; i < 45; i++) {
+        const key = toDateKey(addDays(today, -i));
+        if (key < startKey) break;
+        if (key > todayKey) continue;
+        const log = state.logs[key]?.[habit.id];
+        if (log && (isHabitLogComplete(habit, log) || log.skipped)) {
+          daysCompleted++;
+        }
+      }
+      return {
+        stage: 'autonomy' as const,
+        daysCompleted,
+        targetDays,
+        readyToGraduate: daysCompleted >= targetDays,
+      };
+    },
+    [state.logs]
   );
 
   const unreadNotifications = useMemo(
@@ -1354,9 +1441,11 @@ export const KoraProvider: React.FC<{ children: React.ReactNode }> = ({ children
       const dict = getDict(state.settings.language);
       const todayKey = getTodayKey();
       const nowStr = getNowTimeStr();
-      const currentActiveCount = state.habits.filter((h) => !h.archived).length;
-      if (!input.id && isGuestMode && currentActiveCount >= GUEST_HABIT_LIMIT) {
-        requestAccountPrompt('limit_5_habits', true);
+      const currentActiveCount = state.habits.filter(
+        (h) => !h.archived && h.autonomyStage !== 'mastered'
+      ).length;
+      if (!input.id && currentActiveCount >= ACTIVE_HABIT_LIMIT) {
+        showToast(dict.activeLimitBody);
         return;
       }
       let nextHabits: Habit[];
@@ -1439,9 +1528,11 @@ export const KoraProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const addHabitFromTemplate = useCallback(
     (tpl: HabitTemplate) => {
       const dict = getDict(state.settings.language);
-      const currentActiveCount = state.habits.filter((h) => !h.archived).length;
-      if (isGuestMode && currentActiveCount >= GUEST_HABIT_LIMIT) {
-        requestAccountPrompt('limit_5_habits', true);
+      const currentActiveCount = state.habits.filter(
+        (h) => !h.archived && h.autonomyStage !== 'mastered'
+      ).length;
+      if (currentActiveCount >= ACTIVE_HABIT_LIMIT) {
+        showToast(dict.activeLimitBody);
         return;
       }
       const todayKey = getTodayKey();
@@ -1496,9 +1587,11 @@ export const KoraProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const restoreHabit = useCallback(
     (habitId: string) => {
       const dict = getDict(state.settings.language);
-      const currentActiveCount = state.habits.filter((h) => !h.archived).length;
-      if (isGuestMode && currentActiveCount >= GUEST_HABIT_LIMIT) {
-        requestAccountPrompt('limit_5_habits', true);
+      const currentActiveCount = state.habits.filter(
+        (h) => !h.archived && h.autonomyStage !== 'mastered'
+      ).length;
+      if (currentActiveCount >= ACTIVE_HABIT_LIMIT) {
+        showToast(dict.activeLimitBody);
         return;
       }
       const targetHabit = state.habits.find((h) => h.id === habitId);
@@ -1540,6 +1633,101 @@ export const KoraProvider: React.FC<{ children: React.ReactNode }> = ({ children
     [state, cloudUser?.id, persist, showToast, triggerHaptic]
   );
 
+  const startAutonomyChallenge = useCallback(
+    (habitId: string, targetDays = 7) => {
+      const dict = getDict(state.settings.language);
+      const target = state.habits.find((h) => h.id === habitId);
+      if (!target) return;
+      const todayKey = getTodayKey();
+      const updatedHabit: Habit = {
+        ...target,
+        autonomyStage: 'autonomy',
+        autonomyStartDate: todayKey,
+        autonomyTargetDays: targetDays,
+        reminderEnabled: false,
+        syncStatus:
+          target.syncStatus === 'synced' ? 'pending' : target.syncStatus ?? 'local',
+      };
+      persist({
+        ...state,
+        habits: state.habits.map((h) => (h.id === habitId ? updatedHabit : h)),
+      });
+      triggerHaptic('success');
+      showToast(dict.toastAutonomyStarted(target.name));
+      if (cloudUser?.id) {
+        pushHabitToCloud(cloudUser.id, { ...updatedHabit, syncStatus: 'synced' });
+      }
+    },
+    [state, cloudUser?.id, persist, triggerHaptic, showToast]
+  );
+
+  const graduateHabit = useCallback(
+    (habitId: string) => {
+      const dict = getDict(state.settings.language);
+      const target = state.habits.find((h) => h.id === habitId);
+      if (!target) return;
+      const todayKey = getTodayKey();
+      const updatedHabit: Habit = {
+        ...target,
+        autonomyStage: 'mastered',
+        masteredAt: todayKey,
+        archived: false,
+        reminderEnabled: false,
+        syncStatus:
+          target.syncStatus === 'synced' ? 'pending' : target.syncStatus ?? 'local',
+      };
+      persist({
+        ...state,
+        habits: state.habits.map((h) => (h.id === habitId ? updatedHabit : h)),
+      });
+      triggerHaptic('success');
+      enqueueCelebration({
+        kind: 'habit',
+        habit: updatedHabit,
+        habitStreak: computeHabitStreak(state, target),
+      });
+      showToast(dict.toastGraduated(target.name, state.profile.name));
+      if (cloudUser?.id) {
+        pushHabitToCloud(cloudUser.id, { ...updatedHabit, syncStatus: 'synced' });
+      }
+    },
+    [state, cloudUser?.id, persist, triggerHaptic, enqueueCelebration, showToast]
+  );
+
+  const reactivateMasteredHabit = useCallback(
+    (habitId: string) => {
+      const dict = getDict(state.settings.language);
+      const currentActiveCount = state.habits.filter(
+        (h) => !h.archived && h.autonomyStage !== 'mastered'
+      ).length;
+      if (currentActiveCount >= ACTIVE_HABIT_LIMIT) {
+        showToast(dict.activeLimitBody);
+        return;
+      }
+      const target = state.habits.find((h) => h.id === habitId);
+      if (!target) return;
+      const updatedHabit: Habit = {
+        ...target,
+        autonomyStage: 'building',
+        autonomyStartDate: undefined,
+        masteredAt: undefined,
+        archived: false,
+        syncStatus:
+          target.syncStatus === 'synced' ? 'pending' : target.syncStatus ?? 'local',
+      };
+      persist({
+        ...state,
+        habits: state.habits.map((h) => (h.id === habitId ? updatedHabit : h)),
+      });
+      triggerHaptic('light');
+      showToast(dict.toastReactivated(target.name));
+      if (cloudUser?.id) {
+        pushHabitToCloud(cloudUser.id, { ...updatedHabit, syncStatus: 'synced' });
+      }
+    },
+    [state, cloudUser?.id, persist, triggerHaptic, showToast]
+  );
+
   const completeOnboarding = useCallback(
     (payload: OnboardingPayload) => {
       const dict = getDict(payload.language);
@@ -1547,8 +1735,13 @@ export const KoraProvider: React.FC<{ children: React.ReactNode }> = ({ children
       const existingTemplateIds = new Set(
         state.habits.map((h) => h.templateId).filter(Boolean)
       );
+      const existingActiveCount = state.habits.filter(
+        (h) => !h.archived && h.autonomyStage !== 'mastered'
+      ).length;
+      const slotsLeft = Math.max(0, ACTIVE_HABIT_LIMIT - existingActiveCount);
       const newHabits = payload.selectedTemplates
         .filter((tpl) => !existingTemplateIds.has(tpl.templateId))
+        .slice(0, slotsLeft)
         .map((tpl, idx) => templateToHabit(tpl, payload.language, idx));
 
       const welcomeNotif = makeNotif(
@@ -1700,18 +1893,63 @@ export const KoraProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const toggleNotifications = useCallback(() => {
     const dict = getDict(state.settings.language);
     const next = !state.settings.notificationsEnabled;
-    persist({
+    const nextState: AppState = {
       ...state,
       settings: { ...state.settings, notificationsEnabled: next },
-    });
+    };
+    persist(nextState);
     if (next) {
-      requestSystemNotificationPermission().catch(() => {});
+      requestSystemNotificationPermission()
+        .then((perm) => {
+          if (perm === 'granted') {
+            enableWebPushForBrowser(nextState)
+              .then((res) => setWebPushStatus(res.status))
+              .catch(() => {});
+          }
+        })
+        .catch(() => {});
       showToast(dict.toastNotifOn);
     } else {
+      disableWebPushForBrowser()
+        .then(() => setWebPushStatus('ready'))
+        .catch(() => {});
       showToast(dict.toastNotifOff);
     }
     triggerHaptic('light');
   }, [state, persist, showToast, triggerHaptic]);
+
+  const toggleNotificationSound = useCallback(() => {
+    const dict = getDict(state.settings.language);
+    const currentEnabled = state.settings.notificationSoundEnabled !== false;
+    const next = !currentEnabled;
+    persist({
+      ...state,
+      settings: { ...state.settings, notificationSoundEnabled: next },
+    });
+    if (next) {
+      playKoraNotificationSound(state.settings.notificationSoundId ?? 'windchime');
+      showToast(dict.toastNotifSoundOn);
+    } else {
+      showToast(dict.toastNotifSoundOff);
+    }
+    triggerHaptic('light');
+  }, [state, persist, showToast, triggerHaptic]);
+
+  const setNotificationSoundId = useCallback(
+    (notificationSoundId: NotificationSoundId) => {
+      persist({
+        ...state,
+        settings: {
+          ...state.settings,
+          notificationSoundEnabled: true,
+          notificationSoundId,
+        },
+      });
+      playKoraNotificationSound(notificationSoundId);
+      triggerHaptic('light');
+    },
+    [state, persist, triggerHaptic]
+  );
 
   const firedRemindersRef = useRef<Set<string>>(new Set());
   const stateRef = useRef(state);
@@ -1757,6 +1995,7 @@ export const KoraProvider: React.FC<{ children: React.ReactNode }> = ({ children
       notifications: [notif, ...state.notifications].slice(0, 30),
     });
     sendSystemNotification(title, body);
+    playKoraNotificationSound('windchime');
     triggerHaptic('heavy');
     showToast(dict.toastTestReminder(targetHabit?.name ?? '', userName));
   }, [
@@ -1853,6 +2092,7 @@ export const KoraProvider: React.FC<{ children: React.ReactNode }> = ({ children
         };
         persist(updated);
         if (dueNotifs.length > 0) {
+          playKoraNotificationSound('windchime');
           triggerHaptic('heavy');
           if (dueToastMsg) showToast(dueToastMsg);
         }
@@ -2013,7 +2253,15 @@ export const KoraProvider: React.FC<{ children: React.ReactNode }> = ({ children
           if (showSuccessToast) showToast(res.error);
           return;
         }
-        persist(res.mergedState);
+        const seededMerged = applyMilestoneUnlocks(
+          res.mergedState,
+          myPodsCountRef.current,
+          true
+        ).state;
+        Object.keys(seededMerged.unlockedMilestones ?? {}).forEach((id) =>
+          celebratedBadgeIdsRef.current.add(id)
+        );
+        persist(seededMerged);
         setAccountPromptTrigger(null);
         if (showSuccessToast) {
           const dict = getDict(res.mergedState.settings.language);
@@ -2135,10 +2383,25 @@ export const KoraProvider: React.FC<{ children: React.ReactNode }> = ({ children
     state.settings.language,
   ]);
 
-  // Web Push initial status & schedule sync
+  // Web Push initial status (auto-enabled by default when permission is granted) & schedule sync
   useEffect(() => {
     if (!hydrated) return;
-    getWebPushStatus().then(setWebPushStatus).catch(() => {});
+    getWebPushStatus()
+      .then((status) => {
+        setWebPushStatus(status);
+        if (
+          status === 'ready' &&
+          stateRef.current.settings.notificationsEnabled &&
+          Platform.OS === 'web' &&
+          typeof Notification !== 'undefined' &&
+          Notification.permission === 'granted'
+        ) {
+          enableWebPushForBrowser(stateRef.current)
+            .then((res) => setWebPushStatus(res.status))
+            .catch(() => {});
+        }
+      })
+      .catch(() => {});
   }, [hydrated]);
 
   useEffect(() => {
@@ -2185,6 +2448,20 @@ export const KoraProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
       // Deliver incoming cheers / nudges from teammates into the app notification bell once
       const curState = stateRef.current;
+      // Seed pod_member silently when async pods finish loading on startup
+      if (nextMyPods.length > 0 && !curState.unlockedMilestones?.pod_member) {
+        const seededPods = applyMilestoneUnlocks(
+          curState,
+          nextMyPods.length,
+          true
+        ).state;
+        Object.keys(seededPods.unlockedMilestones ?? {}).forEach((id) =>
+          celebratedBadgeIdsRef.current.add(id)
+        );
+        if (seededPods !== curState) {
+          persist(seededPods);
+        }
+      }
       const dict = getDict(curState.settings.language);
       const existingTitles = new Set(curState.notifications.map((n) => n.title));
       const newNotifs: AppNotification[] = [];
@@ -2812,6 +3089,11 @@ export const KoraProvider: React.FC<{ children: React.ReactNode }> = ({ children
       theme,
       activeHabits,
       archivedHabits,
+      masteredHabits,
+      getAutonomyProgress,
+      startAutonomyChallenge,
+      graduateHabit,
+      reactivateMasteredHabit,
       unreadNotifications,
       nextReminder,
       isGuestMode,
@@ -2863,6 +3145,8 @@ export const KoraProvider: React.FC<{ children: React.ReactNode }> = ({ children
       setColorTheme,
       toggleLiquidGlass,
       toggleNotifications,
+      toggleNotificationSound,
+      setNotificationSoundId,
       triggerTestReminder,
       toggleHaptics,
       setLanguage,
@@ -2907,6 +3191,11 @@ export const KoraProvider: React.FC<{ children: React.ReactNode }> = ({ children
       theme,
       activeHabits,
       archivedHabits,
+      masteredHabits,
+      getAutonomyProgress,
+      startAutonomyChallenge,
+      graduateHabit,
+      reactivateMasteredHabit,
       unreadNotifications,
       nextReminder,
       isGuestMode,
@@ -2957,6 +3246,8 @@ export const KoraProvider: React.FC<{ children: React.ReactNode }> = ({ children
       setColorTheme,
       toggleLiquidGlass,
       toggleNotifications,
+      toggleNotificationSound,
+      setNotificationSoundId,
       triggerTestReminder,
       toggleHaptics,
       setLanguage,

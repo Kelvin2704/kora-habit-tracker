@@ -62,6 +62,7 @@ import { AnimatedFilterStage } from '../components/AnimatedFilterStage';
 import { FolderTabOption, FolderTabsSheet } from '../components/FolderTabsSheet';
 import { WeeklyStoryModal } from '../components/WeeklyStoryModal';
 import { RitualFlowModal, RitualQueueItem } from '../components/RitualFlowModal';
+import { getDailyAtomicQuote } from '../data/atomicQuotes';
 import { HabitIcon } from '../components/HabitIcon';
 import { StackHabitItem, SwipeableHabitDeck } from '../components/SwipeableHabitDeck';
 import { TimelineHabitRow } from '../components/TimelineHabitRow';
@@ -269,6 +270,7 @@ export const TodayScreen: React.FC<TodayScreenProps> = ({
     new Animated.Value(1),
     new Animated.Value(0),
     new Animated.Value(0),
+    new Animated.Value(0),
   ]).current;
   const viewSliderX = useRef(new Animated.Value(30)).current;
   const viewSlideX = useRef(new Animated.Value(0)).current;
@@ -293,6 +295,38 @@ export const TodayScreen: React.FC<TodayScreenProps> = ({
       Object.values(exitTimersRef.current).forEach(clearTimeout);
     };
   }, []);
+
+  // Ensure web CSS scroll-snap settling always updates the active dot even if RNW drops throttled events
+  useEffect(() => {
+    if (Platform.OS !== 'web' || carouselWidth <= 0) return;
+    const scroller = carouselRef.current as unknown as {
+      getScrollableNode?: () => HTMLElement | null;
+    } | null;
+    const node = scroller?.getScrollableNode?.();
+    if (!node || typeof node.addEventListener !== 'function') return;
+
+    let settleTimer: ReturnType<typeof setTimeout> | null = null;
+    const syncFromScrollLeft = () => {
+      const page = Math.max(
+        0,
+        Math.min(3, Math.round(node.scrollLeft / carouselWidth))
+      );
+      setCarouselIdx((prev) => (prev === page ? prev : page));
+    };
+    const onNativeScroll = () => {
+      syncFromScrollLeft();
+      if (settleTimer) clearTimeout(settleTimer);
+      settleTimer = setTimeout(syncFromScrollLeft, 90);
+    };
+
+    node.addEventListener('scroll', onNativeScroll, { passive: true });
+    node.addEventListener('scrollend', syncFromScrollLeft, { passive: true });
+    return () => {
+      if (settleTimer) clearTimeout(settleTimer);
+      node.removeEventListener('scroll', onNativeScroll);
+      node.removeEventListener('scrollend', syncFromScrollLeft);
+    };
+  }, [carouselWidth]);
 
   const runTimelineRowAction = (
     item: {
@@ -584,6 +618,7 @@ export const TodayScreen: React.FC<TodayScreenProps> = ({
     rolling7Days.reduce((acc, d) => acc + d.pct, 0) / 7
   );
   const weeklyCheckins = rolling7Days.reduce((acc, d) => acc + d.completed, 0);
+  const dailyQuote = getDailyAtomicQuote(selectedDateKey, lang);
 
   const jumpCarouselTo = (idx: number) => {
     setCarouselIdx(idx);
@@ -641,22 +676,22 @@ export const TodayScreen: React.FC<TodayScreenProps> = ({
             horizontal
             pagingEnabled
             showsHorizontalScrollIndicator={false}
-            scrollEventThrottle={16}
+            scrollEventThrottle={1}
             onScroll={(e) => {
               if (carouselWidth <= 0) return;
               const page = Math.max(
                 0,
-                Math.min(2, Math.round(e.nativeEvent.contentOffset.x / carouselWidth))
+                Math.min(3, Math.round(e.nativeEvent.contentOffset.x / carouselWidth))
               );
-              if (page !== carouselIdx) setCarouselIdx(page);
+              setCarouselIdx((prev) => (prev === page ? prev : page));
             }}
             onMomentumScrollEnd={(e) => {
               if (carouselWidth <= 0) return;
               const page = Math.max(
                 0,
-                Math.min(2, Math.round(e.nativeEvent.contentOffset.x / carouselWidth))
+                Math.min(3, Math.round(e.nativeEvent.contentOffset.x / carouselWidth))
               );
-              if (page !== carouselIdx) setCarouselIdx(page);
+              setCarouselIdx((prev) => (prev === page ? prev : page));
             }}
             style={
               Platform.OS === 'web'
@@ -664,6 +699,44 @@ export const TodayScreen: React.FC<TodayScreenProps> = ({
                 : undefined
             }
           >
+            {/* Slide 0: Daily Atomic Habits Philosophy Quote */}
+            <View
+              style={[
+                styles.carouselSlide,
+                carouselWidth > 0 && { width: carouselWidth },
+                Platform.OS === 'web' && ({ scrollSnapAlign: 'start' } as object),
+              ]}
+            >
+              <View style={styles.summaryTopRow}>
+                <View style={styles.summaryLeft}>
+                  <Text style={[styles.dateLabel, { color: theme.brand }]}>
+                    {dict.atomicQuoteKicker}
+                  </Text>
+                  <Text
+                    numberOfLines={2}
+                    style={[styles.quoteHeadline, { color: theme.textPrimary }]}
+                  >
+                    “{dailyQuote.quote}”
+                  </Text>
+                  <Text
+                    numberOfLines={1}
+                    style={[styles.previewNote, { color: theme.textSecondary }]}
+                  >
+                    {dailyQuote.takeaway}
+                  </Text>
+                </View>
+
+                <View
+                  style={[
+                    styles.quoteBadgeBtn,
+                    { backgroundColor: theme.brandLight },
+                  ]}
+                >
+                  <Sparkles size={20} color={theme.brand} strokeWidth={2.2} />
+                </View>
+              </View>
+            </View>
+
             {/* Slide 1: Daily Progress Ring */}
             <View
               style={[
@@ -924,7 +997,7 @@ export const TodayScreen: React.FC<TodayScreenProps> = ({
 
         {/* iOS Widget Pagination Dots (Smooth animated pill morph on scroll & tap) */}
         <View style={styles.carouselDotsRow}>
-          {[0, 1, 2].map((idx) => {
+          {[0, 1, 2, 3].map((idx) => {
             const anim = carouselDotAnims[idx];
             const dotWidth = anim.interpolate({
               inputRange: [0, 1],
@@ -1675,7 +1748,8 @@ const styles = StyleSheet.create({
   },
   summaryLeft: {
     flex: 1,
-    gap: 6,
+    minWidth: 0,
+    gap: 5,
   },
   badgeRow: {
     flexDirection: 'row',
@@ -2068,5 +2142,19 @@ const styles = StyleSheet.create({
   ritualLaunchText: {
     fontFamily: FONTS.bold,
     fontSize: 12.5,
+  },
+  quoteHeadline: {
+    fontFamily: FONTS.bold,
+    fontSize: 14.5,
+    lineHeight: 20,
+    letterSpacing: -0.2,
+  },
+  quoteBadgeBtn: {
+    width: 44,
+    height: 44,
+    borderRadius: 15,
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexShrink: 0,
   },
 });

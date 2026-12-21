@@ -76,8 +76,8 @@ export const I18N = {
     // Habits tab
     habitsTitle: 'My Habits',
     habitsSub: 'Your routines & quick templates',
-    habitsCountBadge: (n: number, isGuest: boolean, limit: number) =>
-      isGuest ? `${n}/${limit} active` : `${n} active`,
+    habitsCountBadge: (n: number, _isGuest: boolean, limit: number) =>
+      `${n}/${limit} active`,
     tabActive: 'Active',
     tabDiscover: 'Explore',
     tabArchived: 'Paused',
@@ -299,7 +299,7 @@ export const I18N = {
     onbNext: 'Continue',
     onbFinish: 'Start My Rhythm',
     onbStep1Title: 'Welcome to Kora',
-    onbStep1Sub: 'Simple daily steps that actually stick.',
+    onbStep1Sub: '1% better every day — start tiny, stay disciplined.',
     onbNameLabel: 'What should we call you?',
     onbNamePlaceholder: 'Your name (e.g. Alex)',
     onbGoalLabel: 'What matters most right now?',
@@ -318,9 +318,9 @@ export const I18N = {
     onbMiddaySlot: 'Midday Check',
     onbEveningSlot: 'Evening Wrap',
     onbCustomTime: 'Or set your own time (HH:MM)',
-    onbStep3Title: 'Start with a few habits',
-    onbStep3Sub: 'Pick 1–3 to begin, or skip and add later.',
-    onbSelectedCount: (n: number) => `${n} selected`,
+    onbStep3Title: 'Start with 1–3 core habits',
+    onbStep3Sub: 'Max 3 habits keeps focus sharp. Graduate one to unlock a new slot.',
+    onbSelectedCount: (n: number) => `${n}/3 selected`,
     onbStep4Title: 'All set!',
     onbStep4Sub: 'Everything stays on your device — jump right in.',
     onbSummaryProfile: 'Profile',
@@ -859,6 +859,59 @@ export const I18N = {
     podNudgeBtn: 'Nudge',
     podNudgedPill: 'Warm nudge sent',
     podNudgeToast: (member: string) => `Sent gentle warmth to ${member}.`,
+    // Atomic Habits & Autonomy
+    onbMaxLimitToast: 'Start with up to 3 core habits so each one truly sticks!',
+    benefitLabel: 'What you gain (Real Impact)',
+    benefitPlaceholder: 'e.g. Clearer mind, deeper sleep, steady energy',
+    benefitCardTitle: 'Real Value for You',
+    compounding30dMins: (mins: number) =>
+      `30-day compounding: +${mins} mins (${(mins / 60).toFixed(1)} hrs) invested in yourself`,
+    compounding30dReps: (reps: number, unit: string) =>
+      `30-day compounding: +${reps} ${unit} built effortlessly`,
+    atomicIdentityCue: 'Every check-in is a vote for your disciplined, healthier self.',
+    activeLimitTitle: '3/3 Core Focus Slots Full',
+    activeLimitBody:
+      'Atomic focus works best with 3 active habits at once. Graduate one through the 7-day Autonomy Challenge or pause one to open a fresh slot.',
+    activeLimitCta: 'Manage My Habits',
+    tabMastered: 'Mastered',
+    noMasteredHabits: 'No graduated habits yet',
+    noMasteredHabitsSub:
+      'Once a habit feels natural, run a 7-day reminder-free Autonomy Challenge to graduate it and free a new slot.',
+    autonomySectionTitle: 'Autonomy Challenge (No Reminders)',
+    autonomyBuildingDesc:
+      'Ready to test if this habit sticks without app nudges? Turn off reminders for 7 days and rely on yourself.',
+    autonomyStartBtn: 'Silence Reminders · 7-Day Autonomy',
+    autonomyActiveProgress: (done: number, target: number) =>
+      `Reminder-free autonomy: ${done}/${target} days`,
+    autonomyReadyGraduate:
+      'You proved this habit runs naturally! Graduate it now to open 1 new focus slot.',
+    autonomyGraduateBtn: 'Mark as Formed (Free 1 Slot)',
+    autonomyMasteredTitle: 'Formed Habit (Mastered)',
+    autonomyMasteredDesc:
+      'This habit is now yours — reminders off and it no longer occupies one of your 3 active slots.',
+    autonomyReactivateBtn: 'Bring Back to Active',
+    autonomyBadgeShort: (d: number, t: number) => `Solo ${d}/${t}d`,
+    masteredBadgePill: 'Formed',
+    toastAutonomyStarted: (name: string) =>
+      `Reminders paused for "${name}" — 7-day Autonomy Challenge begun!`,
+    toastGraduated: (name: string, userName = '') =>
+      userName.trim()
+        ? `"${name}" is officially part of you, ${userName.trim()}! A new habit slot is now open.`
+        : `"${name}" graduated! A new habit slot is now open.`,
+    toastReactivated: (name: string) => `Moved "${name}" back to Active habits.`,
+    notifSoundLabel: 'Kora Notification Chime',
+    notifSoundSub: 'Gentle signature chime for reminders only (silent during app taps)',
+    notifSoundTestBtn: 'Preview',
+    toastNotifSoundOn: 'Kora notification chime enabled',
+    toastNotifSoundOff: 'Notification chime muted',
+    soundKalimbaLabel: 'Kalimba · 3 notes',
+    soundDewdropLabel: 'Dewdrop · 4 notes',
+    soundWindchimeLabel: 'Wind Chime · 4 notes',
+    soundMarimbaLabel: 'Sunrise · 4 notes',
+    atomicQuoteKicker: 'ATOMIC HABITS · TODAY',
+    templateDetailDescLabel: 'Routine Guide',
+    templateDetailAddBtn: 'Add to Active Habits',
+    templateDetailAlreadyAdded: 'Already in Active Habits',
   },
   vi: {
     tagline: 'Bước nhỏ mỗi ngày, nhịp sống bền lâu',
@@ -937,8 +990,8 @@ export const I18N = {
     // Habits tab
     habitsTitle: 'Thói quen',
     habitsSub: 'Những việc bạn đang duy trì mỗi ngày',
-    habitsCountBadge: (n: number, isGuest: boolean, limit: number) =>
-      isGuest ? `${n}/${limit} đang tập` : `${n} thói quen`,
+    habitsCountBadge: (n: number, _isGuest: boolean, limit: number) =>
+      `${n}/${limit} đang tập`,
     tabActive: 'Đang tập',
     tabDiscover: 'Khám phá',
     tabArchived: 'Tạm dừng',
@@ -1160,7 +1213,7 @@ export const I18N = {
     onbNext: 'Tiếp tục',
     onbFinish: 'Bắt đầu ngay',
     onbStep1Title: 'Chào bạn đến với Kora',
-    onbStep1Sub: 'Bắt đầu nhẹ nhàng, giữ kỷ luật từng ngày.',
+    onbStep1Sub: '1% tốt hơn mỗi ngày — bắt đầu đủ nhỏ để chắc chắn làm được.',
     onbNameLabel: 'Mình gọi bạn là gì cho thân quen?',
     onbNamePlaceholder: 'Tên của bạn (VD: Minh, Linh...)',
     onbGoalLabel: 'Lúc này bạn muốn tập trung vào điều gì?',
@@ -1179,9 +1232,9 @@ export const I18N = {
     onbMiddaySlot: 'Giữa ngày',
     onbEveningSlot: 'Tổng kết tối',
     onbCustomTime: 'Hoặc tự nhập giờ bạn muốn (HH:MM)',
-    onbStep3Title: 'Chọn vài thói quen mở đầu',
-    onbStep3Sub: 'Chỉ cần 1–3 việc nhỏ để làm quen, hoặc bỏ qua tạo sau.',
-    onbSelectedCount: (n: number) => `Đã chọn ${n}`,
+    onbStep3Title: 'Chọn 1–3 thói quen cốt lõi',
+    onbStep3Sub: 'Khởi đầu tối đa 3 việc để dễ thắng đều đặn. Khi thành thói quen tự nhiên, bạn sẽ mở thêm slot mới.',
+    onbSelectedCount: (n: number) => `${n}/3 đã chọn`,
     onbStep4Title: 'Sẵn sàng rồi!',
     onbStep4Sub: 'Mọi thứ được lưu gọn ngay trên máy của bạn.',
     onbSummaryProfile: 'Hồ sơ',
@@ -1720,6 +1773,59 @@ export const I18N = {
     podNudgeBtn: 'Gửi hơi ấm',
     podNudgedPill: 'Đã gửi cổ vũ',
     podNudgeToast: (member: string) => `Đã gửi hơi ấm động viên tới ${member}.`,
+    // Atomic Habits & Autonomy
+    onbMaxLimitToast: 'Mới bắt đầu chỉ nên giữ tối đa 3 thói quen để chắc chắn theo kịp mỗi ngày nhé!',
+    benefitLabel: 'Kết quả thực tế (Tôi được gì?)',
+    benefitPlaceholder: 'VD: Đầu óc tỉnh táo, ngủ sâu & khỏe hơn',
+    benefitCardTitle: 'Giá trị bạn nhận được',
+    compounding30dMins: (mins: number) =>
+      `Tích lũy 30 ngày: +${mins} phút (${(mins / 60).toFixed(1)} giờ) đầu tư cho chính mình`,
+    compounding30dReps: (reps: number, unit: string) =>
+      `Tích lũy 30 ngày: +${reps} ${unit} bền bỉ mỗi ngày`,
+    atomicIdentityCue: 'Mỗi lần hoàn thành là một phiếu bầu cho phiên bản kỷ luật hơn của chính bạn.',
+    activeLimitTitle: 'Đã đủ 3 thói quen đang tập',
+    activeLimitBody:
+      'Kora giới hạn tối đa 3 thói quen cùng lúc theo triết lý Atomic Habits. Hãy đưa 1 việc qua Thử thách tự lập & Tốt nghiệp, hoặc tạm dừng bớt để mở slot mới.',
+    activeLimitCta: 'Mở danh sách Thói quen',
+    tabMastered: 'Đã thành thói quen',
+    noMasteredHabits: 'Chưa có thói quen nào tốt nghiệp',
+    noMasteredHabitsSub:
+      'Khi thói quen đã vào nếp, hãy thử tắt thông báo 7 ngày để kiểm chứng bạn đã làm được mà không cần app nhắc — khi đạt, slot tập mới sẽ mở ra.',
+    autonomySectionTitle: 'Thử thách tự lập (Không cần nhắc)',
+    autonomyBuildingDesc:
+      'Thử tắt nhắc giờ trong 7 ngày để xem bạn có tự nhớ thực hiện mà không phụ thuộc thông báo của app không nhé.',
+    autonomyStartBtn: 'Tắt nhắc · Thử thách tự lập 7 ngày',
+    autonomyActiveProgress: (done: number, target: number) =>
+      `Tự lập không nhắc giờ: ${done}/${target} ngày`,
+    autonomyReadyGraduate:
+      'Bạn đã tự thực hiện đều đặn mà không cần app nhắc! Xác nhận tốt nghiệp để mở slot tập thói quen mới.',
+    autonomyGraduateBtn: 'Đã thành thói quen · Mở slot mới',
+    autonomyMasteredTitle: 'Đã thành thói quen tự nhiên',
+    autonomyMasteredDesc:
+      'Thói quen này đã ăn vào nếp sống của bạn (tắt nhắc giờ và không còn chiếm 3 slot Đang tập).',
+    autonomyReactivateBtn: 'Đưa về Đang tập',
+    autonomyBadgeShort: (d: number, t: number) => `Tự lập ${d}/${t}d`,
+    masteredBadgePill: 'Tự nhiên',
+    toastAutonomyStarted: (name: string) =>
+      `Đã tắt thông báo cho "${name}" — bắt đầu 7 ngày tự lập!`,
+    toastGraduated: (name: string, userName = '') =>
+      userName.trim()
+        ? `Chúc mừng ${userName.trim()}! "${name}" đã thành thói quen của riêng bạn — bạn vừa mở 1 slot mới.`
+        : `"${name}" đã tốt nghiệp thành thói quen tự nhiên — mở 1 slot tập mới!`,
+    toastReactivated: (name: string) => `Đã đưa "${name}" trở lại danh sách Đang tập.`,
+    notifSoundLabel: 'Âm thanh thông báo Kora',
+    notifSoundSub: 'Chuông ấm nhẹ chỉ phát khi có nhắc nhở (không phát lúc bấm trong app)',
+    notifSoundTestBtn: 'Nghe thử',
+    toastNotifSoundOn: 'Đã bật âm thanh thông báo Kora',
+    toastNotifSoundOff: 'Đã tắt âm thanh thông báo',
+    soundKalimbaLabel: 'Kalimba · 3 nốt',
+    soundDewdropLabel: 'Giọt sương · 4 nốt',
+    soundWindchimeLabel: 'Chuông gió · 4 nốt',
+    soundMarimbaLabel: 'Bình minh · 4 nốt',
+    atomicQuoteKicker: 'ATOMIC HABITS · HÔM NAY',
+    templateDetailDescLabel: 'Cách thực hiện',
+    templateDetailAddBtn: 'Thêm vào Đang tập',
+    templateDetailAlreadyAdded: 'Đã có trong Đang tập',
   },
 } as const;
 
