@@ -55,6 +55,7 @@ import {
   SavedAppReview,
   SupportCoffeeModal,
 } from '../components/AccountSupportModals';
+import { KORA_SUPPORT_CONFIG } from '../config/support';
 import { computeKoraMilestones, KoraMilestone } from '../utils/milestones';
 
 interface AccountScreenProps {
@@ -892,41 +893,45 @@ export const AccountScreen: React.FC<AccountScreenProps> = ({
             glassCard,
           ]}
         >
-          <Pressable
-            onPress={() => setCoffeeOpen(true)}
-            style={(statePress) => {
-              const hovered = Boolean((statePress as { hovered?: boolean }).hovered);
-              return [
-                styles.quietRow,
-                WEB_EASE_TRANSITION,
-                Platform.OS === 'web' && ({ outlineStyle: 'none' } as object),
-                {
-                  backgroundColor:
-                    statePress.pressed || hovered ? theme.surfaceSubtle : 'transparent',
-                },
-              ];
-            }}
-          >
-            <View style={[styles.quietIconBox, { backgroundColor: theme.surfaceSubtle }]}>
-              <Coffee size={15} color={theme.textSecondary} strokeWidth={1.9} />
-            </View>
-            <View style={{ flex: 1 }}>
-              <Text style={[styles.quietTitle, { color: theme.textPrimary }]}>
-                {dict.coffeeRowTitle}
-              </Text>
-              <Text numberOfLines={1} style={[styles.quietSub, { color: theme.textSecondary }]}>
-                {dict.coffeeRowSub}
-              </Text>
-            </View>
-            <ChevronRight
-              size={15}
-              color={theme.textSecondary}
-              strokeWidth={2}
-              style={styles.quietChevron}
-            />
-          </Pressable>
+          {KORA_SUPPORT_CONFIG.showBuyMeACoffee && (
+            <>
+              <Pressable
+                onPress={() => setCoffeeOpen(true)}
+                style={(statePress) => {
+                  const hovered = Boolean((statePress as { hovered?: boolean }).hovered);
+                  return [
+                    styles.quietRow,
+                    WEB_EASE_TRANSITION,
+                    Platform.OS === 'web' && ({ outlineStyle: 'none' } as object),
+                    {
+                      backgroundColor:
+                        statePress.pressed || hovered ? theme.surfaceSubtle : 'transparent',
+                    },
+                  ];
+                }}
+              >
+                <View style={[styles.quietIconBox, { backgroundColor: theme.surfaceSubtle }]}>
+                  <Coffee size={15} color={theme.textSecondary} strokeWidth={1.9} />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={[styles.quietTitle, { color: theme.textPrimary }]}>
+                    {dict.coffeeRowTitle}
+                  </Text>
+                  <Text numberOfLines={1} style={[styles.quietSub, { color: theme.textSecondary }]}>
+                    {dict.coffeeRowSub}
+                  </Text>
+                </View>
+                <ChevronRight
+                  size={15}
+                  color={theme.textSecondary}
+                  strokeWidth={2}
+                  style={styles.quietChevron}
+                />
+              </Pressable>
 
-          <View style={[styles.quietDivider, { backgroundColor: theme.lineMuted }]} />
+              <View style={[styles.quietDivider, { backgroundColor: theme.lineMuted }]} />
+            </>
+          )}
 
           <Pressable
             onPress={() => setReviewOpen(true)}
@@ -998,14 +1003,16 @@ export const AccountScreen: React.FC<AccountScreenProps> = ({
       />
 
       {/* Gentle Buy Me a Coffee & App Review Sheets */}
-      <SupportCoffeeModal
-        visible={coffeeOpen}
-        onClose={() => setCoffeeOpen(false)}
-        theme={theme}
-        lang={lang}
-        userName={trimmedName}
-        showToast={showToast}
-      />
+      {KORA_SUPPORT_CONFIG.showBuyMeACoffee && (
+        <SupportCoffeeModal
+          visible={coffeeOpen}
+          onClose={() => setCoffeeOpen(false)}
+          theme={theme}
+          lang={lang}
+          userName={trimmedName}
+          showToast={showToast}
+        />
+      )}
       <AppReviewModal
         visible={reviewOpen}
         onClose={() => setReviewOpen(false)}

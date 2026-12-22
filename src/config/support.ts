@@ -4,6 +4,8 @@
  * or VietQR / MoMo details.
  */
 export const KORA_SUPPORT_CONFIG = {
+  /** Temporarily hidden; flip to true when ready to enable Buy Me a Coffee */
+  showBuyMeACoffee: false,
   /** Public link to your Buy Me a Coffee, Ko-fi, or MoMo tipping page */
   buyMeACoffeeUrl: 'https://buymeacoffee.com/koraapp',
   /**
