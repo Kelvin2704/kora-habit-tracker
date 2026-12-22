@@ -13,11 +13,13 @@ import {
   BarChart3,
   Camera,
   ChevronRight,
+  Coffee,
   LogIn,
   LogOut,
   Pencil,
   RefreshCw,
   Settings,
+  Star,
   Upload,
   Users,
   X,
@@ -47,6 +49,12 @@ import {
 } from '../components/KoraArtwork';
 import { HexBadgeGraphic } from '../components/CelebrationGraphics';
 import { MilestoneSheetModal } from '../components/MilestoneSheetModal';
+import {
+  AppReviewModal,
+  loadSavedAppReview,
+  SavedAppReview,
+  SupportCoffeeModal,
+} from '../components/AccountSupportModals';
 import { computeKoraMilestones, KoraMilestone } from '../utils/milestones';
 
 interface AccountScreenProps {
@@ -95,6 +103,9 @@ export const AccountScreen: React.FC<AccountScreenProps> = ({
   const glassCard = getGlassCardStyle(theme);
 
   const [editOpen, setEditOpen] = useState(false);
+  const [coffeeOpen, setCoffeeOpen] = useState(false);
+  const [reviewOpen, setReviewOpen] = useState(false);
+  const [savedReview, setSavedReview] = useState<SavedAppReview | null>(null);
   const [selectedMilestone, setSelectedMilestone] = useState<KoraMilestone | null>(null);
   const [nameDraft, setNameDraft] = useState(state.profile.name);
   const [bioDraft, setBioDraft] = useState(state.profile.bio ?? '');
@@ -102,6 +113,16 @@ export const AccountScreen: React.FC<AccountScreenProps> = ({
   const [avatarDraft, setAvatarDraft] = useState<string | undefined>(
     state.profile.avatarUrl
   );
+
+  useEffect(() => {
+    let active = true;
+    loadSavedAppReview().then((review) => {
+      if (active && review) setSavedReview(review);
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   useEffect(() => {
     if (editOpen) {
@@ -857,6 +878,92 @@ export const AccountScreen: React.FC<AccountScreenProps> = ({
         )}
       </View>
 
+      {/* Quiet, understated community support & feedback section */}
+      <View style={styles.quietSectionWrap}>
+        <Text style={[styles.quietSectionCaption, { color: theme.textSecondary }]}>
+          {dict.accountQuietGroupCaption}
+        </Text>
+        <View
+          style={[
+            styles.menuCard,
+            { backgroundColor: theme.card },
+            !theme.isDark && !theme.isGlass && styles.quietCardShadow,
+            getDarkRimStyle(theme),
+            glassCard,
+          ]}
+        >
+          <Pressable
+            onPress={() => setCoffeeOpen(true)}
+            style={(statePress) => {
+              const hovered = Boolean((statePress as { hovered?: boolean }).hovered);
+              return [
+                styles.quietRow,
+                WEB_EASE_TRANSITION,
+                Platform.OS === 'web' && ({ outlineStyle: 'none' } as object),
+                {
+                  backgroundColor:
+                    statePress.pressed || hovered ? theme.surfaceSubtle : 'transparent',
+                },
+              ];
+            }}
+          >
+            <View style={[styles.quietIconBox, { backgroundColor: theme.surfaceSubtle }]}>
+              <Coffee size={15} color={theme.textSecondary} strokeWidth={1.9} />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={[styles.quietTitle, { color: theme.textPrimary }]}>
+                {dict.coffeeRowTitle}
+              </Text>
+              <Text numberOfLines={1} style={[styles.quietSub, { color: theme.textSecondary }]}>
+                {dict.coffeeRowSub}
+              </Text>
+            </View>
+            <ChevronRight
+              size={15}
+              color={theme.textSecondary}
+              strokeWidth={2}
+              style={styles.quietChevron}
+            />
+          </Pressable>
+
+          <View style={[styles.quietDivider, { backgroundColor: theme.lineMuted }]} />
+
+          <Pressable
+            onPress={() => setReviewOpen(true)}
+            style={(statePress) => {
+              const hovered = Boolean((statePress as { hovered?: boolean }).hovered);
+              return [
+                styles.quietRow,
+                WEB_EASE_TRANSITION,
+                Platform.OS === 'web' && ({ outlineStyle: 'none' } as object),
+                {
+                  backgroundColor:
+                    statePress.pressed || hovered ? theme.surfaceSubtle : 'transparent',
+                },
+              ];
+            }}
+          >
+            <View style={[styles.quietIconBox, { backgroundColor: theme.surfaceSubtle }]}>
+              <Star size={15} color={theme.textSecondary} strokeWidth={1.9} />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={[styles.quietTitle, { color: theme.textPrimary }]}>
+                {dict.reviewRowTitle}
+              </Text>
+              <Text numberOfLines={1} style={[styles.quietSub, { color: theme.textSecondary }]}>
+                {savedReview ? dict.reviewRowRatedSub(savedReview.rating) : dict.reviewRowSub}
+              </Text>
+            </View>
+            <ChevronRight
+              size={15}
+              color={theme.textSecondary}
+              strokeWidth={2}
+              style={styles.quietChevron}
+            />
+          </Pressable>
+        </View>
+      </View>
+
       {/* Bottom Neutral Ghost Sign Out Action */}
       {!isGuestMode && (
         <Pressable
@@ -888,6 +995,26 @@ export const AccountScreen: React.FC<AccountScreenProps> = ({
       <MilestoneSheetModal
         milestone={selectedMilestone}
         onClose={() => setSelectedMilestone(null)}
+      />
+
+      {/* Gentle Buy Me a Coffee & App Review Sheets */}
+      <SupportCoffeeModal
+        visible={coffeeOpen}
+        onClose={() => setCoffeeOpen(false)}
+        theme={theme}
+        lang={lang}
+        userName={trimmedName}
+        showToast={showToast}
+      />
+      <AppReviewModal
+        visible={reviewOpen}
+        onClose={() => setReviewOpen(false)}
+        theme={theme}
+        lang={lang}
+        userName={trimmedName}
+        existingReview={savedReview}
+        onSaved={setSavedReview}
+        showToast={showToast}
       />
 
       {/* Edit Profile Modal (Avatar Upload / Google Photo / Sample Presets + Name + Bio + Goal) */}
@@ -1537,5 +1664,55 @@ const styles = StyleSheet.create({
     fontFamily: FONTS.bold,
     fontSize: 10.5,
     fontVariant: ['tabular-nums'],
+  },
+  quietSectionWrap: {
+    gap: 6,
+    marginTop: 2,
+  },
+  quietSectionCaption: {
+    fontFamily: FONTS.medium,
+    fontSize: 11.5,
+    paddingHorizontal: 4,
+    opacity: 0.78,
+  },
+  quietCardShadow: {
+    shadowColor: '#1C1917',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.03,
+    shadowRadius: 8,
+    elevation: 1,
+  },
+  quietRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 11,
+    paddingHorizontal: 14,
+    paddingVertical: 11,
+  },
+  quietIconBox: {
+    width: 30,
+    height: 30,
+    borderRadius: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  quietTitle: {
+    fontFamily: FONTS.medium,
+    fontSize: 13.5,
+  },
+  quietSub: {
+    fontFamily: FONTS.regular,
+    fontSize: 11.5,
+    marginTop: 1,
+    opacity: 0.9,
+  },
+  quietDivider: {
+    height: 1,
+    marginLeft: 55,
+    marginRight: 14,
+    opacity: 0.55,
+  },
+  quietChevron: {
+    opacity: 0.55,
   },
 });

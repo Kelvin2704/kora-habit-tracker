@@ -257,6 +257,39 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({ onBack }) => {
           style={[styles.rowDivider, { backgroundColor: theme.lineMuted }]}
         />
 
+        {/* Language (Full native names Tiếng Việt | English right under Appearance) */}
+        <View style={styles.themeBlock}>
+          <View style={styles.rowMain}>
+            <View style={[styles.iconBox, { backgroundColor: iconBoxBg }]}>
+              <Languages size={16} color={theme.brand} strokeWidth={2.1} />
+            </View>
+            <View style={styles.rowTextWrap}>
+              <Text style={[styles.rowTitle, { color: theme.textPrimary }]}>
+                {dict.language}
+              </Text>
+              <Text style={[styles.rowSub, { color: theme.textSecondary }]}>
+                {dict.languageSub}
+              </Text>
+            </View>
+          </View>
+          <View style={styles.themeSegmentWrap}>
+            <SegmentedControl<Language>
+              compact
+              theme={theme}
+              value={lang}
+              onChange={setLanguage}
+              options={[
+                { value: 'vi', label: dict.languageVi },
+                { value: 'en', label: dict.languageEn },
+              ]}
+            />
+          </View>
+        </View>
+
+        <View
+          style={[styles.rowDivider, { backgroundColor: theme.lineMuted }]}
+        />
+
         {/* Color Theme Presets (3 Curated Palettes) */}
         <View style={styles.themeBlock}>
           <View style={styles.rowMain}>
@@ -365,37 +398,6 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({ onBack }) => {
             onValueChange={toggleHaptics}
             theme={theme}
           />
-        </View>
-
-        <View
-          style={[styles.rowDivider, { backgroundColor: theme.lineMuted }]}
-        />
-
-        {/* Language (Single-row VI | EN SegmentedControl) */}
-        <View style={styles.rowInline}>
-          <View style={[styles.iconBox, { backgroundColor: iconBoxBg }]}>
-            <Languages size={16} color={theme.brand} strokeWidth={2.1} />
-          </View>
-          <View style={styles.rowTextWrap}>
-            <Text style={[styles.rowTitle, { color: theme.textPrimary }]}>
-              {dict.language}
-            </Text>
-            <Text style={[styles.rowSub, { color: theme.textSecondary }]}>
-              {dict.languageSub}
-            </Text>
-          </View>
-          <View style={styles.langWrap}>
-            <SegmentedControl<Language>
-              compact
-              theme={theme}
-              value={lang}
-              onChange={setLanguage}
-              options={[
-                { value: 'vi', label: 'VI' },
-                { value: 'en', label: 'EN' },
-              ]}
-            />
-          </View>
         </View>
       </View>
 

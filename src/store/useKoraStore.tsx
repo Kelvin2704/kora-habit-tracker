@@ -2125,12 +2125,27 @@ export const KoraProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
   }, [state, persist]);
 
+  useEffect(() => {
+    if (Platform.OS === 'web' && typeof document !== 'undefined') {
+      document.documentElement.lang = state.settings.language;
+    }
+  }, [state.settings.language]);
+
   const setLanguage = useCallback(
     (language: Language) => {
-      persist({ ...state, settings: { ...state.settings, language } });
+      if (language === state.settings.language) return;
+      const nextState: AppState = {
+        ...state,
+        settings: { ...state.settings, language },
+      };
+      persist(nextState);
       triggerHaptic('light');
+      showToast(getDict(language).toastLanguageChanged);
+      if (cloudUser?.id) {
+        pushProfileSettingsToCloud(cloudUser.id, nextState);
+      }
     },
-    [state, persist, triggerHaptic]
+    [state, cloudUser?.id, persist, triggerHaptic, showToast]
   );
 
   const setReminderTime = useCallback(
