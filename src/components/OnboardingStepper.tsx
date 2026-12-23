@@ -142,7 +142,7 @@ export const OnboardingStepper: React.FC = () => {
         {/* Top Stepper Header */}
         <View style={styles.topBar}>
           <View style={styles.brandRow}>
-            <KoraLogo size={26} />
+            <KoraLogo size={26} color={theme.brand} />
             <Text style={[styles.wordmark, { color: theme.textPrimary }]}>kora</Text>
           </View>
 
@@ -501,7 +501,7 @@ export const OnboardingStepper: React.FC = () => {
                 <View
                   style={[styles.readyBadge, { backgroundColor: theme.brandLight }]}
                 >
-                  <KoraLogo size={42} />
+                  <KoraLogo size={42} color={theme.brand} />
                 </View>
                 <Text
                   style={[

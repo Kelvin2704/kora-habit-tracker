@@ -228,7 +228,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onBack }) => {
   const authFormContent = (
     <>
       <View style={styles.hero}>
-        <KoraLogo size={40} />
+        <KoraLogo size={40} color={theme.brand} />
         <Text style={[styles.title, { color: theme.textPrimary }]}>
           {mode === 'signin' ? dict.authScreenTitleSignIn : dict.authScreenTitleSignUp}
         </Text>

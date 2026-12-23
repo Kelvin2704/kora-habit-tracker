@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="212" height="64" viewBox="0 0 212 64" fill="none" role="img" aria-label="kora">
+  <title>Kora — Kinetic K Horizontal Lockup</title>
+  <g id="kora-kinetic-k" fill="#E45735">
+    <path id="kora-stem-top" d="M18.5 11.5H30.5L26.2 27.6L14.4 26.2L18.5 11.5Z" />
+    <path id="kora-foot-base" d="M11.8 44.6H24.6L22.2 52.5H9.2L11.8 44.6Z" />
+    <path id="kora-kinetic-wings" d="M44.2 11.5H55.5L38.4 29.8L54.2 52.5H41.4L29.6 35.8C23.5 33.4 16.4 31.8 8.8 30.8C18.4 29.9 25.4 28.4 30.8 24.8L44.2 11.5Z" />
+  </g>
+  <text id="kora-wordmark" x="68" y="45" fill="#1C1917" font-family="'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif" font-size="38" font-weight="800" letter-spacing="-1.4">kora</text>
+</svg>

@@ -6,14 +6,13 @@ export const KoraLogo: React.FC<{ size?: number; color?: string }> = ({
   size = 30,
   color = '#E45735',
 }) => (
-  <Svg width={size} height={size} viewBox="0 0 32 32" fill="none">
+  <Svg width={size} height={size} viewBox="0 0 64 64" fill="none">
+    <Path d="M18.5 11.5H30.5L26.2 27.6L14.4 26.2L18.5 11.5Z" fill={color} />
+    <Path d="M11.8 44.6H24.6L22.2 52.5H9.2L11.8 44.6Z" fill={color} />
     <Path
-      d="M24.2 10.2C22.4 7.4 19.3 5.6 15.8 5.6C10.1 5.6 5.5 10.2 5.5 15.9C5.5 21.6 10.1 26.2 15.8 26.2C20.5 26.2 24.5 23.0 25.7 18.7"
-      stroke={color}
-      strokeWidth={3.2}
-      strokeLinecap="round"
+      d="M44.2 11.5H55.5L38.4 29.8L54.2 52.5H41.4L29.6 35.8C23.5 33.4 16.4 31.8 8.8 30.8C18.4 29.9 25.4 28.4 30.8 24.8L44.2 11.5Z"
+      fill={color}
     />
-    <Circle cx={25.2} cy={12.8} r={2.8} fill={color} />
   </Svg>
 );
 
