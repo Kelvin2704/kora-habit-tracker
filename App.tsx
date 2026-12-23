@@ -3,7 +3,6 @@ import {
   ActivityIndicator,
   Animated,
   Easing,
-  LayoutChangeEvent,
   Platform,
   Pressable,
   StyleSheet,
@@ -26,7 +25,6 @@ import {
   Compass,
   Flame,
   ListChecks,
-  Plus,
 } from 'lucide-react-native';
 
 import { KoraProvider, useKora } from './src/store/useKoraStore';
@@ -42,6 +40,7 @@ import { CommunityBlueprint, Habit, TabKey } from './src/types/habit';
 import type { HabitSlot } from './src/utils/schedule';
 import { KoraLogo } from './src/components/KoraLogo';
 import { KoraAvatar } from './src/components/KoraArtwork';
+import { KoraBottomNav } from './src/components/KoraBottomNav';
 import { OnboardingStepper } from './src/components/OnboardingStepper';
 import { TodayScreen } from './src/screens/TodayScreen';
 import { HabitsScreen } from './src/screens/HabitsScreen';
@@ -117,12 +116,6 @@ const KoraShell: React.FC = () => {
   const [undoFocused, setUndoFocused] = useState(false);
   const showQuickUndo = quickCompletionName !== null && celebration === null;
 
-  const navLayoutsRef = useRef<Partial<Record<TabKey, { x: number; width: number }>>>({});
-  const navPillX = useRef(new Animated.Value(0)).current;
-  const navPillW = useRef(new Animated.Value(0)).current;
-  const navPillReadyRef = useRef(false);
-  const [navSliderReady, setNavSliderReady] = useState(false);
-
   const prevTabRef = useRef<TabKey>('today');
   const [visitedTabs, setVisitedTabs] = useState<TabKey[]>(['today']);
   const [leavingTab, setLeavingTab] = useState<TabKey | null>(null);
@@ -155,19 +148,16 @@ const KoraShell: React.FC = () => {
     outgoingOpacity.setValue(1);
 
     const anim = Animated.parallel([
-      Animated.sequence([
-        Animated.delay(80),
-        Animated.timing(incomingOpacity, {
-          toValue: 1,
-          duration: 440,
-          easing: Easing.inOut(Easing.cubic),
-          useNativeDriver: true,
-        }),
-      ]),
+      Animated.timing(incomingOpacity, {
+        toValue: 1,
+        duration: 240,
+        easing: Easing.out(Easing.cubic),
+        useNativeDriver: true,
+      }),
       Animated.timing(outgoingOpacity, {
         toValue: 0,
-        duration: 360,
-        easing: Easing.out(Easing.cubic),
+        duration: 160,
+        easing: Easing.out(Easing.quad),
         useNativeDriver: true,
       }),
     ]);
@@ -225,45 +215,6 @@ const KoraShell: React.FC = () => {
     getHabitBestStreak,
     dict,
   ]);
-
-  const animateNavPill = (x: number, width: number, immediate: boolean) => {
-    if (immediate) {
-      navPillX.setValue(x);
-      navPillW.setValue(width);
-      navPillReadyRef.current = true;
-      setNavSliderReady(true);
-      return;
-    }
-    Animated.parallel([
-      Animated.timing(navPillX, {
-        toValue: x,
-        duration: 480,
-        easing: Easing.inOut(Easing.cubic),
-        useNativeDriver: false,
-      }),
-      Animated.timing(navPillW, {
-        toValue: width,
-        duration: 480,
-        easing: Easing.inOut(Easing.cubic),
-        useNativeDriver: false,
-      }),
-    ]).start();
-  };
-
-  useEffect(() => {
-    const rect = navLayoutsRef.current[tab];
-    if (rect) {
-      animateNavPill(rect.x, rect.width, !navPillReadyRef.current);
-    }
-  }, [tab]);
-
-  const handleNavItemLayout = (key: TabKey, e: LayoutChangeEvent) => {
-    const { x, width } = e.nativeEvent.layout;
-    navLayoutsRef.current[key] = { x, width };
-    if (key === tab) {
-      animateNavPill(x, width, !navPillReadyRef.current);
-    }
-  };
 
   const { width: windowWidth } = useWindowDimensions();
   const isWideAuth = tab === 'account' && accountView === 'auth' && windowWidth >= 760;
@@ -671,148 +622,29 @@ const KoraShell: React.FC = () => {
         </View>
 
         {/* Asymmetric Split-Island Navigation Dock */}
-        <View
-          pointerEvents="box-none"
-          style={[
-            styles.navOuter,
-            isWideAuth && styles.navOuterWide,
-            { paddingBottom: Math.max(insets.bottom, 12) },
+        <KoraBottomNav
+          activeTab={tab}
+          items={[
+            { key: 'today', label: dict.navToday, Icon: Calendar },
+            { key: 'habits', label: dict.navHabits, Icon: ListChecks },
+            { key: 'discover', label: dict.navDiscover, Icon: Compass },
+            { key: 'account', label: dict.navAccount, Icon: null },
           ]}
-        >
-          <View style={styles.splitDockRow} pointerEvents="box-none">
-            {/* Left Floating Charcoal Dock (4 Tabs, Active Expands to Crisp Ivory Pill) */}
-            <View style={styles.navDockWrap}>
-              <View
-                pointerEvents="none"
-                style={[
-                  styles.navPillBg,
-                  {
-                    backgroundColor: theme.navBg,
-                  },
-                  Platform.OS !== 'web' && styles.navPillShadowNative,
-                  webGlassStyle,
-                ]}
-              />
-
-              <View style={styles.navRow}>
-                {navSliderReady && (
-                  <Animated.View
-                    pointerEvents="none"
-                    style={[
-                      styles.navSlidingPill,
-                      {
-                        left: navPillX,
-                        width: navPillW,
-                        backgroundColor: '#FFFFFF',
-                      },
-                    ]}
-                  />
-                )}
-                {(
-                  [
-                    { key: 'today', label: dict.navToday, Icon: Calendar },
-                    { key: 'habits', label: dict.navHabits, Icon: ListChecks },
-                    { key: 'discover', label: dict.navDiscover, Icon: Compass },
-                    { key: 'account', label: dict.navAccount, Icon: null },
-                  ] as const
-                ).map((item) => {
-                  const isActive = tab === item.key;
-                  const onPressTab = () => {
-                    if (item.key === 'discover') setSelectedPodId(null);
-                    if (item.key === 'account') setAccountView('profile');
-                    setTab(item.key);
-                  };
-
-                  return (
-                    <Pressable
-                      key={item.key}
-                      onLayout={(e) => handleNavItemLayout(item.key, e)}
-                      onPress={onPressTab}
-                      accessibilityLabel={item.label}
-                      style={({ pressed }) => [
-                        isActive ? styles.navPillActiveWrap : styles.navCircleIdle,
-                        WEB_EASE_TRANSITION,
-                        Platform.OS === 'web' && ({ outlineStyle: 'none' } as object),
-                        !isActive && pressed && { backgroundColor: 'rgba(255,255,255,0.12)' },
-                        { opacity: pressed ? 0.85 : 1, zIndex: 2 },
-                      ]}
-                    >
-                      {isActive ? (
-                        <View
-                          style={[
-                            styles.navPillActiveInner,
-                            {
-                              backgroundColor: !navSliderReady ? '#FFFFFF' : 'transparent',
-                            },
-                          ]}
-                        >
-                          {item.Icon ? (
-                            <item.Icon size={17} color={theme.brand} strokeWidth={2.3} />
-                          ) : (
-                            <KoraAvatar
-                              size={19}
-                              avatarUrl={state.profile.avatarUrl}
-                              name={state.profile.name}
-                              theme={theme}
-                              borderColor={theme.brand}
-                              borderWidth={1.5}
-                            />
-                          )}
-                          <Text
-                            numberOfLines={1}
-                            style={[styles.navPillActiveLabel, { color: '#1C1917' }]}
-                          >
-                            {item.label}
-                          </Text>
-                        </View>
-                      ) : item.Icon ? (
-                        <item.Icon
-                          size={19}
-                          color="rgba(255, 255, 255, 0.68)"
-                          strokeWidth={1.9}
-                        />
-                      ) : (
-                        <KoraAvatar
-                          size={22}
-                          avatarUrl={state.profile.avatarUrl}
-                          name={state.profile.name}
-                          theme={theme}
-                          borderColor="rgba(255, 255, 255, 0.28)"
-                          borderWidth={1.2}
-                        />
-                      )}
-                    </Pressable>
-                  );
-                })}
-              </View>
-            </View>
-
-            {/* Right Detached Tactile Coral Orb (+) */}
-            <Pressable
-              onPress={openCreateModal}
-              accessibilityLabel={dict.newHabit}
-              style={({ pressed }) => [
-                styles.fabOuterOrb,
-                WEB_EASE_TRANSITION,
-                Platform.OS === 'web' && ({ outlineStyle: 'none' } as object),
-                {
-                  transform: [{ scale: pressed ? 0.92 : 1 }],
-                },
-                Platform.OS !== 'web' && styles.fabShadowNative,
-                webFabShadow,
-              ]}
-            >
-              <LinearGradient
-                colors={theme.brandGradient}
-                start={{ x: 0, y: 0 }}
-                end={{ x: 1, y: 1 }}
-                style={styles.fabGradient}
-              >
-                <Plus size={24} color="#FFFFFF" strokeWidth={2.6} />
-              </LinearGradient>
-            </Pressable>
-          </View>
-        </View>
+          onSelectTab={(nextTab) => {
+            if (nextTab === 'discover') setSelectedPodId(null);
+            if (nextTab === 'account') setAccountView('profile');
+            setTab(nextTab);
+          }}
+          onPressAdd={openCreateModal}
+          addLabel={dict.newHabit}
+          theme={theme}
+          avatarUrl={state.profile.avatarUrl}
+          userName={state.profile.name}
+          bottomPadding={Math.max(insets.bottom, 12)}
+          isWide={isWideAuth}
+          webGlassStyle={webGlassStyle}
+          webFabShadow={webFabShadow}
+        />
 
         {/* Modals & Celebrations */}
         <HabitDetailModal
