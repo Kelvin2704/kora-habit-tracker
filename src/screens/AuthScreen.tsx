@@ -385,21 +385,6 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onBack }) => {
           { maxWidth: isWide ? 880 : 460 },
         ]}
       >
-        <Pressable
-          onPress={onBack}
-          style={({ pressed }) => [
-            styles.backLink,
-            WEB_EASE_TRANSITION,
-            Platform.OS === 'web' && ({ outlineStyle: 'none' } as object),
-            { opacity: pressed ? 0.65 : 1 },
-          ]}
-        >
-          <ChevronLeft size={18} color={theme.brand} strokeWidth={2.3} />
-          <Text style={[styles.backLinkText, { color: theme.brand }]}>
-            {dict.backToAccount}
-          </Text>
-        </Pressable>
-
         {isWide ? (
           <KoraM3Surface theme={theme} elevation={1} style={styles.splitShell}>
             <View style={styles.splitLeftCol}>{visualBanner}</View>

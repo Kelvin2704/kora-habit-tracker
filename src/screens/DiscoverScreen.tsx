@@ -60,6 +60,7 @@ import { KoraM3Chip } from '../components/m3/KoraM3Primitives';
 
 interface DiscoverScreenProps {
   initialSubTab?: 'blueprints' | 'pods';
+  onSubTabChange?: (subTab: 'blueprints' | 'pods') => void;
   onCloneBlueprint: (blueprint: CommunityBlueprint) => void;
   onOpenAuth: () => void;
   onOpenPodDetail: (podId: string) => void;
@@ -83,6 +84,7 @@ const CHALLENGE_DURATIONS: PodChallengeDays[] = [0, 7, 14, 21];
 
 export const DiscoverScreen: React.FC<DiscoverScreenProps> = ({
   initialSubTab,
+  onSubTabChange,
   onCloneBlueprint,
   onOpenAuth,
   onOpenPodDetail,
@@ -276,39 +278,13 @@ export const DiscoverScreen: React.FC<DiscoverScreenProps> = ({
       contentContainerStyle={styles.scrollContent}
       showsVerticalScrollIndicator={false}
     >
-      {/* Standard Left-Aligned Kora Header */}
-      <View style={styles.header}>
-        <View style={styles.headerTopRow}>
-          <Text style={[styles.title, { color: theme.textPrimary }]}>
-            {dict.discoverTitle}
-          </Text>
-          <Pressable
-            onPress={handleRefresh}
-            style={({ pressed }) => [
-              BADGE_XS,
-              WEB_EASE_TRANSITION,
-              WEB_OUTLINE_NONE,
-              getOutlinedBrandStyle(theme),
-              { gap: 5, opacity: pressed || isRefreshing ? 0.72 : 1 },
-            ]}
-          >
-            <RefreshCw size={12} color={theme.brand} strokeWidth={2.2} />
-            <Text style={[BADGE_XS_TEXT, { color: theme.brand }]}>
-              {dict.discoverRefreshBtn}
-            </Text>
-          </Pressable>
-        </View>
-        <Text style={[styles.subtitle, { color: theme.textSecondary }]}>
-          {dict.discoverMainSub}
-        </Text>
-      </View>
-
       {/* Connected Folder Tabs: Blueprints | Micro-Pods */}
       <FolderTabsSheet<DiscoverSubTab>
         theme={theme}
         activeKey={subTab}
         onChange={(nextTab) => {
           setSubTab(nextTab);
+          onSubTabChange?.(nextTab);
           if (nextTab === 'blueprints' && communityBlueprints.length === 0) {
             void refreshCommunityBlueprints();
           } else if (nextTab === 'pods' && !isGuestMode && myPods.length === 0) {

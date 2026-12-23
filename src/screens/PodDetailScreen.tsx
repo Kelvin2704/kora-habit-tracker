@@ -372,59 +372,6 @@ export const PodDetailScreen: React.FC<PodDetailScreenProps> = ({
       contentContainerStyle={styles.scrollContent}
       showsVerticalScrollIndicator={false}
     >
-      {/* Standard Kora Back Header */}
-      <View style={styles.header}>
-        <Pressable
-          onPress={onBack}
-          accessibilityLabel={dict.podsBackToDiscover}
-          style={({ pressed }) => [
-            styles.backBtn,
-            WEB_EASE_TRANSITION,
-            WEB_OUTLINE_NONE,
-            { opacity: pressed ? 0.72 : 1 },
-          ]}
-        >
-          <ChevronLeft size={16} color={theme.brand} strokeWidth={2.4} />
-          <Text style={[styles.backText, { color: theme.brand }]}>
-            {backLabel || dict.podsBackToDiscover}
-          </Text>
-        </Pressable>
-
-        <View style={styles.titleRow}>
-          <Text style={[styles.title, { color: theme.textPrimary, flex: 1 }]}>
-            {pod.title || pod.habitName}
-          </Text>
-          <Pressable
-            onPress={() => {
-              void handleCopyInvite();
-            }}
-            style={({ pressed }) => [
-              BADGE_XS,
-              WEB_EASE_TRANSITION,
-              WEB_OUTLINE_NONE,
-              getOutlinedBrandStyle(theme),
-              { gap: 5, opacity: pressed ? 0.75 : 1 },
-            ]}
-          >
-            {pod.isOpen ? (
-              <Globe size={11.5} color={theme.brand} strokeWidth={2.2} />
-            ) : (
-              <Lock size={11.5} color={theme.brand} strokeWidth={2.2} />
-            )}
-            <Text style={[BADGE_XS_TEXT, { color: theme.brand }]}>
-              {pod.inviteCode}
-            </Text>
-            <Copy size={11} color={theme.brand} strokeWidth={2.2} />
-          </Pressable>
-        </View>
-
-        {Boolean(pod.description) && (
-          <Text style={[styles.subtitle, { color: theme.textSecondary }]}>
-            {pod.description}
-          </Text>
-        )}
-      </View>
-
       {/* Card 1: Shared Habit & Pod Overview */}
       <View
         style={[

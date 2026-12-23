@@ -21,11 +21,20 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { useFonts } from 'expo-font';
 import { PaperProvider } from 'react-native-paper';
 import {
+  BarChart3,
   Bell,
   Calendar,
+  ChevronLeft,
   Compass,
+  Copy,
   Flame,
   ListChecks,
+  Moon,
+  Plus,
+  RefreshCw,
+  Settings,
+  Sparkles,
+  Sun,
 } from 'lucide-react-native';
 
 import {
@@ -116,6 +125,11 @@ const KoraShell: React.FC = () => {
     getDayStats,
     getHabitBestStreak,
     myPods,
+    setThemeMode,
+    refreshCommunityBlueprints,
+    refreshPods,
+    isLoadingBlueprints,
+    isLoadingPods,
   } = useKora();
 
   const insets = useSafeAreaInsets();
@@ -131,6 +145,7 @@ const KoraShell: React.FC = () => {
   const [accountPodId, setAccountPodId] = useState<string | null>(null);
   const [discoverSubTab, setDiscoverSubTab] = useState<'blueprints' | 'pods'>('blueprints');
   const [selectedPodId, setSelectedPodId] = useState<string | null>(null);
+  const [insightsStoryTrigger, setInsightsStoryTrigger] = useState(0);
   const [detailHabitId, setDetailHabitId] = useState<string | null>(null);
   const [dayDetailKey, setDayDetailKey] = useState<string | null>(null);
   const [editorOpen, setEditorOpen] = useState(false);
@@ -454,79 +469,54 @@ const KoraShell: React.FC = () => {
       )}
 
       <View style={[styles.mobileShell, { maxWidth: isWideAuth ? 880 : 440 }]}>
-        {/* Top Floating Editorial Header */}
-        <View
-          style={[
-            styles.header,
-            isWideAuth && styles.centeredBarMax,
-            { backgroundColor: 'transparent' },
-          ]}
-        >
-          <View style={styles.brandRow}>
-            <KoraLogo size={30} color={theme.brand} />
-            <View style={{ flexShrink: 1 }}>
-              <Text style={[styles.wordmark, { color: theme.ink }]}>
-                kora
-              </Text>
-              <Text
-                numberOfLines={1}
-                style={[styles.tagline, { color: theme.textSecondary }]}
-              >
-                {subtitleText}
-              </Text>
-            </View>
-          </View>
+        {/* Top Floating Editorial Header (Logo only on Today/Home; Page Title + Icon Actions on other screens) */}
+        {(() => {
+          const isHome = tab === 'today';
+          const activePodId =
+            tab === 'discover'
+              ? selectedPodId
+              : tab === 'account' && accountView === 'podDetail'
+              ? accountPodId
+              : null;
+          const activePod = activePodId
+            ? myPods.find((p) => p.id === activePodId) ?? null
+            : null;
+          const isDiscoverRefreshing =
+            discoverSubTab === 'blueprints'
+              ? isLoadingBlueprints
+              : isLoadingPods;
 
-          <View style={styles.headerActions}>
-            {/* External Streak Pill (taps into Streak Detail) */}
-            <Pressable
-              onPress={() => {
-                setAccountView('streak');
-                setTab('account');
-              }}
-              accessibilityLabel={dict.dayStreak(overallStreak)}
-              style={({ pressed }) => [
-                styles.headerStreakPill,
-                WEB_EASE_TRANSITION,
-                Platform.OS === 'web' && ({ outlineStyle: 'none' } as object),
-                {
-                  backgroundColor: theme.isDark
-                    ? 'rgba(255, 255, 255, 0.12)'
-                    : 'rgba(255, 255, 255, 0.90)',
-                  transform: [{ scale: pressed ? 0.94 : 1 }],
-                  opacity: pressed ? 0.86 : 1,
-                },
-                getPebbleShadowStyle(theme),
-                glassCard,
-              ]}
-            >
-              <Flame size={15} color={theme.amber} strokeWidth={2.4} />
-              <Text style={[styles.headerStreakText, { color: theme.ink }]}>
-                {overallStreak}
-              </Text>
-            </Pressable>
+          const headerOrbBg = theme.isDark
+            ? 'rgba(255, 255, 255, 0.12)'
+            : 'rgba(255, 255, 255, 0.90)';
 
-            {/* Rounded Tactile Notification Bell Orb */}
+          const renderHeaderOrb = (
+            key: string,
+            label: string,
+            onPress: () => void,
+            icon: React.ReactNode,
+            opts?: { disabled?: boolean; dimmed?: boolean; badgeCount?: number }
+          ) => (
             <Pressable
-              onPress={() => setNotifOpen(true)}
-              accessibilityLabel={dict.notifTitle}
+              key={key}
+              disabled={opts?.disabled}
+              onPress={onPress}
+              accessibilityLabel={label}
               style={({ pressed }) => [
                 styles.headerIconBtn,
                 WEB_EASE_TRANSITION,
                 Platform.OS === 'web' && ({ outlineStyle: 'none' } as object),
                 {
-                  backgroundColor: theme.isDark
-                    ? 'rgba(255, 255, 255, 0.12)'
-                    : 'rgba(255, 255, 255, 0.90)',
+                  backgroundColor: headerOrbBg,
                   transform: [{ scale: pressed ? 0.93 : 1 }],
-                  opacity: pressed ? 0.82 : 1,
+                  opacity: pressed || opts?.dimmed ? 0.72 : 1,
                 },
                 getPebbleShadowStyle(theme),
                 glassCard,
               ]}
             >
-              <Bell size={18} color={theme.ink} strokeWidth={2} />
-              {unreadNotifications > 0 && (
+              {icon}
+              {Boolean(opts?.badgeCount && opts.badgeCount > 0) && (
                 <View
                   style={[
                     styles.bellBadge,
@@ -537,13 +527,249 @@ const KoraShell: React.FC = () => {
                   ]}
                 >
                   <Text style={styles.bellBadgeText}>
-                    {unreadNotifications > 9 ? '9+' : unreadNotifications}
+                    {(opts?.badgeCount ?? 0) > 9 ? '9+' : opts?.badgeCount}
                   </Text>
                 </View>
               )}
             </Pressable>
-          </View>
-        </View>
+          );
+
+          let pageTitle = '';
+          let onHeaderBack: (() => void) | null = null;
+          let rightActions: React.ReactNode = null;
+
+          if (isHome) {
+            rightActions = (
+              <>
+                {/* External Streak Pill (taps into Streak Detail) */}
+                <Pressable
+                  onPress={() => {
+                    setAccountView('streak');
+                    setTab('account');
+                  }}
+                  accessibilityLabel={dict.dayStreak(overallStreak)}
+                  style={({ pressed }) => [
+                    styles.headerStreakPill,
+                    WEB_EASE_TRANSITION,
+                    Platform.OS === 'web' && ({ outlineStyle: 'none' } as object),
+                    {
+                      backgroundColor: headerOrbBg,
+                      transform: [{ scale: pressed ? 0.94 : 1 }],
+                      opacity: pressed ? 0.86 : 1,
+                    },
+                    getPebbleShadowStyle(theme),
+                    glassCard,
+                  ]}
+                >
+                  <Flame size={15} color={theme.amber} strokeWidth={2.4} />
+                  <Text style={[styles.headerStreakText, { color: theme.ink }]}>
+                    {overallStreak}
+                  </Text>
+                </Pressable>
+
+                {renderHeaderOrb(
+                  'notif',
+                  dict.notifTitle,
+                  () => setNotifOpen(true),
+                  <Bell size={18} color={theme.ink} strokeWidth={2} />,
+                  { badgeCount: unreadNotifications }
+                )}
+              </>
+            );
+          } else if (tab === 'habits') {
+            pageTitle = dict.habitsTitle;
+            rightActions = renderHeaderOrb(
+              'habits-add',
+              dict.newHabit,
+              openCreateModal,
+              <Plus size={19} color={theme.brand} strokeWidth={2.4} />
+            );
+          } else if (tab === 'discover') {
+            if (selectedPodId) {
+              pageTitle = activePod
+                ? activePod.title || activePod.habitName
+                : dict.tabDiscoverPods;
+              onHeaderBack = () => setSelectedPodId(null);
+              rightActions = activePod
+                ? renderHeaderOrb(
+                    'pod-copy',
+                    activePod.inviteCode,
+                    () => {
+                      if (
+                        Platform.OS === 'web' &&
+                        typeof navigator !== 'undefined' &&
+                        navigator.clipboard
+                      ) {
+                        navigator.clipboard
+                          .writeText(activePod.inviteCode)
+                          .then(() =>
+                            showToast(dict.podsCodeCopied(activePod.inviteCode))
+                          )
+                          .catch(() => {});
+                      }
+                    },
+                    <Copy size={17} color={theme.ink} strokeWidth={2.1} />
+                  )
+                : null;
+            } else {
+              pageTitle = dict.discoverTitle;
+              rightActions = renderHeaderOrb(
+                'discover-refresh',
+                dict.discoverRefreshBtn,
+                () => {
+                  if (discoverSubTab === 'blueprints') {
+                    void refreshCommunityBlueprints();
+                  } else {
+                    void refreshPods();
+                  }
+                },
+                <RefreshCw size={17} color={theme.ink} strokeWidth={2.1} />,
+                { dimmed: isDiscoverRefreshing }
+              );
+            }
+          } else if (tab === 'account') {
+            if (accountView === 'profile') {
+              pageTitle = dict.accountTitle;
+              rightActions = (
+                <>
+                  {renderHeaderOrb(
+                    'account-insights',
+                    dict.insightsTitle,
+                    () => setAccountView('insights'),
+                    <BarChart3 size={18} color={theme.ink} strokeWidth={2.1} />
+                  )}
+                  {renderHeaderOrb(
+                    'account-settings',
+                    dict.settingsTitle,
+                    () => setAccountView('settings'),
+                    <Settings size={18} color={theme.ink} strokeWidth={2.1} />
+                  )}
+                </>
+              );
+            } else if (accountView === 'settings') {
+              pageTitle = dict.settingsTitle;
+              onHeaderBack = () => setAccountView('profile');
+              rightActions = renderHeaderOrb(
+                'settings-theme',
+                dict.themeLabel,
+                () => setThemeMode(theme.isDark ? 'light' : 'dark'),
+                theme.isDark ? (
+                  <Sun size={18} color={theme.amber} strokeWidth={2.1} />
+                ) : (
+                  <Moon size={18} color={theme.ink} strokeWidth={2.1} />
+                )
+              );
+            } else if (accountView === 'insights') {
+              pageTitle = dict.insightsTitle;
+              onHeaderBack = () => setAccountView('profile');
+              rightActions = renderHeaderOrb(
+                'insights-story',
+                dict.weeklyStoryTitle,
+                () => setInsightsStoryTrigger((n) => n + 1),
+                <Sparkles size={18} color={theme.brand} strokeWidth={2.1} />
+              );
+            } else if (accountView === 'streak') {
+              pageTitle = dict.streakDetailTitle;
+              onHeaderBack = () => setAccountView('profile');
+              rightActions = renderHeaderOrb(
+                'streak-insights',
+                dict.insightsTitle,
+                () => setAccountView('insights'),
+                <BarChart3 size={18} color={theme.ink} strokeWidth={2.1} />
+              );
+            } else if (accountView === 'milestones') {
+              pageTitle = dict.milestonesPageTitle;
+              onHeaderBack = () => setAccountView('profile');
+              rightActions = renderHeaderOrb(
+                'milestones-streak',
+                dict.streakDetailTitle,
+                () => setAccountView('streak'),
+                <Flame size={18} color={theme.amber} strokeWidth={2.2} />
+              );
+            } else if (accountView === 'podDetail') {
+              pageTitle = activePod
+                ? activePod.title || activePod.habitName
+                : dict.tabDiscoverPods;
+              onHeaderBack = () => {
+                setAccountPodId(null);
+                setAccountView('profile');
+              };
+              rightActions = activePod
+                ? renderHeaderOrb(
+                    'account-pod-copy',
+                    activePod.inviteCode,
+                    () => {
+                      if (
+                        Platform.OS === 'web' &&
+                        typeof navigator !== 'undefined' &&
+                        navigator.clipboard
+                      ) {
+                        navigator.clipboard
+                          .writeText(activePod.inviteCode)
+                          .then(() =>
+                            showToast(dict.podsCodeCopied(activePod.inviteCode))
+                          )
+                          .catch(() => {});
+                      }
+                    },
+                    <Copy size={17} color={theme.ink} strokeWidth={2.1} />
+                  )
+                : null;
+            } else if (accountView === 'auth') {
+              pageTitle = dict.authSignInTab;
+              onHeaderBack = () => setAccountView('profile');
+            }
+          }
+
+          return (
+            <View
+              style={[
+                styles.header,
+                isWideAuth && styles.centeredBarMax,
+                { backgroundColor: 'transparent' },
+              ]}
+            >
+              {isHome ? (
+                <View style={styles.brandRow}>
+                  <KoraLogo size={30} color={theme.brand} />
+                  <View style={{ flexShrink: 1 }}>
+                    <Text style={[styles.wordmark, { color: theme.ink }]}>
+                      kora
+                    </Text>
+                    <Text
+                      numberOfLines={1}
+                      style={[styles.tagline, { color: theme.textSecondary }]}
+                    >
+                      {subtitleText}
+                    </Text>
+                  </View>
+                </View>
+              ) : (
+                <View style={styles.headerTitleRow}>
+                  {onHeaderBack &&
+                    renderHeaderOrb(
+                      'header-back',
+                      dict.backToAccount,
+                      onHeaderBack,
+                      <ChevronLeft
+                        size={20}
+                        color={theme.ink}
+                        strokeWidth={2.3}
+                      />
+                    )}
+                  <Text
+                    numberOfLines={1}
+                    style={[styles.headerPageTitle, { color: theme.ink }]}
+                  >
+                    {pageTitle}
+                  </Text>
+                </View>
+              )}
+
+              <View style={styles.headerActions}>{rightActions}</View>
+            </View>
+          );
+        })()}
 
         {/* Active Screen Stack (Smooth cross-fade between Footer Dock tabs) */}
         <View style={styles.screenWrap}>
@@ -581,6 +807,7 @@ const KoraShell: React.FC = () => {
                 ) : (
                   <DiscoverScreen
                     initialSubTab={discoverSubTab}
+                    onSubTabChange={setDiscoverSubTab}
                     onCloneBlueprint={openCloneBlueprintModal}
                     onOpenAuth={() => {
                       setTab('account');
@@ -597,6 +824,7 @@ const KoraShell: React.FC = () => {
                   onOpenHabitDetail={setDetailHabitId}
                   onOpenDayDetail={setDayDetailKey}
                   onOpenStreakDetail={() => setAccountView('streak')}
+                  openStorySignal={insightsStoryTrigger}
                 />
               ) : accountView === 'streak' ? (
                 <StreakDetailScreen
@@ -988,6 +1216,7 @@ const styles = StyleSheet.create({
     alignSelf: 'center',
   },
   header: {
+    minHeight: 58,
     paddingHorizontal: 16,
     paddingTop: 10,
     paddingBottom: 8,
@@ -1000,6 +1229,20 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 9,
+    flexShrink: 1,
+  },
+  headerTitleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    flex: 1,
+    minWidth: 0,
+  },
+  headerPageTitle: {
+    fontFamily: FONTS.bold,
+    fontSize: 22,
+    letterSpacing: -0.5,
+    lineHeight: 28,
     flexShrink: 1,
   },
   headerStreakPill: {

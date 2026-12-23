@@ -217,15 +217,6 @@ export const AccountScreen: React.FC<AccountScreenProps> = ({
       contentContainerStyle={styles.scrollContent}
       showsVerticalScrollIndicator={false}
     >
-      <View style={styles.header}>
-        <Text style={[styles.title, { color: theme.textPrimary }]}>
-          {dict.accountTitle}
-        </Text>
-        <Text style={[styles.subtitle, { color: theme.textSecondary }]}>
-          {dict.accountSub}
-        </Text>
-      </View>
-
       {/* Profile Hero Card (Clean Avatar + Identity + Rhythm without Cover Banner) */}
       <View
         style={[

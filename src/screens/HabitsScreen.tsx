@@ -93,22 +93,6 @@ export const HabitsScreen: React.FC<HabitsScreenProps> = ({
       contentContainerStyle={styles.scrollContent}
       showsVerticalScrollIndicator={false}
     >
-      <View style={styles.header}>
-        <View style={styles.headerTopRow}>
-          <Text style={[styles.title, { color: theme.textPrimary }]}>
-            {dict.habitsTitle}
-          </Text>
-          <View style={[BADGE_XS, { backgroundColor: theme.brandLight }]}>
-            <Text style={[BADGE_XS_TEXT, { color: theme.brand }]}>
-              {dict.habitsCountBadge(activeHabits.length, isGuestMode, guestHabitLimit)}
-            </Text>
-          </View>
-        </View>
-        <Text style={[styles.subtitle, { color: theme.textSecondary }]}>
-          {dict.habitsSub}
-        </Text>
-      </View>
-
       {/* Active / Mastered / Archived Connected Folder Tabs + Sheet */}
       <FolderTabsSheet<HabitsTab>
         theme={theme}

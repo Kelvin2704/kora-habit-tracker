@@ -97,31 +97,6 @@ export const StreakDetailScreen: React.FC<StreakDetailScreenProps> = ({
       contentContainerStyle={styles.scrollContent}
       showsVerticalScrollIndicator={false}
     >
-      {/* Header */}
-      <View style={styles.header}>
-        <Pressable
-          onPress={onBack}
-          accessibilityLabel={dict.backToAccount}
-          style={({ pressed }) => [
-            styles.backBtn,
-            WEB_EASE_TRANSITION,
-            Platform.OS === 'web' && ({ outlineStyle: 'none' } as object),
-            { opacity: pressed ? 0.72 : 1 },
-          ]}
-        >
-          <ChevronLeft size={16} color={theme.brand} strokeWidth={2.4} />
-          <Text style={[styles.backText, { color: theme.brand }]}>
-            {dict.backToAccount}
-          </Text>
-        </Pressable>
-        <Text style={[styles.title, { color: theme.textPrimary }]}>
-          {dict.streakDetailTitle}
-        </Text>
-        <Text style={[styles.subtitle, { color: theme.textSecondary }]}>
-          {dict.streakDetailSub}
-        </Text>
-      </View>
-
       {/* Hero Flame & Connected 7-Day Chain Card (Image 4 Style) */}
       <View
         style={[

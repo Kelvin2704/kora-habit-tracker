@@ -189,33 +189,6 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({ onBack }) => {
       contentContainerStyle={styles.scrollContent}
       showsVerticalScrollIndicator={false}
     >
-      {/* Standard Kora Screen Header */}
-      <View style={styles.header}>
-        {onBack && (
-          <Pressable
-            onPress={onBack}
-            accessibilityLabel={dict.backToAccount}
-            style={({ pressed }) => [
-              styles.backBtn,
-              WEB_EASE_TRANSITION,
-              WEB_OUTLINE_NONE,
-              { opacity: pressed ? 0.72 : 1 },
-            ]}
-          >
-            <ChevronLeft size={16} color={theme.brand} strokeWidth={2.4} />
-            <Text style={[styles.backText, { color: theme.brand }]}>
-              {dict.backToAccount}
-            </Text>
-          </Pressable>
-        )}
-        <Text style={[styles.title, { color: theme.textPrimary }]}>
-          {dict.settingsTitle}
-        </Text>
-        <Text style={[styles.subtitle, { color: theme.textSecondary }]}>
-          {dict.settingsSub}
-        </Text>
-      </View>
-
       {/* Group 1: General & Appearance */}
       <Text style={[styles.groupHeader, { color: theme.textSecondary }]}>
         {dict.settingsGroupGeneral}

@@ -161,31 +161,6 @@ export const MilestonesScreen: React.FC<MilestonesScreenProps> = ({ onBack }) =>
       contentContainerStyle={styles.scrollContent}
       showsVerticalScrollIndicator={false}
     >
-      {/* Header */}
-      <View style={styles.header}>
-        <Pressable
-          onPress={onBack}
-          accessibilityLabel={dict.backToAccount}
-          style={({ pressed }) => [
-            styles.backBtn,
-            WEB_EASE_TRANSITION,
-            Platform.OS === 'web' && ({ outlineStyle: 'none' } as object),
-            { opacity: pressed ? 0.72 : 1 },
-          ]}
-        >
-          <ChevronLeft size={16} color={theme.brand} strokeWidth={2.4} />
-          <Text style={[styles.backText, { color: theme.brand }]}>
-            {dict.backToAccount}
-          </Text>
-        </Pressable>
-        <Text style={[styles.title, { color: theme.textPrimary }]}>
-          {dict.milestonesPageTitle}
-        </Text>
-        <Text style={[styles.subtitle, { color: theme.textSecondary }]}>
-          {dict.milestonesPageSub}
-        </Text>
-      </View>
-
       {/* Summary Card (Hybrid M3 Surface + ProgressBar) */}
       <KoraM3Surface theme={theme} elevation={1} style={styles.summaryCard}>
         <View style={styles.summaryTopRow}>
