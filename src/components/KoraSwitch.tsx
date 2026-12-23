@@ -1,5 +1,6 @@
 import React from 'react';
-import { Platform, Switch, SwitchProps } from 'react-native';
+import { Platform, SwitchProps } from 'react-native';
+import { Switch as PaperSwitch } from 'react-native-paper';
 import { ThemePalette } from '../theme/tokens';
 
 interface KoraSwitchProps extends Omit<SwitchProps, 'trackColor' | 'thumbColor'> {
@@ -7,19 +8,29 @@ interface KoraSwitchProps extends Omit<SwitchProps, 'trackColor' | 'thumbColor'>
 }
 
 /**
- * Shared themed Switch that keeps the active thumb white on React Native Web
- * instead of falling back to RNW's default teal activeThumbColor.
+ * Hybrid Material Design 3 Switch powered by react-native-paper,
+ * harmonized across Android, iOS, and Web with Kora's active brand palette.
  */
-export const KoraSwitch: React.FC<KoraSwitchProps> = ({ theme, ...rest }) => {
+export const KoraSwitch: React.FC<KoraSwitchProps> = ({
+  theme,
+  value,
+  onValueChange,
+  disabled,
+  ...rest
+}) => {
   const webProps =
     Platform.OS === 'web'
       ? ({ activeThumbColor: '#FFFFFF' } as Record<string, string>)
       : {};
 
   return (
-    <Switch
+    <PaperSwitch
       {...rest}
       {...webProps}
+      value={Boolean(value)}
+      disabled={disabled}
+      onValueChange={onValueChange}
+      color={theme.brand}
       trackColor={{ false: theme.surfaceHover, true: theme.brand }}
       thumbColor="#FFFFFF"
     />

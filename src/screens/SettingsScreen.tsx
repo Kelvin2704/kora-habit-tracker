@@ -34,6 +34,12 @@ import {
 } from '../lib/pwa';
 import { KoraSwitch } from '../components/KoraSwitch';
 import { SegmentedControl } from '../components/SegmentedControl';
+import {
+  KoraM3Chip,
+  KoraM3Divider,
+  KoraM3RippleRow,
+  KoraM3Surface,
+} from '../components/m3/KoraM3Primitives';
 import { getDict } from '../i18n/translations';
 import { useKora } from '../store/useKoraStore';
 import {
@@ -214,15 +220,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({ onBack }) => {
       <Text style={[styles.groupHeader, { color: theme.textSecondary }]}>
         {dict.settingsGroupGeneral}
       </Text>
-      <View
-        style={[
-          styles.groupCard,
-          { backgroundColor: theme.card, borderColor: theme.lineMuted },
-          !theme.isDark && !theme.isGlass && styles.cardShadow,
-          getDarkRimStyle(theme),
-          glassCard,
-        ]}
-      >
+      <KoraM3Surface theme={theme} elevation={1}>
         {/* Appearance / Theme Mode (System / Light / Dark) */}
         <View style={styles.themeBlock}>
           <View style={styles.rowMain}>
@@ -253,9 +251,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({ onBack }) => {
           </View>
         </View>
 
-        <View
-          style={[styles.rowDivider, { backgroundColor: theme.lineMuted }]}
-        />
+        <KoraM3Divider theme={theme} />
 
         {/* Language (Full native names Tiếng Việt | English right under Appearance) */}
         <View style={styles.themeBlock}>
@@ -286,11 +282,9 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({ onBack }) => {
           </View>
         </View>
 
-        <View
-          style={[styles.rowDivider, { backgroundColor: theme.lineMuted }]}
-        />
+        <KoraM3Divider theme={theme} />
 
-        {/* Color Theme Presets (3 Curated Palettes) */}
+        {/* Color Theme Presets (3 Curated Palettes as M3 Filter Chips) */}
         <View style={styles.themeBlock}>
           <View style={styles.rowMain}>
             <View style={[styles.iconBox, { backgroundColor: iconBoxBg }]}>
@@ -315,46 +309,26 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({ onBack }) => {
                   ? dict.colorThemeEmerald
                   : dict.colorThemeLavender;
               return (
-                <Pressable
+                <KoraM3Chip
                   key={preset.id}
+                  theme={theme}
+                  label={label}
+                  selected={active}
                   onPress={() => setColorTheme(preset.id)}
-                  style={({ pressed }) => [
-                    styles.colorPresetChip,
-                    WEB_EASE_TRANSITION,
-                    WEB_OUTLINE_NONE,
-                    {
-                      backgroundColor: active
-                        ? theme.brandLight
-                        : theme.surfaceSubtle,
-                      opacity: pressed ? 0.78 : 1,
-                    },
-                  ]}
-                >
-                  <View style={[styles.colorSwatchWrap, { backgroundColor: preset.accent }]}>
-                    <View
-                      style={[styles.colorSwatchDot, { backgroundColor: preset.primary }]}
-                    />
-                  </View>
-                  <Text
-                    style={[
-                      styles.colorPresetLabel,
-                      {
-                        color: active ? theme.brand : theme.textSecondary,
-                        fontFamily: active ? FONTS.bold : FONTS.medium,
-                      },
-                    ]}
-                  >
-                    {label}
-                  </Text>
-                </Pressable>
+                  leading={
+                    <View style={[styles.colorSwatchWrap, { backgroundColor: preset.accent }]}>
+                      <View
+                        style={[styles.colorSwatchDot, { backgroundColor: preset.primary }]}
+                      />
+                    </View>
+                  }
+                />
               );
             })}
           </View>
         </View>
 
-        <View
-          style={[styles.rowDivider, { backgroundColor: theme.lineMuted }]}
-        />
+        <KoraM3Divider theme={theme} />
 
         {/* Liquid Glass */}
         <View style={styles.rowInline}>
@@ -376,9 +350,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({ onBack }) => {
           />
         </View>
 
-        <View
-          style={[styles.rowDivider, { backgroundColor: theme.lineMuted }]}
-        />
+        <KoraM3Divider theme={theme} />
 
         {/* Haptics */}
         <View style={styles.rowInline}>
@@ -399,21 +371,13 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({ onBack }) => {
             theme={theme}
           />
         </View>
-      </View>
+      </KoraM3Surface>
 
       {/* Group 2: Reminders & Schedule */}
       <Text style={[styles.groupHeader, { color: theme.textSecondary }]}>
         {dict.settingsGroupReminders}
       </Text>
-      <View
-        style={[
-          styles.groupCard,
-          { backgroundColor: theme.card, borderColor: theme.lineMuted },
-          !theme.isDark && !theme.isGlass && styles.cardShadow,
-          getDarkRimStyle(theme),
-          glassCard,
-        ]}
-      >
+      <KoraM3Surface theme={theme} elevation={1}>
         {/* Timed Notifications */}
         <View style={styles.rowInline}>
           <View style={[styles.iconBox, { backgroundColor: iconBoxBg }]}>
@@ -450,11 +414,9 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({ onBack }) => {
           </View>
         </View>
 
-        <View
-          style={[styles.rowDivider, { backgroundColor: theme.lineMuted }]}
-        />
+        <KoraM3Divider theme={theme} />
 
-        {/* Primary Reminder Time (Single-row time TextInput like original) */}
+        {/* Primary Reminder Time */}
         <View style={styles.rowInline}>
           <View style={[styles.iconBox, { backgroundColor: iconBoxBg }]}>
             <Clock size={16} color={theme.brand} strokeWidth={2.1} />
@@ -482,35 +444,22 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({ onBack }) => {
             ]}
           />
         </View>
-      </View>
+      </KoraM3Surface>
 
       {/* Group 3: Data & System */}
       <Text style={[styles.groupHeader, { color: theme.textSecondary }]}>
         {dict.settingsGroupData}
       </Text>
-      <View
-        style={[
-          styles.groupCard,
-          { backgroundColor: theme.card, borderColor: theme.lineMuted },
-          !theme.isDark && !theme.isGlass && styles.cardShadow,
-          getDarkRimStyle(theme),
-          glassCard,
-        ]}
-      >
+      <KoraM3Surface theme={theme} elevation={1}>
         {/* Install as App (PWA) on Web */}
         {Platform.OS === 'web' && (
           <>
-            <Pressable
+            <KoraM3RippleRow
+              theme={theme}
               disabled={pwaState.isStandalone}
               onPress={() => {
                 void handleInstallPwa();
               }}
-              style={({ pressed }) => [
-                styles.rowInline,
-                WEB_EASE_TRANSITION,
-                WEB_OUTLINE_NONE,
-                pressed && !pwaState.isStandalone && { backgroundColor: theme.surfaceSubtle },
-              ]}
             >
               <View style={[styles.iconBox, { backgroundColor: iconBoxBg }]}>
                 <Smartphone size={16} color={theme.brand} strokeWidth={2.1} />
@@ -540,24 +489,14 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({ onBack }) => {
                   </Text>
                 </View>
               )}
-            </Pressable>
+            </KoraM3RippleRow>
 
-            <View
-              style={[styles.rowDivider, { backgroundColor: theme.lineMuted }]}
-            />
+            <KoraM3Divider theme={theme} />
           </>
         )}
 
         {/* Export Backup */}
-        <Pressable
-          onPress={() => openBackupModal('export')}
-          style={({ pressed }) => [
-            styles.rowInline,
-            WEB_EASE_TRANSITION,
-            WEB_OUTLINE_NONE,
-            pressed && { backgroundColor: theme.surfaceSubtle },
-          ]}
-        >
+        <KoraM3RippleRow theme={theme} onPress={() => openBackupModal('export')}>
           <View style={[styles.iconBox, { backgroundColor: iconBoxBg }]}>
             <Download size={16} color={theme.brand} strokeWidth={2.1} />
           </View>
@@ -570,22 +509,12 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({ onBack }) => {
             </Text>
           </View>
           <ChevronRight size={17} color={theme.textSecondary} strokeWidth={2} />
-        </Pressable>
+        </KoraM3RippleRow>
 
-        <View
-          style={[styles.rowDivider, { backgroundColor: theme.lineMuted }]}
-        />
+        <KoraM3Divider theme={theme} />
 
         {/* Import Backup */}
-        <Pressable
-          onPress={() => openBackupModal('import')}
-          style={({ pressed }) => [
-            styles.rowInline,
-            WEB_EASE_TRANSITION,
-            WEB_OUTLINE_NONE,
-            pressed && { backgroundColor: theme.surfaceSubtle },
-          ]}
-        >
+        <KoraM3RippleRow theme={theme} onPress={() => openBackupModal('import')}>
           <View style={[styles.iconBox, { backgroundColor: iconBoxBg }]}>
             <Upload size={16} color={theme.brand} strokeWidth={2.1} />
           </View>
@@ -598,22 +527,12 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({ onBack }) => {
             </Text>
           </View>
           <ChevronRight size={17} color={theme.textSecondary} strokeWidth={2} />
-        </Pressable>
+        </KoraM3RippleRow>
 
-        <View
-          style={[styles.rowDivider, { backgroundColor: theme.lineMuted }]}
-        />
+        <KoraM3Divider theme={theme} />
 
         {/* Replay Onboarding */}
-        <Pressable
-          onPress={replayOnboarding}
-          style={({ pressed }) => [
-            styles.rowInline,
-            WEB_EASE_TRANSITION,
-            WEB_OUTLINE_NONE,
-            pressed && { backgroundColor: theme.surfaceSubtle },
-          ]}
-        >
+        <KoraM3RippleRow theme={theme} onPress={replayOnboarding}>
           <View style={[styles.iconBox, { backgroundColor: iconBoxBg }]}>
             <RotateCcw size={16} color={theme.brand} strokeWidth={2.1} />
           </View>
@@ -626,22 +545,12 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({ onBack }) => {
             </Text>
           </View>
           <ChevronRight size={17} color={theme.textSecondary} strokeWidth={2} />
-        </Pressable>
+        </KoraM3RippleRow>
 
-        <View
-          style={[styles.rowDivider, { backgroundColor: theme.lineMuted }]}
-        />
+        <KoraM3Divider theme={theme} />
 
         {/* Clear All Data */}
-        <Pressable
-          onPress={() => setClearModalOpen(true)}
-          style={({ pressed }) => [
-            styles.rowInline,
-            WEB_EASE_TRANSITION,
-            WEB_OUTLINE_NONE,
-            pressed && { backgroundColor: dangerSoftBg },
-          ]}
-        >
+        <KoraM3RippleRow theme={theme} onPress={() => setClearModalOpen(true)}>
           <View style={[styles.iconBox, { backgroundColor: dangerSoftBg }]}>
             <Trash2 size={16} color={theme.danger} strokeWidth={2.1} />
           </View>
@@ -654,8 +563,8 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({ onBack }) => {
             </Text>
           </View>
           <ChevronRight size={17} color={theme.danger} strokeWidth={2} />
-        </Pressable>
-      </View>
+        </KoraM3RippleRow>
+      </KoraM3Surface>
 
       <Text style={[styles.taglineText, { color: theme.textSecondary }]}>
         {dict.tagline}

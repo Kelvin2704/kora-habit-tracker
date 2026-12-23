@@ -10,6 +10,7 @@ import {
   View,
 } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
+import { Surface } from 'react-native-paper';
 import {
   FONTS,
   getGlassCardStyle,
@@ -257,8 +258,10 @@ export function FolderTabsSheet<T extends string>({
         {rightSlot ? <View style={styles.rightSlot}>{rightSlot}</View> : null}
       </View>
 
-      {/* Connected Borderless White Sheet (top-left square, top-right rounded) */}
-      <View
+      {/* Connected Borderless White Sheet (Hybrid M3 Surface) */}
+      <Surface
+        elevation={theme.isDark || theme.isGlass ? 0 : 1}
+        mode="flat"
         onLayout={(e) => {
           const w = Math.round(e.nativeEvent.layout.width);
           if (w > 0 && w !== sheetWidth) setSheetWidth(w);
@@ -305,7 +308,7 @@ export function FolderTabsSheet<T extends string>({
             {children}
           </Animated.View>
         </View>
-      </View>
+      </Surface>
     </View>
   );
 }

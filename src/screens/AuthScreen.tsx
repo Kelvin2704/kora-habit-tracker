@@ -24,6 +24,11 @@ import { GOOGLE_CLIENT_ID } from '../lib/supabase';
 import { SegmentedControl } from '../components/SegmentedControl';
 import { KoraLogo } from '../components/KoraLogo';
 import { AuthVisualBanner } from '../components/KoraArtwork';
+import {
+  KoraM3Button,
+  KoraM3Surface,
+  KoraM3TextField,
+} from '../components/m3/KoraM3Primitives';
 
 interface AuthScreenProps {
   onBack: () => void;
@@ -247,37 +252,22 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onBack }) => {
       />
 
       {mode === 'signup' && (
-        <TextInput
+        <KoraM3TextField
+          theme={theme}
           value={name}
           onChangeText={setName}
           placeholder={dict.authNamePlaceholder}
-          placeholderTextColor={theme.textSecondary}
           maxLength={32}
-          style={[
-            styles.input,
-            {
-              backgroundColor: theme.surfaceSubtle,
-              color: theme.textPrimary,
-            },
-          ]}
         />
       )}
 
-      <TextInput
+      <KoraM3TextField
+        theme={theme}
         value={email}
         onChangeText={setEmail}
         placeholder={dict.authEmailPlaceholder}
-        placeholderTextColor={theme.textSecondary}
         keyboardType="email-address"
         autoCapitalize="none"
-        autoCorrect={false}
-        style={[
-          styles.input,
-          {
-            backgroundColor: theme.surfaceSubtle,
-            color: theme.textPrimary,
-          },
-        ]}
       />
 
       <View
@@ -328,36 +318,16 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onBack }) => {
         </Text>
       )}
 
-      <Pressable
-        accessibilityRole="button"
+      <KoraM3Button
+        theme={theme}
+        mode="contained"
+        loading={loading}
         disabled={loading}
         onPress={handleEmailSubmit}
-        style={({ pressed }) => [
-          WEB_EASE_TRANSITION,
-          Platform.OS === 'web' && ({ outlineStyle: 'none' } as object),
-          { opacity: loading ? 0.65 : pressed ? 0.88 : 1 },
-        ]}
+        icon={!loading ? <LogIn size={16} color="#FFFFFF" strokeWidth={2.3} /> : undefined}
       >
-        <LinearGradient
-          colors={theme.brandGradient}
-          start={{ x: 0, y: 0 }}
-          end={{ x: 1, y: 1 }}
-          style={styles.primaryBtn}
-        >
-          {loading ? (
-            <ActivityIndicator size="small" color="#FFFFFF" />
-          ) : (
-            <>
-              <LogIn size={16} color="#FFFFFF" strokeWidth={2.3} />
-              <Text style={styles.primaryText}>
-                {mode === 'signin'
-                  ? dict.authSubmitSignIn
-                  : dict.authSubmitSignUp}
-              </Text>
-            </>
-          )}
-        </LinearGradient>
-      </Pressable>
+        {mode === 'signin' ? dict.authSubmitSignIn : dict.authSubmitSignUp}
+      </KoraM3Button>
 
       {/* Divider */}
       <View style={styles.dividerRow}>
@@ -386,22 +356,14 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onBack }) => {
           )}
         </View>
       ) : (
-        <Pressable
-          accessibilityRole="button"
+        <KoraM3Button
+          theme={theme}
+          mode="outlined"
           disabled={loading}
           onPress={handleFallbackGoogle}
-          style={({ pressed }) => [
-            styles.googleBtn,
-            WEB_EASE_TRANSITION,
-            Platform.OS === 'web' && ({ outlineStyle: 'none' } as object),
-            getOutlinedBrandStyle(theme),
-            { opacity: loading ? 0.65 : pressed ? 0.78 : 1 },
-          ]}
         >
-          <Text style={[styles.googleBtnText, { color: theme.brand }]}>
-            {dict.promptPrimaryCta}
-          </Text>
-        </Pressable>
+          {dict.promptPrimaryCta}
+        </KoraM3Button>
       )}
     </>
   );
@@ -440,30 +402,16 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onBack }) => {
         </Pressable>
 
         {isWide ? (
-          <View
-            style={[
-              styles.splitShell,
-              { backgroundColor: theme.card },
-              !theme.isDark && !theme.isGlass && styles.cardShadow,
-              glassCard,
-            ]}
-          >
+          <KoraM3Surface theme={theme} elevation={1} style={styles.splitShell}>
             <View style={styles.splitLeftCol}>{visualBanner}</View>
             <View style={styles.splitRightCol}>{authFormContent}</View>
-          </View>
+          </KoraM3Surface>
         ) : (
           <View style={styles.mobileStack}>
             {visualBanner}
-            <View
-              style={[
-                styles.card,
-                { backgroundColor: theme.card },
-                !theme.isDark && !theme.isGlass && styles.cardShadow,
-                glassCard,
-              ]}
-            >
+            <KoraM3Surface theme={theme} elevation={1} style={styles.card}>
               {authFormContent}
-            </View>
+            </KoraM3Surface>
           </View>
         )}
 

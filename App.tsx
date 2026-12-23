@@ -19,6 +19,7 @@ import {
 import { BlurView } from 'expo-blur';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useFonts } from 'expo-font';
+import { PaperProvider } from 'react-native-paper';
 import {
   Bell,
   Calendar,
@@ -35,12 +36,14 @@ import {
   getPebbleShadowStyle,
   WEB_EASE_TRANSITION,
 } from './src/theme/tokens';
+import { buildKoraM3Theme } from './src/theme/m3Theme';
 import { getDict } from './src/i18n/translations';
 import { CommunityBlueprint, Habit, TabKey } from './src/types/habit';
 import type { HabitSlot } from './src/utils/schedule';
 import { KoraLogo } from './src/components/KoraLogo';
 import { KoraAvatar } from './src/components/KoraArtwork';
 import { KoraBottomNav } from './src/components/KoraBottomNav';
+import { KoraM3Snackbar } from './src/components/m3/KoraM3Primitives';
 import { OnboardingStepper } from './src/components/OnboardingStepper';
 import { TodayScreen } from './src/screens/TodayScreen';
 import { HabitsScreen } from './src/screens/HabitsScreen';
@@ -726,42 +729,39 @@ const KoraShell: React.FC = () => {
           onClose={() => setInspectedBadgeId(null)}
         />
 
-        {/* Toast */}
-        {(showQuickUndo || toastMessage) && (
-          <View
-            pointerEvents={showQuickUndo ? 'box-none' : 'none'}
-            style={[
-              styles.toast,
-              showQuickUndo && styles.undoToast,
-              {
-                bottom: Math.max(insets.bottom, 16) + 86,
-              },
-            ]}
-          >
-            <Text accessibilityLiveRegion="polite" role="status" style={styles.toastText}>
-              {showQuickUndo ? dict.quickCompletion(quickCompletionName) : toastMessage}
-            </Text>
-            {showQuickUndo && (
-              <Pressable
-                accessibilityRole="button"
-                onPress={() => {
+        {/* Material Design 3 Snackbar (Toast & Quick Undo) */}
+        <KoraM3Snackbar
+          visible={Boolean(showQuickUndo || toastMessage)}
+          message={
+            showQuickUndo
+              ? dict.quickCompletion(quickCompletionName)
+              : toastMessage ?? ''
+          }
+          actionLabel={showQuickUndo ? dict.undoCompletion : undefined}
+          onAction={
+            showQuickUndo
+              ? () => {
                   setUndoFocused(false);
                   undoQuickCompletion();
-                }}
-                onFocus={() => setUndoFocused(true)}
-                onBlur={() => setUndoFocused(false)}
-                style={({ pressed }) => [
-                  styles.undoButton,
-                  (pressed || undoFocused) && styles.undoButtonActive,
-                ]}
-              >
-                <Text style={styles.undoLabel}>{dict.undoCompletion}</Text>
-              </Pressable>
-            )}
-          </View>
-        )}
+                }
+              : undefined
+          }
+          onDismiss={() => {}}
+          bottomOffset={Math.max(insets.bottom, 16) + 84}
+          theme={theme}
+        />
       </View>
     </SafeAreaView>
+  );
+};
+
+const KoraM3Root: React.FC = () => {
+  const { theme } = useKora();
+  const m3Theme = useMemo(() => buildKoraM3Theme(theme), [theme]);
+  return (
+    <PaperProvider theme={m3Theme}>
+      <KoraShell />
+    </PaperProvider>
   );
 };
 
@@ -891,7 +891,7 @@ export default function App() {
   return (
     <SafeAreaProvider>
       <KoraProvider>
-        <KoraShell />
+        <KoraM3Root />
       </KoraProvider>
     </SafeAreaProvider>
   );

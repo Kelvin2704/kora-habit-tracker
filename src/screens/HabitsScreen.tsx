@@ -30,6 +30,7 @@ import { AnimatedFilterStage } from '../components/AnimatedFilterStage';
 import { FolderTabsSheet } from '../components/FolderTabsSheet';
 import { HabitIcon } from '../components/HabitIcon';
 import { MiniFlame } from '../components/KoraLogo';
+import { KoraM3Button, KoraM3Chip } from '../components/m3/KoraM3Primitives';
 
 interface HabitsScreenProps {
   onOpenHabitDetail: (habitId: string) => void;
@@ -138,30 +139,13 @@ export const HabitsScreen: React.FC<HabitsScreenProps> = ({
               const label =
                 p === 'All' ? dict.allPeriods : getTimeOfDayLabel(lang, p);
               return (
-                <Pressable
+                <KoraM3Chip
                   key={p}
+                  theme={theme}
+                  label={label}
+                  selected={active}
                   onPress={() => setPeriodFilter(p)}
-                  style={({ pressed }) => [
-                    styles.filterChip,
-                    WEB_EASE_TRANSITION,
-                    WEB_OUTLINE_NONE,
-                    {
-                      backgroundColor: active
-                        ? theme.brandLight
-                        : theme.surfaceSubtle,
-                      opacity: pressed ? 0.78 : 1,
-                    },
-                  ]}
-                >
-                  <Text
-                    style={[
-                      styles.filterChipText,
-                      { color: active ? theme.brand : theme.textSecondary },
-                    ]}
-                  >
-                    {label}
-                  </Text>
-                </Pressable>
+                />
               );
             })}
           </ScrollView>
@@ -185,20 +169,16 @@ export const HabitsScreen: React.FC<HabitsScreenProps> = ({
               <Text style={[styles.emptySub, { color: theme.textSecondary }]}>
                 {dict.noActiveHabitsSub}
               </Text>
-              <Pressable
+              <KoraM3Button
+                theme={theme}
+                mode="outlined"
+                pill
+                compact
                 onPress={onOpenCreateHabit}
-                style={({ pressed }) => [
-                  styles.emptyBtn,
-                  WEB_EASE_TRANSITION,
-                  getOutlinedBrandStyle(theme),
-                  { opacity: pressed ? 0.75 : 1 },
-                ]}
+                icon={<Plus size={15} color={theme.brand} strokeWidth={2.5} />}
               >
-                <Plus size={15} color={theme.brand} strokeWidth={2.5} />
-                <Text style={[styles.emptyBtnText, { color: theme.brand }]}>
-                  {dict.createFirstCta}
-                </Text>
-              </Pressable>
+                {dict.createFirstCta}
+              </KoraM3Button>
             </View>
           ) : (
             <View style={styles.list}>

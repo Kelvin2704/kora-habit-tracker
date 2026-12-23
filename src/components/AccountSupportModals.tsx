@@ -30,6 +30,11 @@ import {
   RADII,
   WEB_EASE_TRANSITION,
 } from '../theme/tokens';
+import {
+  KoraM3Button,
+  KoraM3Chip,
+  KoraM3TextField,
+} from './m3/KoraM3Primitives';
 import { Language } from '../types/habit';
 
 export interface SavedAppReview {
@@ -491,7 +496,7 @@ export const AppReviewModal: React.FC<AppReviewModalProps> = ({
               ) : null}
             </View>
 
-            {/* Optional quick feedback tags */}
+            {/* Optional quick feedback tags (M3 Chips) */}
             <View style={styles.fieldGroup}>
               <Text style={[styles.fieldLabel, { color: theme.textSecondary }]}>
                 {dict.reviewQuickTagsLabel}
@@ -500,82 +505,44 @@ export const AppReviewModal: React.FC<AppReviewModalProps> = ({
                 {quickTags.map((tag) => {
                   const active = selectedTags.includes(tag.id);
                   return (
-                    <Pressable
+                    <KoraM3Chip
                       key={tag.id}
+                      theme={theme}
+                      label={tag.label}
+                      selected={active}
                       onPress={() => toggleTag(tag.id)}
-                      style={({ pressed }) => [
-                        styles.tagChip,
-                        WEB_EASE_TRANSITION,
-                        WEB_OUTLINE_NONE,
-                        active
-                          ? getOutlinedBrandStyle(theme)
-                          : {
-                              backgroundColor: theme.surfaceSubtle,
-                              borderColor: 'transparent',
-                              borderWidth: 1.25,
-                            },
-                        { opacity: pressed ? 0.78 : 1 },
-                      ]}
-                    >
-                      <Text
-                        style={[
-                          styles.tagChipText,
-                          { color: active ? theme.brand : theme.textSecondary },
-                        ]}
-                      >
-                        {tag.label}
-                      </Text>
-                    </Pressable>
+                    />
                   );
                 })}
               </View>
             </View>
 
-            {/* Optional short note */}
+            {/* Optional short note (M3 Outlined TextField) */}
             <View style={styles.fieldGroup}>
               <Text style={[styles.fieldLabel, { color: theme.textSecondary }]}>
                 {dict.reviewNoteLabel}
               </Text>
-              <TextInput
+              <KoraM3TextField
+                theme={theme}
                 value={note}
                 onChangeText={setNote}
                 placeholder={dict.reviewNotePlaceholder}
-                placeholderTextColor={theme.textSecondary}
                 multiline
+                numberOfLines={3}
                 maxLength={320}
-                textAlignVertical="top"
-                style={[
-                  styles.noteInput,
-                  {
-                    backgroundColor: theme.surfaceSubtle,
-                    color: theme.textPrimary,
-                  },
-                ]}
               />
             </View>
           </ScrollView>
 
           <View style={[styles.stickyFooter, { borderTopColor: theme.lineMuted }]}>
-            <Pressable
+            <KoraM3Button
+              theme={theme}
+              mode="contained"
               disabled={!canSubmit}
               onPress={handleSubmit}
-              style={({ pressed }) => [
-                WEB_EASE_TRANSITION,
-                WEB_OUTLINE_NONE,
-                { opacity: !canSubmit ? 0.45 : pressed ? 0.88 : 1 },
-              ]}
             >
-              <LinearGradient
-                colors={theme.brandGradient}
-                start={{ x: 0, y: 0 }}
-                end={{ x: 1, y: 1 }}
-                style={styles.primaryBtn}
-              >
-                <Text style={styles.primaryBtnText}>
-                  {existingReview ? dict.reviewUpdateBtn : dict.reviewSubmitBtn}
-                </Text>
-              </LinearGradient>
-            </Pressable>
+              {existingReview ? dict.reviewUpdateBtn : dict.reviewSubmitBtn}
+            </KoraM3Button>
           </View>
         </Pressable>
       </Pressable>

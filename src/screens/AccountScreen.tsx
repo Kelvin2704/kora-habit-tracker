@@ -55,6 +55,14 @@ import {
   SavedAppReview,
   SupportCoffeeModal,
 } from '../components/AccountSupportModals';
+import {
+  KoraM3Button,
+  KoraM3Chip,
+  KoraM3Divider,
+  KoraM3RippleRow,
+  KoraM3Surface,
+  KoraM3TextField,
+} from '../components/m3/KoraM3Primitives';
 import { KORA_SUPPORT_CONFIG } from '../config/support';
 import { computeKoraMilestones, KoraMilestone } from '../utils/milestones';
 
@@ -735,33 +743,11 @@ export const AccountScreen: React.FC<AccountScreenProps> = ({
         )}
       </View>
 
-      {/* Borderless Grouped Navigation Menu */}
-      <View
-        style={[
-          styles.menuCard,
-          { backgroundColor: theme.card },
-          !theme.isDark && !theme.isGlass && styles.cardShadow,
-          getDarkRimStyle(theme),
-          glassCard,
-        ]}
-      >
+      {/* Borderless Grouped Navigation Menu (Hybrid M3 Surface + Ripple Rows) */}
+      <KoraM3Surface theme={theme} elevation={1}>
         {isGuestMode && (
           <>
-            <Pressable
-              onPress={onOpenAuth}
-              style={(statePress) => {
-                const hovered = Boolean((statePress as { hovered?: boolean }).hovered);
-                return [
-                  styles.menuRow,
-                  WEB_EASE_TRANSITION,
-                  Platform.OS === 'web' && ({ outlineStyle: 'none' } as object),
-                  {
-                    backgroundColor:
-                      statePress.pressed || hovered ? theme.surfaceSubtle : 'transparent',
-                  },
-                ];
-              }}
-            >
+            <KoraM3RippleRow theme={theme} brandRipple onPress={onOpenAuth}>
               <View style={[styles.menuIconBox, { backgroundColor: theme.brandLight }]}>
                 <LogIn size={17} color={theme.brand} strokeWidth={2.2} />
               </View>
@@ -774,26 +760,12 @@ export const AccountScreen: React.FC<AccountScreenProps> = ({
                 </Text>
               </View>
               <ChevronRight size={17} color={theme.brand} strokeWidth={2.2} />
-            </Pressable>
-            <View style={[styles.divider, { backgroundColor: theme.lineMuted }]} />
+            </KoraM3RippleRow>
+            <KoraM3Divider theme={theme} insetLeft={60} />
           </>
         )}
 
-        <Pressable
-          onPress={onOpenInsights}
-          style={(statePress) => {
-            const hovered = Boolean((statePress as { hovered?: boolean }).hovered);
-            return [
-              styles.menuRow,
-              WEB_EASE_TRANSITION,
-              Platform.OS === 'web' && ({ outlineStyle: 'none' } as object),
-              {
-                backgroundColor:
-                  statePress.pressed || hovered ? theme.surfaceSubtle : 'transparent',
-              },
-            ];
-          }}
-        >
+        <KoraM3RippleRow theme={theme} onPress={onOpenInsights}>
           <View style={[styles.menuIconBox, { backgroundColor: theme.brandLight }]}>
             <BarChart3 size={17} color={theme.brand} strokeWidth={2.1} />
           </View>
@@ -806,25 +778,11 @@ export const AccountScreen: React.FC<AccountScreenProps> = ({
             </Text>
           </View>
           <ChevronRight size={17} color={theme.textSecondary} strokeWidth={2.2} />
-        </Pressable>
+        </KoraM3RippleRow>
 
-        <View style={[styles.divider, { backgroundColor: theme.lineMuted }]} />
+        <KoraM3Divider theme={theme} insetLeft={60} />
 
-        <Pressable
-          onPress={onOpenSettings}
-          style={(statePress) => {
-            const hovered = Boolean((statePress as { hovered?: boolean }).hovered);
-            return [
-              styles.menuRow,
-              WEB_EASE_TRANSITION,
-              Platform.OS === 'web' && ({ outlineStyle: 'none' } as object),
-              {
-                backgroundColor:
-                  statePress.pressed || hovered ? theme.surfaceSubtle : 'transparent',
-              },
-            ];
-          }}
-        >
+        <KoraM3RippleRow theme={theme} onPress={onOpenSettings}>
           <View style={[styles.menuIconBox, { backgroundColor: theme.surfaceSubtle }]}>
             <Settings size={17} color={theme.textPrimary} strokeWidth={2} />
           </View>
@@ -837,29 +795,17 @@ export const AccountScreen: React.FC<AccountScreenProps> = ({
             </Text>
           </View>
           <ChevronRight size={17} color={theme.textSecondary} strokeWidth={2.2} />
-        </Pressable>
+        </KoraM3RippleRow>
 
         {!isGuestMode && (
           <>
-            <View style={[styles.divider, { backgroundColor: theme.lineMuted }]} />
+            <KoraM3Divider theme={theme} insetLeft={60} />
 
-            <Pressable
+            <KoraM3RippleRow
+              theme={theme}
               disabled={isSyncingCloud}
               onPress={() => {
                 syncNowWithCloud();
-              }}
-              style={(statePress) => {
-                const hovered = Boolean((statePress as { hovered?: boolean }).hovered);
-                return [
-                  styles.menuRow,
-                  WEB_EASE_TRANSITION,
-                  Platform.OS === 'web' && ({ outlineStyle: 'none' } as object),
-                  {
-                    backgroundColor:
-                      statePress.pressed || hovered ? theme.surfaceSubtle : 'transparent',
-                    opacity: isSyncingCloud ? 0.6 : 1,
-                  },
-                ];
               }}
             >
               <View style={[styles.menuIconBox, { backgroundColor: theme.brandLight }]}>
@@ -874,42 +820,20 @@ export const AccountScreen: React.FC<AccountScreenProps> = ({
                 </Text>
               </View>
               <ChevronRight size={17} color={theme.textSecondary} strokeWidth={2.2} />
-            </Pressable>
+            </KoraM3RippleRow>
           </>
         )}
-      </View>
+      </KoraM3Surface>
 
       {/* Quiet, understated community support & feedback section */}
       <View style={styles.quietSectionWrap}>
         <Text style={[styles.quietSectionCaption, { color: theme.textSecondary }]}>
           {dict.accountQuietGroupCaption}
         </Text>
-        <View
-          style={[
-            styles.menuCard,
-            { backgroundColor: theme.card },
-            !theme.isDark && !theme.isGlass && styles.quietCardShadow,
-            getDarkRimStyle(theme),
-            glassCard,
-          ]}
-        >
+        <KoraM3Surface theme={theme} elevation={1}>
           {KORA_SUPPORT_CONFIG.showBuyMeACoffee && (
             <>
-              <Pressable
-                onPress={() => setCoffeeOpen(true)}
-                style={(statePress) => {
-                  const hovered = Boolean((statePress as { hovered?: boolean }).hovered);
-                  return [
-                    styles.quietRow,
-                    WEB_EASE_TRANSITION,
-                    Platform.OS === 'web' && ({ outlineStyle: 'none' } as object),
-                    {
-                      backgroundColor:
-                        statePress.pressed || hovered ? theme.surfaceSubtle : 'transparent',
-                    },
-                  ];
-                }}
-              >
+              <KoraM3RippleRow theme={theme} onPress={() => setCoffeeOpen(true)}>
                 <View style={[styles.quietIconBox, { backgroundColor: theme.surfaceSubtle }]}>
                   <Coffee size={15} color={theme.textSecondary} strokeWidth={1.9} />
                 </View>
@@ -927,27 +851,13 @@ export const AccountScreen: React.FC<AccountScreenProps> = ({
                   strokeWidth={2}
                   style={styles.quietChevron}
                 />
-              </Pressable>
+              </KoraM3RippleRow>
 
-              <View style={[styles.quietDivider, { backgroundColor: theme.lineMuted }]} />
+              <KoraM3Divider theme={theme} insetLeft={55} />
             </>
           )}
 
-          <Pressable
-            onPress={() => setReviewOpen(true)}
-            style={(statePress) => {
-              const hovered = Boolean((statePress as { hovered?: boolean }).hovered);
-              return [
-                styles.quietRow,
-                WEB_EASE_TRANSITION,
-                Platform.OS === 'web' && ({ outlineStyle: 'none' } as object),
-                {
-                  backgroundColor:
-                    statePress.pressed || hovered ? theme.surfaceSubtle : 'transparent',
-                },
-              ];
-            }}
-          >
+          <KoraM3RippleRow theme={theme} onPress={() => setReviewOpen(true)}>
             <View style={[styles.quietIconBox, { backgroundColor: theme.surfaceSubtle }]}>
               <Star size={15} color={theme.textSecondary} strokeWidth={1.9} />
             </View>
@@ -965,8 +875,8 @@ export const AccountScreen: React.FC<AccountScreenProps> = ({
               strokeWidth={2}
               style={styles.quietChevron}
             />
-          </Pressable>
-        </View>
+          </KoraM3RippleRow>
+        </KoraM3Surface>
       </View>
 
       {/* Bottom Neutral Ghost Sign Out Action */}
@@ -1177,19 +1087,12 @@ export const AccountScreen: React.FC<AccountScreenProps> = ({
                 <Text style={[styles.fieldLabel, { color: theme.textSecondary }]}>
                   {dict.profileName}
                 </Text>
-                <TextInput
+                <KoraM3TextField
+                  theme={theme}
                   value={nameDraft}
                   onChangeText={setNameDraft}
                   placeholder={dict.profileNamePlaceholder}
-                  placeholderTextColor={theme.textSecondary}
                   maxLength={32}
-                  style={[
-                    styles.textInput,
-                    {
-                      backgroundColor: theme.surfaceSubtle,
-                      color: theme.textPrimary,
-                    },
-                  ]}
                 />
               </View>
 
@@ -1197,19 +1100,12 @@ export const AccountScreen: React.FC<AccountScreenProps> = ({
                 <Text style={[styles.fieldLabel, { color: theme.textSecondary }]}>
                   {dict.profileBioLabel}
                 </Text>
-                <TextInput
+                <KoraM3TextField
+                  theme={theme}
                   value={bioDraft}
                   onChangeText={setBioDraft}
                   placeholder={dict.profileBioPlaceholder}
-                  placeholderTextColor={theme.textSecondary}
                   maxLength={80}
-                  style={[
-                    styles.textInput,
-                    {
-                      backgroundColor: theme.surfaceSubtle,
-                      color: theme.textPrimary,
-                    },
-                  ]}
                 />
               </View>
 
@@ -1221,57 +1117,28 @@ export const AccountScreen: React.FC<AccountScreenProps> = ({
                   {FOCUS_GOALS.map((g) => {
                     const active = goalDraft === g;
                     return (
-                      <Pressable
+                      <KoraM3Chip
                         key={g}
+                        theme={theme}
+                        label={getFocusGoalLabel(lang, g)}
+                        selected={active}
                         onPress={() => setGoalDraft(g)}
-                        style={({ pressed }) => [
-                          styles.goalChip,
-                          WEB_EASE_TRANSITION,
-                          Platform.OS === 'web' && ({ outlineStyle: 'none' } as object),
-                          active
-                            ? getOutlinedBrandStyle(theme)
-                            : {
-                                backgroundColor: theme.surfaceSubtle,
-                                borderColor: 'transparent',
-                                borderWidth: 1.25,
-                              },
-                          { opacity: pressed ? 0.78 : 1 },
-                        ]}
-                      >
-                        <Text
-                          style={[
-                            styles.goalChipText,
-                            { color: active ? theme.brand : theme.textSecondary },
-                          ]}
-                        >
-                          {getFocusGoalLabel(lang, g)}
-                        </Text>
-                      </Pressable>
+                      />
                     );
                   })}
                 </View>
               </View>
             </ScrollView>
 
-            {/* Sticky Footer Save */}
+            {/* Sticky Footer Save (M3 Contained Button) */}
             <View style={[styles.stickyFooter, { borderTopColor: theme.lineMuted }]}>
-              <Pressable
+              <KoraM3Button
+                theme={theme}
+                mode="contained"
                 onPress={handleSaveProfile}
-                style={({ pressed }) => [
-                  WEB_EASE_TRANSITION,
-                  Platform.OS === 'web' && ({ outlineStyle: 'none' } as object),
-                  { opacity: pressed ? 0.88 : 1 },
-                ]}
               >
-                <LinearGradient
-                  colors={theme.brandGradient}
-                  start={{ x: 0, y: 0 }}
-                  end={{ x: 1, y: 1 }}
-                  style={styles.saveBtn}
-                >
-                  <Text style={styles.saveBtnText}>{dict.saveProfile}</Text>
-                </LinearGradient>
-              </Pressable>
+                {dict.saveProfile}
+              </KoraM3Button>
             </View>
           </Pressable>
         </Pressable>

@@ -56,6 +56,7 @@ import { FolderTabsSheet } from '../components/FolderTabsSheet';
 import { HabitIcon } from '../components/HabitIcon';
 import { KoraAvatar } from '../components/KoraArtwork';
 import { SwipeableBlueprintDeck } from '../components/SwipeableBlueprintDeck';
+import { KoraM3Chip } from '../components/m3/KoraM3Primitives';
 
 interface DiscoverScreenProps {
   initialSubTab?: 'blueprints' | 'pods';
@@ -342,30 +343,13 @@ export const DiscoverScreen: React.FC<DiscoverScreenProps> = ({
                     ? dict.allPeriods
                     : getFocusGoalLabel(lang, cat);
                 return (
-                  <Pressable
+                  <KoraM3Chip
                     key={cat}
+                    theme={theme}
+                    label={label}
+                    selected={active}
                     onPress={() => setDiscoverCategory(cat)}
-                    style={({ pressed }) => [
-                      styles.filterChip,
-                      WEB_EASE_TRANSITION,
-                      WEB_OUTLINE_NONE,
-                      {
-                        backgroundColor: active
-                          ? theme.brandLight
-                          : theme.surfaceSubtle,
-                        opacity: pressed ? 0.78 : 1,
-                      },
-                    ]}
-                  >
-                    <Text
-                      style={[
-                        styles.filterChipText,
-                        { color: active ? theme.brand : theme.textSecondary },
-                      ]}
-                    >
-                      {label}
-                    </Text>
-                  </Pressable>
+                  />
                 );
               })}
             </ScrollView>

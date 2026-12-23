@@ -66,6 +66,7 @@ import { getDailyAtomicQuote } from '../data/atomicQuotes';
 import { HabitIcon } from '../components/HabitIcon';
 import { StackHabitItem, SwipeableHabitDeck } from '../components/SwipeableHabitDeck';
 import { TimelineHabitRow } from '../components/TimelineHabitRow';
+import { KoraM3Chip } from '../components/m3/KoraM3Primitives';
 
 interface TodayScreenProps {
   onOpenHabitDetail: (habitId: string) => void;
@@ -1179,33 +1180,13 @@ export const TodayScreen: React.FC<TodayScreenProps> = ({
                   ).map((st) => {
                     const active = statusFilter === st.key;
                     return (
-                      <Pressable
+                      <KoraM3Chip
                         key={st.key}
+                        theme={theme}
+                        label={st.label}
+                        selected={active}
                         onPress={() => setStatusFilter(st.key)}
-                        style={({ pressed }) => [
-                          styles.statusChip,
-                          WEB_EASE_TRANSITION,
-                          Platform.OS === 'web' && ({ outlineStyle: 'none' } as object),
-                          {
-                            backgroundColor: active
-                              ? theme.brandLight
-                              : theme.surfaceSubtle,
-                            opacity: pressed ? 0.78 : 1,
-                          },
-                        ]}
-                      >
-                        <Text
-                          style={[
-                            styles.statusChipText,
-                            {
-                              color: active ? theme.brand : theme.textSecondary,
-                              fontFamily: active ? FONTS.bold : FONTS.medium,
-                            },
-                          ]}
-                        >
-                          {st.label}
-                        </Text>
-                      </Pressable>
+                      />
                     );
                   })}
                 </View>

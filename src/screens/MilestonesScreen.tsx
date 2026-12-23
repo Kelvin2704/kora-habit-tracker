@@ -23,6 +23,7 @@ import {
 import { getDict } from '../i18n/translations';
 import { HexBadgeGraphic } from '../components/CelebrationGraphics';
 import { MilestoneSheetModal } from '../components/MilestoneSheetModal';
+import { KoraM3ProgressBar, KoraM3Surface } from '../components/m3/KoraM3Primitives';
 import {
   computeKoraMilestones,
   KoraMilestone,
@@ -185,16 +186,8 @@ export const MilestonesScreen: React.FC<MilestonesScreenProps> = ({ onBack }) =>
         </Text>
       </View>
 
-      {/* Summary Card */}
-      <View
-        style={[
-          styles.summaryCard,
-          { backgroundColor: theme.card },
-          !theme.isDark && !theme.isGlass && styles.cardShadow,
-          getDarkRimStyle(theme),
-          glassCard,
-        ]}
-      >
+      {/* Summary Card (Hybrid M3 Surface + ProgressBar) */}
+      <KoraM3Surface theme={theme} elevation={1} style={styles.summaryCard}>
         <View style={styles.summaryTopRow}>
           <View style={styles.summaryIconRow}>
             <View style={[styles.summaryIconBox, { backgroundColor: theme.amberSoft }]}>
@@ -229,17 +222,12 @@ export const MilestonesScreen: React.FC<MilestonesScreenProps> = ({ onBack }) =>
           </View>
         </View>
 
-        <View style={[styles.progressTrack, { backgroundColor: theme.surfaceSubtle }]}>
-          <View
-            style={[
-              styles.progressFill,
-              {
-                backgroundColor: theme.brand,
-                width: `${Math.max(completionPct > 0 ? 6 : 0, completionPct)}%`,
-              },
-            ]}
-          />
-        </View>
+        <KoraM3ProgressBar
+          progress={completionPct / 100}
+          color={theme.brand}
+          trackColor={theme.surfaceSubtle}
+          height={6}
+        />
 
         {nextCloseMilestone && (
           <Pressable
@@ -264,7 +252,7 @@ export const MilestonesScreen: React.FC<MilestonesScreenProps> = ({ onBack }) =>
             </Text>
           </Pressable>
         )}
-      </View>
+      </KoraM3Surface>
 
       {/* Biểu đồ lộ trình duy trì (Habit Maintenance Progression Chart) */}
       <View

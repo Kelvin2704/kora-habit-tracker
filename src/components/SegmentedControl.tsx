@@ -1,6 +1,16 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Animated, LayoutChangeEvent, Pressable, StyleSheet, Text, View } from 'react-native';
-import { FONTS, ThemePalette } from '../theme/tokens';
+import {
+  Animated,
+  Easing,
+  LayoutChangeEvent,
+  Platform,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
+import { Surface, TouchableRipple } from 'react-native-paper';
+import { getM3RippleColor } from '../theme/m3Theme';
+import { FONTS, ThemePalette, WEB_EASE_TRANSITION } from '../theme/tokens';
 
 export interface SegmentedOption<T extends string> {
   value: T;
@@ -15,6 +25,12 @@ interface SegmentedControlProps<T extends string> {
   compact?: boolean;
 }
 
+const WEB_OUTLINE_NONE = Platform.OS === 'web' ? ({ outlineStyle: 'none' } as object) : null;
+
+/**
+ * Hybrid M3 Segmented Control: tonal M3 track + elevated M3 Surface pill
+ * + TouchableRipple state layers with calm GPU translateX glide.
+ */
 export function SegmentedControl<T extends string>({
   options,
   value,
@@ -28,22 +44,29 @@ export function SegmentedControl<T extends string>({
     options.findIndex((o) => o.value === value)
   );
   const translateX = useRef(new Animated.Value(0)).current;
+  const readyRef = useRef(false);
 
   const itemWidth = width > 0 ? (width - 8) / options.length : 0;
 
   useEffect(() => {
     if (itemWidth <= 0) return;
-    Animated.spring(translateX, {
-      toValue: activeIdx * itemWidth,
+    const target = activeIdx * itemWidth;
+    if (!readyRef.current) {
+      translateX.setValue(target);
+      readyRef.current = true;
+      return;
+    }
+    Animated.timing(translateX, {
+      toValue: target,
+      duration: 240,
+      easing: Easing.out(Easing.cubic),
       useNativeDriver: true,
-      damping: 22,
-      stiffness: 240,
-      mass: 0.8,
     }).start();
   }, [activeIdx, itemWidth, translateX]);
 
   const handleLayout = (e: LayoutChangeEvent) => {
-    setWidth(e.nativeEvent.layout.width);
+    const nextW = Math.round(e.nativeEvent.layout.width);
+    if (nextW > 0 && nextW !== width) setWidth(nextW);
   };
 
   return (
@@ -58,23 +81,45 @@ export function SegmentedControl<T extends string>({
     >
       {itemWidth > 0 && (
         <Animated.View
+          pointerEvents="none"
           style={[
-            styles.thumb,
+            styles.thumbWrap,
             {
               width: itemWidth,
-              backgroundColor: theme.card,
               transform: [{ translateX }],
             },
           ]}
-        />
+        >
+          <Surface
+            elevation={theme.isDark ? 0 : 1}
+            mode="flat"
+            style={[
+              styles.thumbSurface,
+              {
+                backgroundColor: theme.isDark ? theme.card : '#FFFFFF',
+              },
+            ]}
+          >
+            <View />
+          </Surface>
+        </Animated.View>
       )}
       {options.map((opt) => {
         const isActive = opt.value === value;
         return (
-          <Pressable
+          <TouchableRipple
             key={opt.value}
+            borderless
+            rippleColor={getM3RippleColor(theme, true)}
             onPress={() => onChange(opt.value)}
-            style={[styles.btn, compact ? styles.btnCompact : styles.btnNormal]}
+            accessibilityRole="button"
+            accessibilityState={{ selected: isActive }}
+            style={[
+              styles.btn,
+              compact ? styles.btnCompact : styles.btnNormal,
+              WEB_EASE_TRANSITION,
+              WEB_OUTLINE_NONE,
+            ]}
           >
             <Text
               numberOfLines={1}
@@ -83,12 +128,13 @@ export function SegmentedControl<T extends string>({
                 {
                   fontSize: compact ? 12 : options.length >= 4 ? 12 : 13,
                   color: isActive ? theme.brand : theme.textSecondary,
+                  fontFamily: isActive ? FONTS.bold : FONTS.semiBold,
                 },
               ]}
             >
               {opt.label}
             </Text>
-          </Pressable>
+          </TouchableRipple>
         );
       })}
     </View>
@@ -102,11 +148,14 @@ const styles = StyleSheet.create({
     borderRadius: 999,
     position: 'relative',
   },
-  thumb: {
+  thumbWrap: {
     position: 'absolute',
     top: 4,
     bottom: 4,
     left: 4,
+  },
+  thumbSurface: {
+    flex: 1,
     borderRadius: 999,
     shadowColor: '#1C1917',
     shadowOffset: { width: 0, height: 2 },
@@ -118,6 +167,7 @@ const styles = StyleSheet.create({
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
+    borderRadius: 999,
     zIndex: 1,
   },
   btnNormal: {

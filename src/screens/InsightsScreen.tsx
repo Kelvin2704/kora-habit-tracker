@@ -22,6 +22,7 @@ import {
   toDateKey,
 } from '../utils/dates';
 import { WeeklyStoryModal } from '../components/WeeklyStoryModal';
+import { KoraM3Surface } from '../components/m3/KoraM3Primitives';
 
 interface InsightsScreenProps {
   onOpenHabitDetail: (habitId: string) => void;
@@ -262,62 +263,44 @@ export const InsightsScreen: React.FC<InsightsScreenProps> = ({
         </Text>
       </View>
 
-      {/* 2x2 Bento Summary Cards */}
+      {/* 2x2 Bento Summary Cards (Hybrid M3 Surface) */}
       <View style={styles.bentoGrid}>
-        <Pressable
-          disabled={!onOpenStreakDetail}
-          onPress={onOpenStreakDetail}
-          style={({ pressed }) => [
-            styles.bentoCard,
-            WEB_EASE_TRANSITION,
-            {
-              backgroundColor: theme.card,
-              opacity: pressed && onOpenStreakDetail ? 0.8 : 1,
-            },
-            !theme.isDark && !theme.isGlass && styles.cardShadow,
-            glassCard,
-          ]}
-        >
-          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-            <Text style={[styles.bentoLabel, { color: theme.textSecondary }]}>
-              {dict.currentStreak}
-            </Text>
-            {onOpenStreakDetail && (
-              <ChevronRight size={14} color={theme.textSecondary} strokeWidth={2.2} />
-            )}
-          </View>
-          <View style={styles.bentoValueRow}>
-            <Text style={[styles.bentoBig, { color: theme.amber }]}>{streak}</Text>
-            <Text style={[styles.bentoUnit, { color: theme.textSecondary }]}>
-              {dict.daysLabel}
-            </Text>
-          </View>
-        </Pressable>
+        <KoraM3Surface theme={theme} elevation={1} style={styles.bentoCard}>
+          <Pressable
+            disabled={!onOpenStreakDetail}
+            onPress={onOpenStreakDetail}
+            style={({ pressed }) => [
+              WEB_EASE_TRANSITION,
+              { opacity: pressed && onOpenStreakDetail ? 0.78 : 1 },
+            ]}
+          >
+            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+              <Text style={[styles.bentoLabel, { color: theme.textSecondary }]}>
+                {dict.currentStreak}
+              </Text>
+              {onOpenStreakDetail && (
+                <ChevronRight size={14} color={theme.textSecondary} strokeWidth={2.2} />
+              )}
+            </View>
+            <View style={styles.bentoValueRow}>
+              <Text style={[styles.bentoBig, { color: theme.amber }]}>{streak}</Text>
+              <Text style={[styles.bentoUnit, { color: theme.textSecondary }]}>
+                {dict.daysLabel}
+              </Text>
+            </View>
+          </Pressable>
+        </KoraM3Surface>
 
-        <View
-          style={[
-            styles.bentoCard,
-            { backgroundColor: theme.card },
-            !theme.isDark && !theme.isGlass && styles.cardShadow,
-            glassCard,
-          ]}
-        >
+        <KoraM3Surface theme={theme} elevation={1} style={styles.bentoCard}>
           <Text style={[styles.bentoLabel, { color: theme.textSecondary }]}>
             {dict.completionRate}
           </Text>
           <Text style={[styles.bentoBig, { color: theme.brand }]}>
             {completionRate}%
           </Text>
-        </View>
+        </KoraM3Surface>
 
-        <View
-          style={[
-            styles.bentoCard,
-            { backgroundColor: theme.card },
-            !theme.isDark && !theme.isGlass && styles.cardShadow,
-            glassCard,
-          ]}
-        >
+        <KoraM3Surface theme={theme} elevation={1} style={styles.bentoCard}>
           <Text style={[styles.bentoLabel, { color: theme.textSecondary }]}>
             {dict.totalCheckins}
           </Text>
@@ -329,16 +312,9 @@ export const InsightsScreen: React.FC<InsightsScreenProps> = ({
               30d
             </Text>
           </View>
-        </View>
+        </KoraM3Surface>
 
-        <View
-          style={[
-            styles.bentoCard,
-            { backgroundColor: theme.card },
-            !theme.isDark && !theme.isGlass && styles.cardShadow,
-            glassCard,
-          ]}
-        >
+        <KoraM3Surface theme={theme} elevation={1} style={styles.bentoCard}>
           <Text style={[styles.bentoLabel, { color: theme.textSecondary }]}>
             {dict.bestHabit}
           </Text>
@@ -353,7 +329,7 @@ export const InsightsScreen: React.FC<InsightsScreenProps> = ({
               {dict.consistencyPct(bestRate)}
             </Text>
           )}
-        </View>
+        </KoraM3Surface>
       </View>
 
       {/* Weekly Story Highlight Launcher */}
@@ -386,14 +362,7 @@ export const InsightsScreen: React.FC<InsightsScreenProps> = ({
       </Pressable>
 
       {/* Mood & Rhythm Reflections Card */}
-      <View
-        style={[
-          styles.sectionCard,
-          { backgroundColor: theme.card },
-          !theme.isDark && !theme.isGlass && styles.cardShadow,
-          glassCard,
-        ]}
-      >
+      <KoraM3Surface theme={theme} elevation={1} style={styles.sectionCard}>
         <View style={styles.moodHeaderRow}>
           <HeartHandshake size={16} color={theme.brand} strokeWidth={2.2} />
           <Text style={[styles.cardTitle, { color: theme.textPrimary }]}>
@@ -440,17 +409,10 @@ export const InsightsScreen: React.FC<InsightsScreenProps> = ({
             )}
           </View>
         )}
-      </View>
+      </KoraM3Surface>
 
       {/* Capsule Consistency Chart */}
-      <View
-        style={[
-          styles.sectionCard,
-          { backgroundColor: theme.card },
-          !theme.isDark && !theme.isGlass && styles.cardShadow,
-          glassCard,
-        ]}
-      >
+      <KoraM3Surface theme={theme} elevation={1} style={styles.sectionCard}>
         <Text style={[styles.cardTitle, { color: theme.textPrimary }]}>
           {dict.habitBreakdown}
         </Text>
@@ -482,17 +444,10 @@ export const InsightsScreen: React.FC<InsightsScreenProps> = ({
             })}
           </View>
         )}
-      </View>
+      </KoraM3Surface>
 
       {/* 30-Day Monthly Consistency Heatmap with Weekday Header Row */}
-      <View
-        style={[
-          styles.sectionCard,
-          { backgroundColor: theme.card },
-          !theme.isDark && !theme.isGlass && styles.cardShadow,
-          glassCard,
-        ]}
-      >
+      <KoraM3Surface theme={theme} elevation={1} style={styles.sectionCard}>
         <View style={styles.heatHeader}>
           <View style={{ flex: 1 }}>
             <Text style={[styles.cardTitle, { color: theme.textPrimary }]}>
@@ -558,7 +513,7 @@ export const InsightsScreen: React.FC<InsightsScreenProps> = ({
             </View>
           ))}
         </View>
-      </View>
+      </KoraM3Surface>
 
       <WeeklyStoryModal visible={storyOpen} onClose={() => setStoryOpen(false)} />
     </ScrollView>
