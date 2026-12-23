@@ -13,7 +13,7 @@ import Svg, { Circle, Defs, LinearGradient as SvgGradient, Stop } from 'react-na
 import { LinearGradient } from 'expo-linear-gradient';
 import { Check, Pause, Play, Plus, RotateCcw, X } from 'lucide-react-native';
 import { Habit } from '../types/habit';
-import { useKora } from '../store/useKoraStore';
+import { useKora, useKoraNowTime } from '../store/useKoraStore';
 import {
   BADGE_XS,
   BADGE_XS_TEXT,
@@ -46,11 +46,11 @@ function formatClock(totalSeconds: number): string {
 }
 
 export const FocusTimerModal: React.FC<FocusTimerModalProps> = ({ target, onClose }) => {
+  const nowTime = useKoraNowTime();
   const {
     state,
     theme,
     selectedDateKey,
-    nowTime,
     getLog,
     toggleCheckin,
     incrementHabit,

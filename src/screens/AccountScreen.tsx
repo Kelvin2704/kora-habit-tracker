@@ -6,7 +6,6 @@ import {
   ScrollView,
   StyleSheet,
   Text,
-  TextInput,
   View,
 } from 'react-native';
 import {
@@ -24,7 +23,6 @@ import {
   Users,
   X,
 } from 'lucide-react-native';
-import { LinearGradient } from 'expo-linear-gradient';
 import { useKora } from '../store/useKoraStore';
 import {
   BADGE_XS,

@@ -147,10 +147,7 @@ interface KoraContextValue {
   requestAccountPrompt: (trigger: AccountPromptTrigger, force?: boolean) => void;
   dismissAccountPrompt: (cooldownDays?: number) => void;
   selectedDateKey: string;
-  nowTime: string;
   setSelectedDateKey: (dateKey: string) => void;
-  toastMessage: string | null;
-  quickCompletionName: string | null;
   undoQuickCompletion: () => void;
   showToast: (msg: string) => void;
   celebration: CelebrationEvent | null;
@@ -251,7 +248,18 @@ interface KoraContextValue {
   testBackgroundPush: () => Promise<void>;
 }
 
+interface KoraToastContextValue {
+  toastMessage: string | null;
+  quickCompletionName: string | null;
+  undoQuickCompletion: () => void;
+  showToast: (msg: string) => void;
+  dismissToast: () => void;
+}
+
 const KoraContext = createContext<KoraContextValue | null>(null);
+const KoraThemeContext = createContext<ThemePalette | null>(null);
+const KoraClockContext = createContext<string>('00:00');
+const KoraToastContext = createContext<KoraToastContextValue | null>(null);
 
 function getHabitCreatedKey(habit: Habit, fallback?: string): string {
   return habit.createdAt || fallback || getTodayKey();
@@ -614,7 +622,8 @@ export const KoraProvider: React.FC<{ children: React.ReactNode }> = ({ children
     let timer: ReturnType<typeof setTimeout>;
     const tick = () => {
       clearTimeout(timer);
-      setNowTime(getNowTimeStr());
+      const next = getNowTimeStr();
+      setNowTime((prev) => (prev === next ? prev : next));
       timer = setTimeout(tick, 60000 - (Date.now() % 60000));
     };
     tick();
@@ -634,6 +643,10 @@ export const KoraProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const showToast = useCallback((msg: string) => {
     setToastMessage(msg);
+  }, []);
+
+  const dismissToast = useCallback(() => {
+    setToastMessage(null);
   }, []);
 
   useEffect(() => {
@@ -891,31 +904,72 @@ export const KoraProvider: React.FC<{ children: React.ReactNode }> = ({ children
     return isHabitLogComplete(habit, log);
   }, []);
 
+  // Per-data-mutation O(1) caches so CalendarHeader, Today, Insights, Account & Milestones
+  // share computed day stats, streaks, and 30-day rates instead of recomputing from scratch.
+  const statsCache = useMemo(
+    () => ({
+      dayStats: new Map<string, DayStats>(),
+      habitStreak: new Map<string, number>(),
+      habitBestStreak: new Map<string, number>(),
+      habit30DayRate: new Map<string, number>(),
+      overallStreak: null as number | null,
+      bestOverallStreak: null as number | null,
+    }),
+    [state.habits, state.logs, state.profile.createdAt, state.streakShields]
+  );
+
   const getDayStats = useCallback(
-    (dateKey: string) => computeDayStats(state, dateKey),
-    [state]
+    (dateKey: string) => {
+      const cached = statsCache.dayStats.get(dateKey);
+      if (cached) return cached;
+      const computed = computeDayStats(state, dateKey);
+      statsCache.dayStats.set(dateKey, computed);
+      return computed;
+    },
+    [state, statsCache]
   );
 
-  const getOverallStreak = useCallback(() => computeOverallStreak(state), [state]);
+  const getOverallStreak = useCallback(() => {
+    if (statsCache.overallStreak !== null) return statsCache.overallStreak;
+    const computed = computeOverallStreak(state);
+    statsCache.overallStreak = computed;
+    return computed;
+  }, [state, statsCache]);
 
-  const getBestOverallStreak = useCallback(
-    () => computeBestOverallStreak(state),
-    [state]
-  );
+  const getBestOverallStreak = useCallback(() => {
+    if (statsCache.bestOverallStreak !== null) return statsCache.bestOverallStreak;
+    const computed = computeBestOverallStreak(state);
+    statsCache.bestOverallStreak = computed;
+    return computed;
+  }, [state, statsCache]);
 
   const getHabitStreak = useCallback(
-    (habit: Habit) => computeHabitStreak(state, habit),
-    [state]
+    (habit: Habit) => {
+      const cached = statsCache.habitStreak.get(habit.id);
+      if (cached !== undefined) return cached;
+      const computed = computeHabitStreak(state, habit);
+      statsCache.habitStreak.set(habit.id, computed);
+      return computed;
+    },
+    [state, statsCache]
   );
 
   const getHabitBestStreak = useCallback(
-    (habit: Habit) => computeHabitBestStreakForState(state, habit),
-    [state]
+    (habit: Habit) => {
+      const cached = statsCache.habitBestStreak.get(habit.id);
+      if (cached !== undefined) return cached;
+      const computed = computeHabitBestStreakForState(state, habit);
+      statsCache.habitBestStreak.set(habit.id, computed);
+      return computed;
+    },
+    [state, statsCache]
   );
 
   // Real-data accurate consistency rate: respects habit.createdAt within last 30 days
   const getHabit30DayRate = useCallback(
     (habit: Habit) => {
+      const cached = statsCache.habit30DayRate.get(habit.id);
+      if (cached !== undefined) return cached;
       const today = getToday();
       const createdKey = habit.createdAt || state.profile.createdAt || getTodayKey();
       let scheduled = 0;
@@ -930,9 +984,11 @@ export const KoraProvider: React.FC<{ children: React.ReactNode }> = ({ children
         scheduled++;
         if (isHabitLogComplete(habit, log)) completed++;
       }
-      return scheduled === 0 ? 0 : Math.round((completed / scheduled) * 100);
+      const rate = scheduled === 0 ? 0 : Math.round((completed / scheduled) * 100);
+      statsCache.habit30DayRate.set(habit.id, rate);
+      return rate;
     },
-    [state.logs, state.profile.createdAt]
+    [state.logs, state.profile.createdAt, statsCache]
   );
 
   const maybeCelebrateAndNotify = useCallback(
@@ -3120,10 +3176,7 @@ export const KoraProvider: React.FC<{ children: React.ReactNode }> = ({ children
       requestAccountPrompt,
       dismissAccountPrompt,
       selectedDateKey,
-      nowTime,
       setSelectedDateKey,
-      toastMessage,
-      quickCompletionName,
       undoQuickCompletion,
       showToast,
       celebration,
@@ -3222,9 +3275,6 @@ export const KoraProvider: React.FC<{ children: React.ReactNode }> = ({ children
       requestAccountPrompt,
       dismissAccountPrompt,
       selectedDateKey,
-      nowTime,
-      toastMessage,
-      quickCompletionName,
       undoQuickCompletion,
       showToast,
       celebration,
@@ -3305,11 +3355,46 @@ export const KoraProvider: React.FC<{ children: React.ReactNode }> = ({ children
     ]
   );
 
-  return <KoraContext.Provider value={value}>{children}</KoraContext.Provider>;
+  const toastValue = useMemo<KoraToastContextValue>(
+    () => ({
+      toastMessage,
+      quickCompletionName,
+      undoQuickCompletion,
+      showToast,
+      dismissToast,
+    }),
+    [toastMessage, quickCompletionName, undoQuickCompletion, showToast, dismissToast]
+  );
+
+  return (
+    <KoraThemeContext.Provider value={theme}>
+      <KoraClockContext.Provider value={nowTime}>
+        <KoraToastContext.Provider value={toastValue}>
+          <KoraContext.Provider value={value}>{children}</KoraContext.Provider>
+        </KoraToastContext.Provider>
+      </KoraClockContext.Provider>
+    </KoraThemeContext.Provider>
+  );
 };
 
 export function useKora(): KoraContextValue {
   const ctx = useContext(KoraContext);
   if (!ctx) throw new Error('useKora must be used inside KoraProvider');
+  return ctx;
+}
+
+export function useKoraTheme(): ThemePalette {
+  const ctx = useContext(KoraThemeContext);
+  if (!ctx) throw new Error('useKoraTheme must be used inside KoraProvider');
+  return ctx;
+}
+
+export function useKoraNowTime(): string {
+  return useContext(KoraClockContext);
+}
+
+export function useKoraToast(): KoraToastContextValue {
+  const ctx = useContext(KoraToastContext);
+  if (!ctx) throw new Error('useKoraToast must be used inside KoraProvider');
   return ctx;
 }

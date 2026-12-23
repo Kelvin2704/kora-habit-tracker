@@ -3,7 +3,7 @@ import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-nati
 import { Award, BellOff, CheckCircle2, Pencil, RotateCcw, Sparkles, Timer, X } from 'lucide-react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Habit } from '../types/habit';
-import { useKora } from '../store/useKoraStore';
+import { useKora, useKoraNowTime } from '../store/useKoraStore';
 import { FONTS, getBlurBackdropStyle, getGlassCardStyle, getOutlinedBrandStyle, getPastel, RADII } from '../theme/tokens';
 import { getDict, getTimeOfDayLabel } from '../i18n/translations';
 import {
@@ -33,11 +33,11 @@ export const HabitDetailModal: React.FC<HabitDetailModalProps> = ({
   onRequestRest,
   onStartFocus,
 }) => {
+  const nowTime = useKoraNowTime();
   const {
     state,
     theme,
     selectedDateKey,
-    nowTime,
     getLog,
     isHabitCompleted,
     getHabitStreak,

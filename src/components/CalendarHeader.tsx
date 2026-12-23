@@ -42,7 +42,7 @@ const MINI_RING_SIZE = 18;
 const MINI_RING_RADIUS = 6.5;
 const MINI_RING_CIRC = 2 * Math.PI * MINI_RING_RADIUS;
 
-export const CalendarHeader: React.FC = () => {
+export const CalendarHeader: React.FC = React.memo(() => {
   const {
     state,
     theme,
@@ -696,7 +696,7 @@ export const CalendarHeader: React.FC = () => {
       {renderMonthSheet()}
     </View>
   );
-};
+});
 
 const styles = StyleSheet.create({
   headerRow: {

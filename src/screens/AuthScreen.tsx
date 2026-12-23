@@ -10,7 +10,6 @@ import {
   View,
 } from 'react-native';
 import { ChevronLeft, Eye, EyeOff, LogIn, ShieldCheck } from 'lucide-react-native';
-import { LinearGradient } from 'expo-linear-gradient';
 import { useKora } from '../store/useKoraStore';
 import {
   FONTS,

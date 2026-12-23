@@ -50,7 +50,7 @@ interface TimelineHabitRowProps {
   onOpenOptions: () => void;
 }
 
-export const TimelineHabitRow: React.FC<TimelineHabitRowProps> = ({
+export const TimelineHabitRow: React.FC<TimelineHabitRowProps> = React.memo(({
   habit,
   log,
   slot,
@@ -632,7 +632,7 @@ export const TimelineHabitRow: React.FC<TimelineHabitRowProps> = ({
       </Pressable>
     </Animated.View>
   );
-};
+});
 
 const styles = StyleSheet.create({
   rowContainer: {

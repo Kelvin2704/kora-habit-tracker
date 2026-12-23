@@ -13,7 +13,7 @@ import {
 } from 'react-native';
 import Svg, { Circle, Defs, Path, RadialGradient, Stop } from 'react-native-svg';
 import { LinearGradient } from 'expo-linear-gradient';
-import { useKora } from '../store/useKoraStore';
+import { useKora, useKoraToast } from '../store/useKoraStore';
 import {
   BADGE_XS,
   BADGE_XS_TEXT,
@@ -130,6 +130,7 @@ interface CelebrationOverlayProps {
 export const CelebrationOverlay: React.FC<CelebrationOverlayProps> = ({
   onViewBadge,
 }) => {
+  const { quickCompletionName, undoQuickCompletion } = useKoraToast();
   const {
     state,
     theme,
@@ -140,8 +141,6 @@ export const CelebrationOverlay: React.FC<CelebrationOverlayProps> = ({
     getOverallStreak,
     getHabitBestStreak,
     myPods,
-    quickCompletionName,
-    undoQuickCompletion,
     logHabitMoodNote,
   } = useKora();
   const lang = state.settings.language;

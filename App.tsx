@@ -1,4 +1,4 @@
-import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Animated,
@@ -28,7 +28,12 @@ import {
   ListChecks,
 } from 'lucide-react-native';
 
-import { KoraProvider, useKora } from './src/store/useKoraStore';
+import {
+  KoraProvider,
+  useKora,
+  useKoraTheme,
+  useKoraToast,
+} from './src/store/useKoraStore';
 import { initPwaInstallListener } from './src/lib/pwa';
 import {
   FONTS,
@@ -68,6 +73,33 @@ import { FocusTarget, FocusTimerModal } from './src/components/FocusTimerModal';
 import { MilestoneSheetModal } from './src/components/MilestoneSheetModal';
 import { computeKoraMilestones } from './src/utils/milestones';
 
+const KoraToastHost: React.FC<{
+  bottomOffset: number;
+  language: 'vi' | 'en';
+  hasCelebration: boolean;
+}> = React.memo(({ bottomOffset, language, hasCelebration }) => {
+  const theme = useKoraTheme();
+  const { toastMessage, quickCompletionName, undoQuickCompletion, dismissToast } = useKoraToast();
+  const dict = getDict(language);
+  const showQuickUndo = quickCompletionName !== null && !hasCelebration;
+
+  return (
+    <KoraM3Snackbar
+      visible={Boolean(showQuickUndo || toastMessage)}
+      message={
+        showQuickUndo
+          ? dict.quickCompletion(quickCompletionName)
+          : toastMessage ?? ''
+      }
+      actionLabel={showQuickUndo ? dict.undoCompletion : undefined}
+      onAction={showQuickUndo ? undoQuickCompletion : undefined}
+      onDismiss={dismissToast}
+      bottomOffset={bottomOffset}
+      theme={theme}
+    />
+  );
+});
+
 const KoraShell: React.FC = () => {
   const {
     state,
@@ -76,9 +108,6 @@ const KoraShell: React.FC = () => {
     unreadNotifications,
     isGuestMode,
     setSelectedDateKey,
-    toastMessage,
-    quickCompletionName,
-    undoQuickCompletion,
     showToast,
     celebration,
     canCreateMoreHabits,
@@ -116,8 +145,22 @@ const KoraShell: React.FC = () => {
     reopenDetailId?: string;
   } | null>(null);
   const [notifOpen, setNotifOpen] = useState(false);
-  const [undoFocused, setUndoFocused] = useState(false);
-  const showQuickUndo = quickCompletionName !== null && celebration === null;
+
+  const navItems = useMemo(
+    () => [
+      { key: 'today' as const, label: dict.navToday, Icon: Calendar },
+      { key: 'habits' as const, label: dict.navHabits, Icon: ListChecks },
+      { key: 'discover' as const, label: dict.navDiscover, Icon: Compass },
+      { key: 'account' as const, label: dict.navAccount, Icon: null },
+    ],
+    [dict.navToday, dict.navHabits, dict.navDiscover, dict.navAccount]
+  );
+
+  const handleSelectNavTab = useCallback((nextTab: TabKey) => {
+    if (nextTab === 'discover') setSelectedPodId(null);
+    if (nextTab === 'account') setAccountView('profile');
+    setTab(nextTab);
+  }, []);
 
   const prevTabRef = useRef<TabKey>('today');
   const [visitedTabs, setVisitedTabs] = useState<TabKey[]>(['today']);
@@ -627,17 +670,8 @@ const KoraShell: React.FC = () => {
         {/* Asymmetric Split-Island Navigation Dock */}
         <KoraBottomNav
           activeTab={tab}
-          items={[
-            { key: 'today', label: dict.navToday, Icon: Calendar },
-            { key: 'habits', label: dict.navHabits, Icon: ListChecks },
-            { key: 'discover', label: dict.navDiscover, Icon: Compass },
-            { key: 'account', label: dict.navAccount, Icon: null },
-          ]}
-          onSelectTab={(nextTab) => {
-            if (nextTab === 'discover') setSelectedPodId(null);
-            if (nextTab === 'account') setAccountView('profile');
-            setTab(nextTab);
-          }}
+          items={navItems}
+          onSelectTab={handleSelectNavTab}
           onPressAdd={openCreateModal}
           addLabel={dict.newHabit}
           theme={theme}
@@ -649,69 +683,83 @@ const KoraShell: React.FC = () => {
           webFabShadow={webFabShadow}
         />
 
-        {/* Modals & Celebrations */}
-        <HabitDetailModal
-          habitId={detailHabitId}
-          onClose={() => setDetailHabitId(null)}
-          onEdit={openEditModal}
-          onRequestRest={(habit) => {
-            setDetailHabitId(null);
-            setCarePrompt({ mode: 'rest', habit, reopenDetailId: habit.id });
-          }}
-          onStartFocus={(habit) => setFocusTarget({ habit })}
-        />
+        {/* Conditionally mounted Modals & Celebrations (zero idle hook/render overhead) */}
+        {detailHabitId !== null && (
+          <HabitDetailModal
+            habitId={detailHabitId}
+            onClose={() => setDetailHabitId(null)}
+            onEdit={openEditModal}
+            onRequestRest={(habit) => {
+              setDetailHabitId(null);
+              setCarePrompt({ mode: 'rest', habit, reopenDetailId: habit.id });
+            }}
+            onStartFocus={(habit) => setFocusTarget({ habit })}
+          />
+        )}
 
-        <DayDetailModal
-          dateKey={dayDetailKey}
-          onClose={() => setDayDetailKey(null)}
-          onOpenInToday={(key) => {
-            setSelectedDateKey(key);
-            setTab('today');
-          }}
-        />
+        {dayDetailKey !== null && (
+          <DayDetailModal
+            dateKey={dayDetailKey}
+            onClose={() => setDayDetailKey(null)}
+            onOpenInToday={(key) => {
+              setSelectedDateKey(key);
+              setTab('today');
+            }}
+          />
+        )}
 
-        <HabitEditorModal
-          visible={editorOpen}
-          editHabitId={editHabitId}
-          initialBlueprint={cloneBlueprint}
-          onClose={() => {
-            setEditorOpen(false);
-            setCloneBlueprint(null);
-          }}
-        />
+        {editorOpen && (
+          <HabitEditorModal
+            visible={editorOpen}
+            editHabitId={editHabitId}
+            initialBlueprint={cloneBlueprint}
+            onClose={() => {
+              setEditorOpen(false);
+              setCloneBlueprint(null);
+            }}
+          />
+        )}
 
-        <HabitQuickActionsModal
-          habit={quickAction?.habit ?? null}
-          slot={quickAction?.slot}
-          onClose={() => setQuickAction(null)}
-          onEdit={openEditModal}
-          onRequestDelete={(habit) => setCarePrompt({ mode: 'delete', habit })}
-          onRequestRest={(habit) => setCarePrompt({ mode: 'rest', habit })}
-          onStartFocus={(habit, slot) => setFocusTarget({ habit, slot })}
-        />
+        {quickAction !== null && (
+          <HabitQuickActionsModal
+            habit={quickAction.habit}
+            slot={quickAction.slot}
+            onClose={() => setQuickAction(null)}
+            onEdit={openEditModal}
+            onRequestDelete={(habit) => setCarePrompt({ mode: 'delete', habit })}
+            onRequestRest={(habit) => setCarePrompt({ mode: 'rest', habit })}
+            onStartFocus={(habit, slot) => setFocusTarget({ habit, slot })}
+          />
+        )}
 
-        <FocusTimerModal
-          target={focusTarget}
-          onClose={() => setFocusTarget(null)}
-        />
+        {focusTarget !== null && (
+          <FocusTimerModal
+            target={focusTarget}
+            onClose={() => setFocusTarget(null)}
+          />
+        )}
 
-        <HabitCareModal
-          visible={!!carePrompt}
-          mode={carePrompt?.mode ?? 'delete'}
-          habit={carePrompt?.habit ?? null}
-          onClose={(didConfirm) => {
-            const reopenId = !didConfirm ? carePrompt?.reopenDetailId : undefined;
-            setCarePrompt(null);
-            if (reopenId) {
-              setDetailHabitId(reopenId);
-            }
-          }}
-        />
+        {carePrompt !== null && (
+          <HabitCareModal
+            visible
+            mode={carePrompt.mode}
+            habit={carePrompt.habit}
+            onClose={(didConfirm) => {
+              const reopenId = !didConfirm ? carePrompt.reopenDetailId : undefined;
+              setCarePrompt(null);
+              if (reopenId) {
+                setDetailHabitId(reopenId);
+              }
+            }}
+          />
+        )}
 
-        <NotificationsModal
-          visible={notifOpen}
-          onClose={() => setNotifOpen(false)}
-        />
+        {notifOpen && (
+          <NotificationsModal
+            visible
+            onClose={() => setNotifOpen(false)}
+          />
+        )}
 
         <AccountPromptModal
           onOpenAuth={() => {
@@ -722,33 +770,22 @@ const KoraShell: React.FC = () => {
 
         <CloudSyncChoiceModal />
 
-        <CelebrationOverlay onViewBadge={(id) => setInspectedBadgeId(id)} />
+        {celebration !== null && (
+          <CelebrationOverlay onViewBadge={(id) => setInspectedBadgeId(id)} />
+        )}
 
-        <MilestoneSheetModal
-          milestone={inspectedMilestone}
-          onClose={() => setInspectedBadgeId(null)}
-        />
+        {inspectedMilestone !== null && (
+          <MilestoneSheetModal
+            milestone={inspectedMilestone}
+            onClose={() => setInspectedBadgeId(null)}
+          />
+        )}
 
-        {/* Material Design 3 Snackbar (Toast & Quick Undo) */}
-        <KoraM3Snackbar
-          visible={Boolean(showQuickUndo || toastMessage)}
-          message={
-            showQuickUndo
-              ? dict.quickCompletion(quickCompletionName)
-              : toastMessage ?? ''
-          }
-          actionLabel={showQuickUndo ? dict.undoCompletion : undefined}
-          onAction={
-            showQuickUndo
-              ? () => {
-                  setUndoFocused(false);
-                  undoQuickCompletion();
-                }
-              : undefined
-          }
-          onDismiss={() => {}}
+        {/* Isolated Material Design 3 Snackbar (re-renders only itself on toast/undo) */}
+        <KoraToastHost
           bottomOffset={Math.max(insets.bottom, 16) + 84}
-          theme={theme}
+          language={state.settings.language}
+          hasCelebration={celebration !== null}
         />
       </View>
     </SafeAreaView>
@@ -756,7 +793,7 @@ const KoraShell: React.FC = () => {
 };
 
 const KoraM3Root: React.FC = () => {
-  const { theme } = useKora();
+  const theme = useKoraTheme();
   const m3Theme = useMemo(() => buildKoraM3Theme(theme), [theme]);
   return (
     <PaperProvider theme={m3Theme}>
@@ -776,7 +813,7 @@ export default function App() {
   const [fontTimedOut, setFontTimedOut] = useState(false);
 
   useEffect(() => {
-    const timer = setTimeout(() => setFontTimedOut(true), 1200);
+    const timer = setTimeout(() => setFontTimedOut(true), 500);
     return () => clearTimeout(timer);
   }, []);
 
@@ -1050,160 +1087,5 @@ const styles = StyleSheet.create({
   },
   screenLayerHidden: {
     display: 'none',
-  },
-  navOuter: {
-    position: 'absolute',
-    left: 16,
-    right: 16,
-    bottom: 0,
-  },
-  navOuterWide: {
-    maxWidth: 440,
-    width: '100%',
-    alignSelf: 'center',
-    left: undefined,
-    right: undefined,
-  },
-  splitDockRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-  },
-  navDockWrap: {
-    flex: 1,
-    position: 'relative',
-    height: 60,
-    justifyContent: 'center',
-  },
-  navPillBg: {
-    position: 'absolute',
-    top: 0,
-    right: 0,
-    bottom: 0,
-    left: 0,
-    borderRadius: 999,
-    overflow: 'hidden',
-  },
-  navPillShadowNative: {
-    shadowColor: '#1C1917',
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.1,
-    shadowRadius: 20,
-    elevation: 10,
-  },
-  navRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 8,
-    height: 60,
-    gap: 4,
-    position: 'relative',
-  },
-  navSlidingPill: {
-    position: 'absolute',
-    top: 8,
-    height: 44,
-    borderRadius: 22,
-    zIndex: 1,
-  },
-  navCircleIdle: {
-    width: 42,
-    height: 42,
-    borderRadius: 21,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  navPillActiveWrap: {
-    flex: 1,
-    maxWidth: 140,
-    height: 44,
-    borderRadius: 22,
-    overflow: 'hidden',
-  },
-  navPillActiveInner: {
-    flex: 1,
-    height: '100%',
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-    paddingHorizontal: 12,
-    borderRadius: 22,
-  },
-  navPillActiveLabel: {
-    color: '#FFFFFF',
-    fontFamily: FONTS.bold,
-    fontSize: 12,
-    flexShrink: 1,
-  },
-  fabOuterOrb: {
-    width: 58,
-    height: 58,
-    borderRadius: 29,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  fabShadowNative: {
-    shadowColor: '#E45735',
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.28,
-    shadowRadius: 14,
-    elevation: 8,
-  },
-  fabGradient: {
-    width: '100%',
-    height: '100%',
-    borderRadius: 999,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  toast: {
-    position: 'absolute',
-    alignSelf: 'center',
-    maxWidth: '90%',
-    backgroundColor: 'rgba(24, 24, 27, 0.94)',
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.12)',
-    paddingHorizontal: 18,
-    paddingVertical: 11,
-    borderRadius: 16,
-    zIndex: 95,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.26,
-    shadowRadius: 14,
-    elevation: 8,
-  },
-  toastText: {
-    color: '#FAFAFA',
-    fontFamily: FONTS.semiBold,
-    fontSize: 14,
-    textAlign: 'center',
-    flexShrink: 1,
-  },
-  undoToast: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    paddingVertical: 2,
-    paddingRight: 4,
-  },
-  undoButton: {
-    minHeight: 44,
-    paddingHorizontal: 10,
-    justifyContent: 'center',
-    alignItems: 'center',
-    borderRadius: 12,
-    borderWidth: 2,
-    borderColor: 'transparent',
-  },
-  undoButtonActive: {
-    borderColor: '#A7F3D0',
-  },
-  undoLabel: {
-    color: '#A7F3D0',
-    fontFamily: FONTS.bold,
-    fontSize: 14,
   },
 });

@@ -2,7 +2,7 @@ import React from 'react';
 import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Leaf, Minus, Moon, PauseCircle, Pencil, PlayCircle, Timer, Trash2 } from 'lucide-react-native';
 import { Habit } from '../types/habit';
-import { useKora } from '../store/useKoraStore';
+import { useKora, useKoraNowTime } from '../store/useKoraStore';
 import { FONTS, getBlurBackdropStyle, RADII, WEB_EASE_TRANSITION } from '../theme/tokens';
 import { getDict } from '../i18n/translations';
 import { isTodayDate } from '../utils/dates';
@@ -27,11 +27,11 @@ export const HabitQuickActionsModal: React.FC<HabitQuickActionsModalProps> = ({
   onRequestRest,
   onStartFocus,
 }) => {
+  const nowTime = useKoraNowTime();
   const {
     state,
     theme,
     selectedDateKey,
-    nowTime,
     getLog,
     toggleSkipHabit,
     completeHabitLite,

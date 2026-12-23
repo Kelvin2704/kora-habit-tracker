@@ -85,7 +85,7 @@ function computeDockGeometry(
   };
 }
 
-export const KoraBottomNav: React.FC<KoraBottomNavProps> = ({
+export const KoraBottomNav: React.FC<KoraBottomNavProps> = React.memo(({
   activeTab,
   items,
   onSelectTab,
@@ -460,7 +460,7 @@ export const KoraBottomNav: React.FC<KoraBottomNavProps> = ({
       </View>
     </View>
   );
-};
+});
 
 const styles = StyleSheet.create({
   navOuter: {

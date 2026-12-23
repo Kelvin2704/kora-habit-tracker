@@ -23,7 +23,7 @@ import {
   Sparkles,
   Users,
 } from 'lucide-react-native';
-import { useKora } from '../store/useKoraStore';
+import { useKora, useKoraNowTime } from '../store/useKoraStore';
 import {
   BADGE_XS,
   BADGE_XS_TEXT,
@@ -229,11 +229,11 @@ export const TodayScreen: React.FC<TodayScreenProps> = ({
   onOpenPodDetail,
   onStartFocus,
 }) => {
+  const nowStr = useKoraNowTime();
   const {
     state,
     theme,
     selectedDateKey,
-    nowTime: nowStr,
     setSelectedDateKey,
     getScheduledHabitsForDate,
     getLog,
